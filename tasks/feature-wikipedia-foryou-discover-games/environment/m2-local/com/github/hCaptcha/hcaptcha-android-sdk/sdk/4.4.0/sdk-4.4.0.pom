@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- do_not_remove: published-with-gradle-metadata -->
+<modelVersion>4.0.0</modelVersion>
+  <groupId>com.github.hCaptcha.hcaptcha-android-sdk</groupId>
+  <artifactId>sdk</artifactId>
+  <version>4.4.0</version>
+  <packaging>aar</packaging>
+  <name>Android SDK hCaptcha</name>
+  <description>This SDK provides a wrapper for hCaptcha and is a drop-in replacement for the SafetyNet reCAPTCHA API.</description>
+  <url>https://github.com/hCaptcha/hcaptcha-android-sdk</url>
+  <licenses>
+    <license>
+      <name>MIT License</name>
+      <url>https://github.com/hCaptcha/hcaptcha-android-sdk/blob/main/LICENSE</url>
+    </license>
+  </licenses>
+  <scm>
+    <connection>scm:git:git://github.com/hCaptcha/hcaptcha-android-sdk.git</connection>
+    <developerConnection>scm:git:ssh://github.com:hCaptcha/hcaptcha-android-sdk.git</developerConnection>
+    <url>https://github.com/hCaptcha/hcaptcha-android-sdk</url>
+  </scm>
+  <dependencies>
+    <dependency>
+      <groupId>androidx.appcompat</groupId>
+      <artifactId>appcompat</artifactId>
+      <version>1.3.1</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+      <version>2.13.5</version>
+      <scope>runtime</scope>
+    </dependency>
+  </dependencies>
+</project>

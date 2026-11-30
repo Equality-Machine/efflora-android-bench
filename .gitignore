@@ -1,0 +1,22 @@
+# Harbor outputs
+jobs/
+runs/
+
+# Android / Gradle build artifacts
+**/build/
+**/.gradle/
+**/.kotlin/
+**/local.properties
+*.apk
+*.aab
+*.hprof
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

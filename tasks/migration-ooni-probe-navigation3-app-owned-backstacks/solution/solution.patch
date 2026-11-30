@@ -1,0 +1,1273 @@
+diff --git a/androidApp/build.gradle.kts b/androidApp/build.gradle.kts
+index 70584339c07246e780c36b0fed4389963735af32..c56654a4f1a0b3f8935d880a5b19787f5acda3a9 100644
+--- a/androidApp/build.gradle.kts
++++ b/androidApp/build.gradle.kts
+@@ -218,7 +218,13 @@ dependencies {
+     implementation(libs.compose.components)
+     implementation(libs.compose.ui.tooling.preview)
+     implementation(libs.androidx.activity.compose)
+-    implementation(libs.navigation)
++    // Navigation 2 used to raise these on this module's classpaths: keep the versions the app is
++    // built with.
++    constraints {
++        implementation(libs.lifecycle.runtime.compose)
++        implementation(libs.savedstate.compose)
++        implementation(libs.savedstate.jetbrains)
++    }
+ 
+     // Android libraries used by the moved entry points / workers
+     implementation(libs.bundles.android) // activity, fragment, webkit, work, sqldelight-android, appcompat, ktor-okhttp
+diff --git a/androidApp/src/main/kotlin/org/ooni/probe/MainActivity.kt b/androidApp/src/main/kotlin/org/ooni/probe/MainActivity.kt
+index f90d83add48561a1eaeca59d3f4ed33c8efd05d0..76f83f1d6b93d683e420d7e3d0dc626b9288a27b 100644
+--- a/androidApp/src/main/kotlin/org/ooni/probe/MainActivity.kt
++++ b/androidApp/src/main/kotlin/org/ooni/probe/MainActivity.kt
+@@ -14,13 +14,13 @@ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.key
+ import androidx.core.net.toUri
+-import androidx.navigation.compose.rememberNavController
+ import co.touchlab.kermit.Logger
+ import kotlinx.coroutines.flow.MutableSharedFlow
+ import org.ooni.probe.config.AndroidUpdateMonitoring
+ import org.ooni.probe.config.OrganizationConfig
+ import org.ooni.probe.config.UpdateMonitoring
+ import org.ooni.probe.data.models.DeepLink
++import org.ooni.probe.ui.navigation.rememberNavigationState
+ import org.ooni.probe.ui.shared.showAppReview
+ 
+ class MainActivity : ComponentActivity() {
+@@ -35,7 +35,7 @@ class MainActivity : ComponentActivity() {
+             val deepLink by deepLinkFlow.collectAsState(null)
+             val languageTag = app.dependencies.localeController.currentLanguageTag()
+ 
+-            val navController = rememberNavController()
++            val navigationState = rememberNavigationState()
+             key(languageTag) {
+                 App(
+                     dependencies = app.dependencies,
+@@ -45,7 +45,7 @@ class MainActivity : ComponentActivity() {
+                             deepLinkFlow.tryEmit(null)
+                         }
+                     },
+-                    navController = navController,
++                    navigationState = navigationState,
+                 )
+             }
+ 
+diff --git a/composeApp/build.gradle.kts b/composeApp/build.gradle.kts
+index aeb0f679eea674544b94c00ef63736804ecca321..e731e721363f85456db62563135107610bddc1fd 100644
+--- a/composeApp/build.gradle.kts
++++ b/composeApp/build.gradle.kts
+@@ -114,6 +114,8 @@ kotlin {
+                 implementation(libs.compose.ui.tooling)
+                 implementation(libs.bundles.android)
+                 implementation(libs.bundles.mobile)
++                // Keeps the navigationevent version the app ran with while it used navigation-compose.
++                runtimeOnly(libs.navigation.event.android)
+                 implementation("${libs.jna.asProvider().get()}@aar")
+                 implementation("${libs.passport.android.get()}:@aar")
+                 // The Android engine bridge + flavor code live here (platform
+diff --git a/composeApp/src/commonMain/kotlin/org/ooni/probe/App.kt b/composeApp/src/commonMain/kotlin/org/ooni/probe/App.kt
+index 97b4ff52e5f55c8167c64bc97d9c88c70194f915..30c5d14998aa03faba5e1482384238085c1459d9 100644
+--- a/composeApp/src/commonMain/kotlin/org/ooni/probe/App.kt
++++ b/composeApp/src/commonMain/kotlin/org/ooni/probe/App.kt
+@@ -17,16 +17,13 @@ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.mutableStateOf
+ import androidx.compose.runtime.remember
+ import androidx.compose.runtime.setValue
++import androidx.compose.runtime.snapshotFlow
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.platform.LocalClipboard
+ import androidx.compose.ui.platform.LocalLayoutDirection
+ import androidx.lifecycle.viewmodel.compose.viewModel
+-import androidx.navigation.NavHostController
+-import androidx.navigation.NavDestination.Companion.hasRoute
+-import androidx.navigation.compose.currentBackStackEntryAsState
+-import androidx.navigation.compose.rememberNavController
+ import kotlinx.coroutines.flow.filter
+-import kotlinx.coroutines.flow.take
++import kotlinx.coroutines.flow.first
+ import ooniprobe.composeapp.generated.resources.AddDescriptor_Toasts_Unsupported_Url
+ import ooniprobe.composeapp.generated.resources.Res
+ import org.jetbrains.compose.resources.getString
+@@ -35,7 +32,10 @@ import org.ooni.probe.di.Dependencies
+ import org.ooni.probe.ui.navigation.BottomBarViewModel
+ import org.ooni.probe.ui.navigation.BottomNavigationBar
+ import org.ooni.probe.ui.navigation.Navigation
++import org.ooni.probe.ui.navigation.NavigationState
++import org.ooni.probe.ui.navigation.Navigator
+ import org.ooni.probe.ui.navigation.Screen
++import org.ooni.probe.ui.navigation.rememberNavigationState
+ import org.ooni.probe.ui.shared.ClipboardActions
+ import org.ooni.probe.ui.shared.LocalClipboardActions
+ import org.ooni.probe.ui.shared.UpdateRequiredDialog
+@@ -48,26 +48,24 @@ fun App(
+     deepLink: DeepLink?,
+     onDeeplinkHandled: () -> Unit = {},
+     useDarkTheme: Boolean? = null,
+-    navController: NavHostController = rememberNavController(),
++    navigationState: NavigationState = rememberNavigationState(),
+ ) {
+     val snackbarHostState = remember { SnackbarHostState() }
+     val clipboard = LocalClipboard.current
+ 
+-    val currentNavEntry by navController.currentBackStackEntryAsState()
+-    val isMainScreen = MAIN_NAVIGATION_SCREENS.any {
+-        currentNavEntry?.destination?.hasRoute(it::class) == true
+-    }
++    val navigator = remember(navigationState) { Navigator(navigationState) }
++    val isMainScreen = navigator.currentScreen in MAIN_NAVIGATION_SCREENS
+ 
+     /**
+-     * Decide the start destination before composing the navigation graph so a fresh
+-     * installation lands directly on Onboarding instead of briefly flashing the Dashboard.
++     * Pick the first page before showing the navigation, so a fresh installation lands directly
++     * on Onboarding instead of briefly flashing the Dashboard. Back stacks that were restored, or
++     * kept through a language change, already have their pages.
+      */
+-    val firstRun by remember(dependencies) { dependencies.getFirstRun().take(1) }
+-        .collectAsState(initial = null)
+-    val startScreen: Screen? = when (firstRun) {
+-        true -> Screen.Onboarding
+-        false -> Screen.Dashboard
+-        null -> null // still loading — render neither
++    LaunchedEffect(navigator) {
++        if (!navigationState.isStarted) {
++            val firstRun = dependencies.getFirstRun().first()
++            navigator.start(if (firstRun) Screen.Onboarding else Screen.Dashboard)
++        }
+     }
+ 
+     CompositionLocalProvider(
+@@ -93,7 +91,7 @@ fun App(
+ 
+                             BottomNavigationBar(
+                                 state = bottomBarState,
+-                                navController = navController,
++                                navigator = navigator,
+                             )
+                         }
+                     },
+@@ -103,11 +101,10 @@ fun App(
+                             padding(bottom = paddingValues.calculateBottomPadding())
+                         },
+                     ) {
+-                        if (startScreen != null) {
++                        if (navigationState.isStarted) {
+                             Navigation(
+-                                navController = navController,
++                                navigator = navigator,
+                                 dependencies = dependencies,
+-                                startDestination = startScreen,
+                             )
+                         }
+                     }
+@@ -152,20 +149,22 @@ fun App(
+     LaunchedEffect(deepLink) {
+         when (deepLink) {
+             is DeepLink.AddDescriptor -> {
+-                navController.navigate(Screen.AddDescriptor(deepLink.id))
++                navigationState.awaitStarted()
++                navigator.navigate(Screen.AddDescriptor(deepLink.id))
+                 onDeeplinkHandled()
+             }
+ 
+             is DeepLink.RunUrls -> {
+-                navController.navigate(Screen.ChooseWebsites(deepLink.url))
++                navigationState.awaitStarted()
++                navigator.navigate(Screen.ChooseWebsites(deepLink.url))
+                 onDeeplinkHandled()
+             }
+ 
+             is DeepLink.Login -> {
+-                navController.navigate(Screen.CreateDescriptor(loginToken = deepLink.token)) {
+-                    popUpTo<Screen.CreateDescriptor> { inclusive = true }
+-                    launchSingleTop = true
+-                }
++                navigationState.awaitStarted()
++                navigator.navigateReplacingSameDestination(
++                    Screen.CreateDescriptor(loginToken = deepLink.token),
++                )
+                 onDeeplinkHandled()
+             }
+ 
+@@ -179,6 +178,11 @@ fun App(
+     }
+ }
+ 
++/** Waits for the first page, so a link that opens the app has a page to open on top of. */
++private suspend fun NavigationState.awaitStarted() {
++    snapshotFlow { isStarted }.first { it }
++}
++
+ val LocalSnackbarHostState = compositionLocalOf<SnackbarHostState?> { null }
+ 
+ val MAIN_NAVIGATION_SCREENS: List<Screen> =
+diff --git a/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/BottomNavigationBar.kt b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/BottomNavigationBar.kt
+index 420d664e782a912c16c9d8d63a719886c62c62e8..fd45f9a814cda0d609da1339798f417cadc19f4c 100644
+--- a/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/BottomNavigationBar.kt
++++ b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/BottomNavigationBar.kt
+@@ -14,14 +14,10 @@ import androidx.compose.material3.NavigationBarItem
+ import androidx.compose.material3.NavigationBarItemDefaults
+ import androidx.compose.material3.Text
+ import androidx.compose.runtime.Composable
+-import androidx.compose.runtime.getValue
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.platform.testTag
+ import androidx.compose.ui.text.style.TextAlign
+ import androidx.compose.ui.unit.dp
+-import androidx.navigation.NavController
+-import androidx.navigation.NavDestination.Companion.hasRoute
+-import androidx.navigation.compose.currentBackStackEntryAsState
+ import ooniprobe.composeapp.generated.resources.Dashboard_Tab_Label
+ import ooniprobe.composeapp.generated.resources.Res
+ import ooniprobe.composeapp.generated.resources.Settings_Title
+@@ -40,9 +36,9 @@ import org.ooni.probe.ui.shared.isHeightCompact
+ @Composable
+ fun BottomNavigationBar(
+     state: BottomBarViewModel.State,
+-    navController: NavController,
++    navigator: Navigator,
+ ) {
+-    val entry by navController.currentBackStackEntryAsState()
++    val currentScreen = navigator.currentScreen
+ 
+     val customMinHeightModifier =
+         Modifier.applyIf(isHeightCompact()) { defaultMinSize(minHeight = 64.dp) }
+@@ -51,7 +47,7 @@ fun BottomNavigationBar(
+         modifier = customMinHeightModifier,
+     ) {
+         MAIN_NAVIGATION_SCREENS.forEach { screen ->
+-            val isCurrentScreen = entry?.destination?.hasRoute(screen::class) == true
++            val isCurrentScreen = currentScreen == screen
+             NavigationBarItem(
+                 icon = {
+                     NavigationBadgeBox(
+@@ -79,7 +75,7 @@ fun BottomNavigationBar(
+                     )
+                 },
+                 selected = isCurrentScreen,
+-                onClick = { navController.navigateToMainScreen(screen) },
++                onClick = { navigator.showTab(screen) },
+                 colors = NavigationBarItemDefaults.colors(
+                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                     selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+diff --git a/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Navigation.kt b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Navigation.kt
+index 0847cd75b125817857baf627b8303a3f51c9a360..22c722fe9a2b18e061033ec90c1e47bd9b31669d 100644
+--- a/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Navigation.kt
++++ b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Navigation.kt
+@@ -4,17 +4,17 @@ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
++import androidx.compose.runtime.key
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.window.DialogProperties
+-import androidx.lifecycle.Lifecycle
+ import androidx.lifecycle.viewmodel.compose.viewModel
+-import androidx.navigation.NavController
+-import androidx.navigation.NavGraph.Companion.findStartDestination
+-import androidx.navigation.NavHostController
+-import androidx.navigation.compose.NavHost
+-import androidx.navigation.compose.composable
+-import androidx.navigation.compose.dialog
+-import androidx.navigation.toRoute
++import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
++import androidx.navigation3.runtime.NavEntry
++import androidx.navigation3.runtime.entryProvider
++import androidx.navigation3.runtime.rememberDecoratedNavEntries
++import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
++import androidx.navigation3.scene.DialogSceneStrategy
++import androidx.navigation3.ui.NavDisplay
+ import org.ooni.probe.data.models.ArticleModel
+ import org.ooni.probe.data.models.Descriptor
+ import org.ooni.probe.data.models.MeasurementModel
+@@ -55,27 +55,20 @@ import org.ooni.probe.ui.settings.support.SupportScreen
+ import org.ooni.probe.ui.settings.webcategories.WebCategoriesScreen
+ import org.ooni.probe.ui.upload.UploadMeasurementsDialog
+ 
+-private val START_SCREEN = Screen.Dashboard
+-
+ @Composable
+ fun Navigation(
+-    navController: NavHostController,
++    navigator: Navigator,
+     dependencies: Dependencies,
+-    startDestination: Screen = START_SCREEN,
+ ) {
+-    NavHost(
+-        navController = navController,
+-        startDestination = startDestination,
+-        modifier = Modifier.fillMaxSize(),
+-    ) {
+-        composable<Screen.Onboarding> {
++    val entryProvider = entryProvider<Screen> {
++        entry<Screen.Onboarding> { screen ->
+             val viewModel = viewModel {
+                 dependencies.onboardingViewModel(
+                     goToDashboard = {
+-                        navController.goBackAndNavigateToMain(Screen.Dashboard)
++                        navigator.goBackAndShowTab(from = screen, tab = Screen.Dashboard)
+                     },
+                     goToSettings = {
+-                        navController.goBackAndNavigateToMain(Screen.Settings)
++                        navigator.goBackAndShowTab(from = screen, tab = Screen.Settings)
+                     },
+                 )
+             }
+@@ -83,59 +76,59 @@ fun Navigation(
+             OnboardingScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.Dashboard> {
++        entry<Screen.Dashboard> {
+             val viewModel = viewModel {
+                 dependencies.dashboardViewModel(
+-                    goToResults = { navController.navigateToMainScreen(Screen.Results) },
+-                    goToRunningTest = { navController.safeNavigate(Screen.RunningTest) },
+-                    goToRunTests = { navController.safeNavigate(Screen.RunTests) },
+-                    goToTests = { navController.navigateToMainScreen(Screen.Descriptors) },
++                    goToResults = { navigator.showTab(Screen.Results) },
++                    goToRunningTest = { navigator.navigate(Screen.RunningTest) },
++                    goToRunTests = { navigator.navigate(Screen.RunTests) },
++                    goToTests = { navigator.showTab(Screen.Descriptors) },
+                     goToTestSettings = {
+-                        navController.safeNavigate(
++                        navigator.navigate(
+                             Screen.SettingsCategory(PreferenceCategoryKey.TEST_OPTIONS.value),
+                         )
+                     },
+-                    goToArticles = { navController.safeNavigate(Screen.Articles) },
+-                    goToArticle = { navController.safeNavigate(Screen.Article(it.value)) },
++                    goToArticles = { navigator.navigate(Screen.Articles) },
++                    goToArticle = { navigator.navigate(Screen.Article(it.value)) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             DashboardScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.Descriptors> {
++        entry<Screen.Descriptors> {
+             val viewModel = viewModel {
+                 dependencies.descriptorsViewModel(
+                     goToDescriptor = { descriptorId ->
+-                        navController.safeNavigate(Screen.Descriptor(descriptorId.value))
++                        navigator.navigate(Screen.Descriptor(descriptorId.value))
+                     },
+                     goToReviewDescriptorUpdates = { list ->
+-                        navController.safeNavigate(Screen.ReviewUpdates(list?.map { it.value }))
++                        navigator.navigate(Screen.ReviewUpdates(list?.map { it.value }))
+                     },
+-                    goToAddDescriptorUrl = { navController.safeNavigate(Screen.AddDescriptorUrl) },
+-                    goToCreateDescriptor = { navController.safeNavigate(Screen.CreateDescriptor()) },
++                    goToAddDescriptorUrl = { navigator.navigate(Screen.AddDescriptorUrl) },
++                    goToCreateDescriptor = { navigator.navigate(Screen.CreateDescriptor()) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             DescriptorsScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.Results> {
++        entry<Screen.Results> {
+             val viewModel = viewModel {
+                 dependencies.resultsViewModel(
+-                    goToResult = { navController.safeNavigate(Screen.Result(it.value)) },
+-                    goToUpload = { navController.safeNavigate(Screen.UploadMeasurements()) },
++                    goToResult = { navigator.navigate(Screen.Result(it.value)) },
++                    goToUpload = { navigator.navigate(Screen.UploadMeasurements()) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             ResultsScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.Settings> {
++        entry<Screen.Settings> {
+             val viewModel = viewModel {
+                 dependencies.settingsViewModel(
+                     goToSettingsForCategory = {
+-                        navController.safeNavigate(Screen.SettingsCategory(it.value))
++                        navigator.navigate(Screen.SettingsCategory(it.value))
+                     },
+                 )
+             }
+@@ -143,19 +136,19 @@ fun Navigation(
+             SettingsScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.Result> { entry ->
+-            val resultId = entry.toRoute<Screen.Result>().resultId
++        entry<Screen.Result> { screen ->
++            val resultId = screen.resultId
+             val viewModel = viewModel {
+                 dependencies.resultViewModel(
+                     resultId = ResultModel.Id(resultId),
+-                    onBack = { navController.goBack() },
+-                    goToMeasurement = { navController.safeNavigate(Screen.Measurement(it.value)) },
++                    onBack = { navigator.goBack(from = screen) },
++                    goToMeasurement = { navigator.navigate(Screen.Measurement(it.value)) },
+                     goToMeasurementRaw = {
+-                        navController.safeNavigate(Screen.MeasurementRaw(it.value))
++                        navigator.navigate(Screen.MeasurementRaw(it.value))
+                     },
+-                    goToUpload = { navController.safeNavigate(Screen.UploadMeasurements(resultId)) },
++                    goToUpload = { navigator.navigate(Screen.UploadMeasurements(resultId)) },
+                     goToDashboard = {
+-                        navController.popBackStack(Screen.Dashboard, inclusive = false)
++                        navigator.goBackToDashboard(from = screen)
+                     },
+                 )
+             }
+@@ -163,31 +156,29 @@ fun Navigation(
+             ResultScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.Measurement> { entry ->
+-            val route = entry.toRoute<Screen.Measurement>()
++        entry<Screen.Measurement> { screen ->
+             val viewModel = viewModel {
+                 dependencies.measurementViewModel(
+-                    measurementId = MeasurementModel.Id(route.measurementId),
+-                    onBack = { navController.goBack() },
++                    measurementId = MeasurementModel.Id(screen.measurementId),
++                    onBack = { navigator.goBack(from = screen) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             MeasurementScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.MeasurementRaw> { entry ->
+-            val route = entry.toRoute<Screen.MeasurementRaw>()
++        entry<Screen.MeasurementRaw> { screen ->
+             val viewModel = viewModel {
+                 dependencies.measurementRawViewModel(
+-                    measurementId = MeasurementModel.Id(route.measurementId),
+-                    onBack = { navController.goBack() },
++                    measurementId = MeasurementModel.Id(screen.measurementId),
++                    onBack = { navigator.goBack(from = screen) },
+                     goToUpload = {
+-                        navController.safeNavigate(
++                        navigator.navigate(
+                             Screen.UploadMeasurements(measurementId = it.value),
+                         )
+                     },
+                     goToMeasurement = {
+-                        navController.goBackAndNavigate(Screen.Measurement(it.value))
++                        navigator.goBackAndNavigate(from = screen, to = Screen.Measurement(it.value))
+                     },
+                 )
+             }
+@@ -195,13 +186,13 @@ fun Navigation(
+             MeasurementRawScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.SettingsCategory> { entry ->
+-            val categoryKey = entry.toRoute<Screen.SettingsCategory>().category
+-            val category = PreferenceCategoryKey.fromValue(categoryKey) ?: return@composable
++        entry<Screen.SettingsCategory> { screen ->
++            val categoryKey = screen.category
++            val category = PreferenceCategoryKey.fromValue(categoryKey) ?: return@entry
+             when (category) {
+                 PreferenceCategoryKey.WEBSITES_CATEGORIES -> {
+                     val viewModel = viewModel {
+-                        dependencies.webCategoriesViewModel(onBack = { navController.goBack() })
++                        dependencies.webCategoriesViewModel(onBack = { navigator.goBack(from = screen) })
+                     }
+                     val state by viewModel.state.collectAsState()
+                     WebCategoriesScreen(state, viewModel::onEvent)
+@@ -209,7 +200,7 @@ fun Navigation(
+ 
+                 PreferenceCategoryKey.ABOUT_OONI -> {
+                     val viewModel = viewModel {
+-                        dependencies.aboutViewModel(onBack = { navController.goBack() })
++                        dependencies.aboutViewModel(onBack = { navigator.goBack(from = screen) })
+                     }
+                     AboutScreen(
+                         onEvent = viewModel::onEvent,
+@@ -220,21 +211,21 @@ fun Navigation(
+ 
+                 PreferenceCategoryKey.DONATE -> {
+                     DonateScreen(
+-                        onBack = { navController.goBack() },
++                        onBack = { navigator.goBack(from = screen) },
+                         openUrl = { dependencies.launchAction(PlatformAction.OpenUrl(it)) },
+                     )
+                 }
+ 
+                 PreferenceCategoryKey.SUPPORT -> {
+                     SupportScreen(
+-                        onBack = { navController.goBack() },
++                        onBack = { navigator.goBack(from = screen) },
+                         sendSupportEmail = dependencies.sendSupportEmail::invoke,
+                     )
+                 }
+ 
+                 PreferenceCategoryKey.SHARE -> {
+                     ShareAppScreen(
+-                        onBack = { navController.goBack() },
++                        onBack = { navigator.goBack(from = screen) },
+                         launchAction = dependencies.launchAction,
+                     )
+                 }
+@@ -242,8 +233,8 @@ fun Navigation(
+                 PreferenceCategoryKey.PROXY -> {
+                     val viewModel = viewModel {
+                         dependencies.proxyViewModel(
+-                            onBack = { navController.goBack() },
+-                            goToAddProxy = { navController.safeNavigate(Screen.AddProxy) },
++                            onBack = { navigator.goBack(from = screen) },
++                            goToAddProxy = { navigator.navigate(Screen.AddProxy) },
+                         )
+                     }
+                     val state by viewModel.state.collectAsState()
+@@ -252,7 +243,7 @@ fun Navigation(
+ 
+                 PreferenceCategoryKey.ANONYMOUS_CREDENTIALS -> {
+                     val viewModel = viewModel {
+-                        dependencies.anonymousCredentialsViewModel(onBack = { navController.goBack() })
++                        dependencies.anonymousCredentialsViewModel(onBack = { navigator.goBack(from = screen) })
+                     }
+                     val state by viewModel.state.collectAsState()
+                     AnonymousCredentialsScreen(state, viewModel::onEvent)
+@@ -260,7 +251,7 @@ fun Navigation(
+ 
+                 PreferenceCategoryKey.SEE_RECENT_LOGS -> {
+                     val viewModel = viewModel {
+-                        dependencies.logViewModel(onBack = { navController.goBack() })
++                        dependencies.logViewModel(onBack = { navigator.goBack(from = screen) })
+                     }
+                     val state by viewModel.state.collectAsState()
+                     LogScreen(state, viewModel::onEvent)
+@@ -268,7 +259,7 @@ fun Navigation(
+ 
+                 PreferenceCategoryKey.LANGUAGE -> {
+                     val viewModel = viewModel {
+-                        dependencies.languageViewModel(onBack = { navController.goBack() })
++                        dependencies.languageViewModel(onBack = { navigator.goBack(from = screen) })
+                     }
+                     val state by viewModel.state.collectAsState()
+                     LanguageScreen(state, viewModel::onEvent)
+@@ -279,9 +270,9 @@ fun Navigation(
+                         dependencies.settingsCategoryViewModel(
+                             categoryKey = category.value,
+                             goToSettingsForCategory = {
+-                                navController.safeNavigate(Screen.SettingsCategory(it.value))
++                                navigator.navigate(Screen.SettingsCategory(it.value))
+                             },
+-                            onBack = { navController.goBack() },
++                            onBack = { navigator.goBack(from = screen) },
+                         )
+                     }
+                     val state by viewModel.state.collectAsState()
+@@ -290,28 +281,28 @@ fun Navigation(
+             }
+         }
+ 
+-        composable<Screen.AddProxy> {
++        entry<Screen.AddProxy> { screen ->
+             val viewModel = viewModel {
+-                dependencies.addProxyViewModel(onBack = { navController.goBack() })
++                dependencies.addProxyViewModel(onBack = { navigator.goBack(from = screen) })
+             }
+             val state by viewModel.state.collectAsState()
+             AddProxyScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.RunTests> {
++        entry<Screen.RunTests> { screen ->
+             val viewModel = viewModel {
+-                dependencies.runViewModel(onBack = { navController.goBack() })
++                dependencies.runViewModel(onBack = { navigator.goBack(from = screen) })
+             }
+             val state by viewModel.state.collectAsState()
+             RunScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.AddDescriptor> { entry ->
+-            val descriptorId = Descriptor.Id(entry.toRoute<Screen.AddDescriptor>().descriptorId)
++        entry<Screen.AddDescriptor> { screen ->
++            val descriptorId = Descriptor.Id(screen.descriptorId)
+             val viewModel = viewModel {
+                 dependencies.addDescriptorViewModel(
+-                    onBack = { navController.goBack() },
+-                    goToDescriptor = { navController.safeNavigate(Screen.Descriptor(it.value)) },
++                    onBack = { navigator.goBack(from = screen) },
++                    goToDescriptor = { navigator.navigate(Screen.Descriptor(it.value)) },
+                     descriptorId = descriptorId,
+                 )
+             }
+@@ -319,26 +310,25 @@ fun Navigation(
+             AddDescriptorScreen(state, viewModel::onEvent)
+         }
+ 
+-        dialog<Screen.AddDescriptorUrl> {
++        entry<Screen.AddDescriptorUrl>(metadata = DialogSceneStrategy.dialog()) { screen ->
+             val viewModel = viewModel {
+                 dependencies.addDescriptorUrlViewModel(
+-                    onClose = { navController.goBack() },
+-                    goToAddDescriptor = { navController.safeNavigate(Screen.AddDescriptor(it.value)) },
++                    onClose = { navigator.goBack(from = screen) },
++                    goToAddDescriptor = { navigator.navigate(Screen.AddDescriptor(it.value)) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             AddDescriptorUrlDialog(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.CreateDescriptor> { entry ->
+-            val route = entry.toRoute<Screen.CreateDescriptor>()
++        entry<Screen.CreateDescriptor> { screen ->
+             val viewModel = viewModel {
+                 dependencies.createDescriptorViewModel(
+-                    loginToken = route.loginToken,
+-                    editingDescriptorId = route.descriptorId?.let { Descriptor.Id(it) },
+-                    onBack = { navController.goBack() },
++                    loginToken = screen.loginToken,
++                    editingDescriptorId = screen.descriptorId?.let { Descriptor.Id(it) },
++                    onBack = { navigator.goBack(from = screen) },
+                     onDescriptorCreated = {
+-                        navController.goBackAndNavigate(Screen.Descriptor(it.value))
++                        navigator.goBackAndNavigate(from = screen, to = Screen.Descriptor(it.value))
+                     },
+                 )
+             }
+@@ -346,12 +336,12 @@ fun Navigation(
+             CreateDescriptorScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.RunningTest> {
++        entry<Screen.RunningTest> { screen ->
+             val viewModel = viewModel {
+                 dependencies.runningViewModel(
+-                    onBack = { navController.goBack() },
++                    onBack = { navigator.goBack(from = screen) },
+                     goToResults = {
+-                        navController.goBackAndNavigateToMain(Screen.Results)
++                        navigator.goBackAndShowTab(from = screen, tab = Screen.Results)
+                     },
+                 )
+             }
+@@ -359,45 +349,46 @@ fun Navigation(
+             RunningScreen(state, viewModel::onEvent)
+         }
+ 
+-        dialog<Screen.UploadMeasurements>(
+-            dialogProperties = DialogProperties(
+-                dismissOnBackPress = false,
+-                dismissOnClickOutside = false,
++        entry<Screen.UploadMeasurements>(
++            metadata = DialogSceneStrategy.dialog(
++                DialogProperties(
++                    dismissOnBackPress = false,
++                    dismissOnClickOutside = false,
++                ),
+             ),
+-        ) { entry ->
+-            val route = entry.toRoute<Screen.UploadMeasurements>()
+-            val filter = route.resultId?.let {
++        ) { screen ->
++            val filter = screen.resultId?.let {
+                 MeasurementsFilter.Result(ResultModel.Id(it))
+             }
+-                ?: route.measurementId?.let {
++                ?: screen.measurementId?.let {
+                     MeasurementsFilter.Measurement(MeasurementModel.Id(it))
+                 }
+                 ?: MeasurementsFilter.All
+             val viewModel = viewModel {
+                 dependencies.uploadMeasurementsViewModel(
+                     filter = filter,
+-                    onClose = { navController.goBack() },
++                    onClose = { navigator.goBack(from = screen) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             UploadMeasurementsDialog(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.Descriptor> { entry ->
++        entry<Screen.Descriptor> { screen ->
+             val viewModel = viewModel {
+                 dependencies.descriptorViewModel(
+-                    descriptorId = Descriptor.Id(entry.toRoute<Screen.Descriptor>().descriptorId),
+-                    onBack = { navController.goBack() },
++                    descriptorId = Descriptor.Id(screen.descriptorId),
++                    onBack = { navigator.goBack(from = screen) },
+                     goToReviewDescriptorUpdates = { list ->
+-                        navController.safeNavigate(Screen.ReviewUpdates(list?.map { it.value }))
++                        navigator.navigate(Screen.ReviewUpdates(list?.map { it.value }))
+                     },
+-                    goToChooseWebsites = { navController.safeNavigate(Screen.ChooseWebsites()) },
+-                    goToResult = { navController.safeNavigate(Screen.Result(it.value)) },
++                    goToChooseWebsites = { navigator.navigate(Screen.ChooseWebsites()) },
++                    goToResult = { navigator.navigate(Screen.Result(it.value)) },
+                     goToDescriptorWebsites = {
+-                        navController.safeNavigate(Screen.DescriptorWebsites(it.value))
++                        navigator.navigate(Screen.DescriptorWebsites(it.value))
+                     },
+                     goToEditDescriptor = {
+-                        navController.safeNavigate(Screen.CreateDescriptor(descriptorId = it.value))
++                        navigator.navigate(Screen.CreateDescriptor(descriptorId = it.value))
+                     },
+                 )
+             }
+@@ -405,40 +396,39 @@ fun Navigation(
+             DescriptorScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.DescriptorWebsites> { entry ->
++        entry<Screen.DescriptorWebsites> { screen ->
+             val viewModel = viewModel {
+                 dependencies.descriptorWebsitesViewModel(
+                     descriptorId = Descriptor.Id(
+-                        entry.toRoute<Screen.DescriptorWebsites>().descriptorId,
++                        screen.descriptorId,
+                     ),
+-                    onBack = { navController.goBack() },
++                    onBack = { navigator.goBack(from = screen) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             DescriptorWebsitesViewModel(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.ReviewUpdates> { entry ->
++        entry<Screen.ReviewUpdates> { screen ->
+             val viewModel = viewModel {
+                 dependencies.reviewUpdatesViewModel(
+-                    descriptorIds = entry
+-                        .toRoute<Screen.ReviewUpdates>()
++                    descriptorIds = screen
+                         .descriptorIds
+                         ?.map(Descriptor::Id),
+-                    onBack = { navController.goBack() },
++                    onBack = { navigator.goBack(from = screen) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             ReviewUpdatesScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.ChooseWebsites> { entry ->
++        entry<Screen.ChooseWebsites> { screen ->
+             val viewModel = viewModel {
+                 dependencies.chooseWebsitesViewModel(
+-                    onBack = { navController.goBack() },
+-                    initialUrl = entry.toRoute<Screen.ChooseWebsites>().url,
++                    onBack = { navigator.goBack(from = screen) },
++                    initialUrl = screen.url,
+                     goToDashboard = {
+-                        navController.goBackTo(Screen.Dashboard, inclusive = false)
++                        navigator.goBackToDashboard(from = screen)
+                     },
+                 )
+             }
+@@ -446,92 +436,85 @@ fun Navigation(
+             ChooseWebsitesScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.Articles> {
++        entry<Screen.Articles> { screen ->
+             val viewModel = viewModel {
+                 dependencies.articlesViewModel(
+-                    onBack = { navController.goBack() },
+-                    goToArticle = { navController.safeNavigate(Screen.Article(it.value)) },
++                    onBack = { navigator.goBack(from = screen) },
++                    goToArticle = { navigator.navigate(Screen.Article(it.value)) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             ArticlesScreen(state, viewModel::onEvent)
+         }
+ 
+-        composable<Screen.Article> { entry ->
++        entry<Screen.Article> { screen ->
+             val viewModel = viewModel {
+                 dependencies.articleViewModel(
+-                    url = ArticleModel.Url(entry.toRoute<Screen.Article>().url),
+-                    onBack = { navController.goBack() },
++                    url = ArticleModel.Url(screen.url),
++                    onBack = { navigator.goBack(from = screen) },
+                 )
+             }
+             val state by viewModel.state.collectAsState()
+             ArticleScreen(state, viewModel::onEvent)
+         }
+     }
+-}
+-
+-// Helpers
+-
+-private fun NavController.goBack() {
+-    if (!isStarted()) return
+-    if (!popBackStack()) {
+-        navigateToMainScreenUnchecked(START_SCREEN)
+-    }
+-}
+-
+-private fun NavController.goBackTo(
+-    screen: Screen,
+-    inclusive: Boolean = false,
+-) {
+-    if (!isStarted()) return
+-    if (!popBackStack(screen, inclusive = inclusive)) {
+-        navigateToMainScreenUnchecked(START_SCREEN)
+-    }
+-}
+ 
+-private fun NavController.goBackAndNavigate(screen: Screen) {
+-    if (!isStarted()) return
+-    popBackStack()
+-    navigate(screen)
+-}
+-
+-private fun NavController.goBackAndNavigateToMain(screen: Screen) {
+-    if (!isStarted()) return
+-    popBackStack()
+-    navigateToMainScreenUnchecked(screen)
+-}
+-
+-fun NavController.safeNavigate(screen: Screen) {
+-    if (!isStarted()) return
+-    navigate(screen)
++    NavDisplay(
++        entries = navigator.state.rememberNavEntries(entryProvider),
++        modifier = Modifier.fillMaxSize(),
++        sceneStrategies = listOf(DialogSceneStrategy()),
++        onBack = { navigator.goBack() },
++    )
+ }
+ 
+-private fun NavController.isStarted() =
+-    currentBackStackEntry.let {
+-        it == null ||
+-            setOf(Lifecycle.State.STARTED, Lifecycle.State.RESUMED)
+-                .contains(it.lifecycle.currentState)
++/**
++ * The entries on screen: the pages of the tabs in use, then the pages of the root back stack.
++ *
++ * The entries of every back stack are decorated here, also those of the tabs that are not shown,
++ * so their pages keep their saved state and ViewModels until they leave their back stack.
++ */
++@Composable
++private fun NavigationState.rememberNavEntries(
++    entryProvider: (Screen) -> NavEntry<Screen>,
++): List<NavEntry<Screen>> {
++    val rootEntries = rememberBackStackEntries(
++        name = "root",
++        backStack = rootBackStack.filterNot { it in tabBackStacks },
++        entryProvider = entryProvider,
++    )
++    val tabEntries = tabBackStacks.mapValues { (tab, backStack) ->
++        key(tab) {
++            rememberBackStackEntries(
++                name = tab.toString(),
++                backStack = backStack,
++                entryProvider = entryProvider,
++            )
++        }
+     }
+-
+-fun NavController.navigateToMainScreen(screen: Screen) {
+-    if (!isStarted()) return
+-    navigateToMainScreenUnchecked(screen)
++    return rootBackStack.mapNotNull { tabEntries[it] }.flatten() + rootEntries
+ }
+ 
+-private fun NavController.navigateToMainScreenUnchecked(screen: Screen) {
+-    navigate(screen) {
+-        // Pop up to the start destination of the graph to
+-        // avoid building up a large stack of destinations
+-        // on the back stack as users select items
+-        graph.findStartDestination().route?.let {
+-            popUpTo(it) {
+-                saveState = true
+-            }
+-        }
+-        // Avoid multiple copies of the same destination when
+-        // re-selecting the same item
+-        launchSingleTop = true
+-        // Restore state when re-selecting a previously selected item
+-        restoreState = true
++@Composable
++private fun NavigationState.rememberBackStackEntries(
++    name: String,
++    backStack: List<Screen>,
++    entryProvider: (Screen) -> NavEntry<Screen>,
++): List<NavEntry<Screen>> {
++    val entries = backStack.mapIndexed { index, screen ->
++        val entry = entryProvider(screen)
++        // The back stack and the position in it keep the content keys unique: the same page can
++        // be opened twice, and all back stacks share the ViewModel stores.
++        NavEntry(
++            key = screen,
++            contentKey = "$name/$index/${entry.contentKey}",
++            metadata = entry.metadata,
++        ) { entry.Content() }
+     }
++    return rememberDecoratedNavEntries(
++        entries = entries,
++        entryDecorators = listOf(
++            rememberSaveableStateHolderNavEntryDecorator(),
++            rememberViewModelStoreNavEntryDecorator(entryViewModelStores),
++        ),
++    )
+ }
+diff --git a/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/NavigationState.kt b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/NavigationState.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3dce62a90fb2e8189494a2abdc0b3af3736b5a1e
+--- /dev/null
++++ b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/NavigationState.kt
+@@ -0,0 +1,82 @@
++package org.ooni.probe.ui.navigation
++
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.saveable.rememberSerializable
++import androidx.lifecycle.viewmodel.ViewModelStoreProvider
++import androidx.lifecycle.viewmodel.compose.rememberViewModelStoreProvider
++import androidx.navigation3.runtime.NavBackStack
++import androidx.navigation3.runtime.serialization.NavBackStackSerializer
++
++/**
++ * The back stacks the app owns.
++ *
++ * [rootBackStack] holds the top-level destinations: [Screen.Onboarding] on a first run (with
++ * any page opened over it), otherwise [Screen.Dashboard] followed by the tab on screen when it
++ * is not Dashboard. Each bottom tab has its own back stack in [tabBackStacks], which starts with
++ * the tab's first page and keeps the pages opened in that tab while another tab is shown.
++ *
++ * The ViewModel stores of the entries ([entryViewModelStores]) live here too, so the ViewModels
++ * belong to the entries of the back stacks and not to the composition that shows them.
++ */
++class NavigationState(
++    val rootBackStack: NavBackStack<Screen>,
++    val tabBackStacks: Map<Screen, NavBackStack<Screen>>,
++    val entryViewModelStores: ViewModelStoreProvider,
++) {
++    /** False until the first page was picked, on the very first start of the navigation. */
++    val isStarted: Boolean
++        get() = rootBackStack.isNotEmpty()
++
++    /** The tab on screen, or null while the onboarding (or a page opened over it) is shown. */
++    val currentTab: Screen?
++        get() = rootBackStack.lastOrNull()?.takeIf { it in tabBackStacks }
++
++    /** The back stack that holds the page on screen. */
++    val currentBackStack: NavBackStack<Screen>
++        get() = currentTab?.let(tabBackStacks::getValue) ?: rootBackStack
++
++    val currentScreen: Screen?
++        get() = currentBackStack.lastOrNull()
++}
++
++/**
++ * Creates the app's back stacks, saved and restored with the saved state of the host. Hosts call
++ * it outside the block that rebuilds the app when the language changes, so the pages and their
++ * ViewModels survive it.
++ */
++@Composable
++fun rememberNavigationState(): NavigationState {
++    val rootBackStack = rememberScreenBackStack()
++    val dashboardBackStack = rememberScreenBackStack(Screen.Dashboard)
++    val descriptorsBackStack = rememberScreenBackStack(Screen.Descriptors)
++    val resultsBackStack = rememberScreenBackStack(Screen.Results)
++    val settingsBackStack = rememberScreenBackStack(Screen.Settings)
++    val entryViewModelStores = rememberViewModelStoreProvider()
++    return remember(
++        rootBackStack,
++        dashboardBackStack,
++        descriptorsBackStack,
++        resultsBackStack,
++        settingsBackStack,
++        entryViewModelStores,
++    ) {
++        NavigationState(
++            rootBackStack = rootBackStack,
++            tabBackStacks = mapOf(
++                Screen.Dashboard to dashboardBackStack,
++                Screen.Descriptors to descriptorsBackStack,
++                Screen.Results to resultsBackStack,
++                Screen.Settings to settingsBackStack,
++            ),
++            entryViewModelStores = entryViewModelStores,
++        )
++    }
++}
++
++@Composable
++private fun rememberScreenBackStack(vararg screens: Screen): NavBackStack<Screen> =
++    // The sealed serializer of Screen works on every platform, iOS included (no reflection).
++    rememberSerializable(serializer = NavBackStackSerializer(Screen.serializer())) {
++        NavBackStack(*screens)
++    }
+diff --git a/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Navigator.kt b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Navigator.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c99f67106664644bb9f803b29903739d13fd050d
+--- /dev/null
++++ b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Navigator.kt
+@@ -0,0 +1,112 @@
++package org.ooni.probe.ui.navigation
++
++import androidx.navigation3.runtime.NavBackStack
++
++/**
++ * The navigation actions of the app, run on the back stacks of [state].
++ *
++ * Actions that leave a page take that page as `from`: they act on the back stack that holds it,
++ * wherever it is, and do nothing once the page is gone, so a late or repeated callback from the
++ * page's ViewModel cannot leave a second page.
++ */
++class Navigator(
++    val state: NavigationState,
++) {
++    val currentScreen: Screen?
++        get() = state.currentScreen
++
++    /** Picks the first page, unless the back stacks already have one (restored or kept). */
++    fun start(screen: Screen) {
++        if (state.isStarted) return
++        if (screen in state.tabBackStacks) {
++            showTab(screen)
++        } else {
++            state.rootBackStack.add(screen)
++        }
++    }
++
++    /** Opens [screen] on top of the page on screen. */
++    fun navigate(screen: Screen) {
++        if (!state.isStarted) return
++        state.currentBackStack.add(screen)
++    }
++
++    /** Goes back from the page on screen, to Dashboard when there is nothing to go back to. */
++    fun goBack() {
++        state.currentScreen?.let(::goBack)
++    }
++
++    /** Leaves [from], to the page under it, or to Dashboard when there is nothing under it. */
++    fun goBack(from: Screen) {
++        val (backStack, index) = find(from) ?: return
++        if (index > 0) {
++            backStack.removeFrom(index)
++        } else if (from != Screen.Dashboard) {
++            showTab(Screen.Dashboard)
++        }
++    }
++
++    /** Leaves [from] and every page of its tab, back to Dashboard. */
++    fun goBackToDashboard(from: Screen) {
++        val (backStack, _) = find(from) ?: return
++        if (backStack !== state.rootBackStack) backStack.removeFrom(1)
++        state.tabBackStacks.getValue(Screen.Dashboard).removeFrom(1)
++        showTab(Screen.Dashboard)
++    }
++
++    /** Leaves [from] for [tab]. */
++    fun goBackAndShowTab(
++        from: Screen,
++        tab: Screen,
++    ) {
++        val (backStack, index) = find(from) ?: return
++        if (backStack === state.rootBackStack || index > 0) backStack.removeFrom(index)
++        showTab(tab)
++    }
++
++    /** Replaces [from] with [to]. */
++    fun goBackAndNavigate(
++        from: Screen,
++        to: Screen,
++    ) {
++        val (backStack, index) = find(from) ?: return
++        if (index == 0 && backStack !== state.rootBackStack) return
++        backStack.removeFrom(index)
++        backStack.add(to)
++    }
++
++    /**
++     * Opens [screen] over the page on screen; when a page of the same destination is open, it is
++     * closed first, with the pages over it, so there is only one.
++     */
++    fun navigateReplacingSameDestination(screen: Screen) {
++        if (!state.isStarted) return
++        val backStack = state.currentBackStack
++        val index = backStack.indexOfLast { it::class == screen::class }
++        if (index > 0) backStack.removeFrom(index)
++        backStack.add(screen)
++    }
++
++    /** Shows the tab [tab], with the pages it kept; tapping the tab on screen keeps it as is. */
++    fun showTab(tab: Screen) {
++        require(tab in state.tabBackStacks) { "$tab is not a tab" }
++        val topLevel = listOfNotNull(Screen.Dashboard, tab.takeIf { it != Screen.Dashboard })
++        if (state.rootBackStack.toList() == topLevel) return
++        state.rootBackStack.clear()
++        state.rootBackStack.addAll(topLevel)
++    }
++
++    /**
++     * The back stack holding [screen] and its position there, looking at the page on screen first.
++     * The root back stack comes last: the tabs it lists are the first pages of their back stacks.
++     */
++    private fun find(screen: Screen): Pair<NavBackStack<Screen>, Int>? =
++        (listOf(state.currentBackStack) + state.tabBackStacks.values + listOf(state.rootBackStack))
++            .firstNotNullOfOrNull { backStack ->
++                backStack.lastIndexOf(screen).takeIf { it >= 0 }?.let { backStack to it }
++            }
++
++    private fun NavBackStack<Screen>.removeFrom(index: Int) {
++        while (size > index) removeAt(lastIndex)
++    }
++}
+diff --git a/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Screen.kt b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Screen.kt
+index 627760de1873339836e599e1a4097489c1e9a60c..511ef541300aa65a056cd3986ec09fb1787c6cbf 100644
+--- a/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Screen.kt
++++ b/composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Screen.kt
+@@ -1,9 +1,10 @@
+ package org.ooni.probe.ui.navigation
+ 
++import androidx.navigation3.runtime.NavKey
+ import kotlinx.serialization.Serializable
+ 
+ @Serializable
+-sealed interface Screen {
++sealed interface Screen : NavKey {
+     @Serializable
+     data object Onboarding : Screen
+ 
+diff --git a/composeApp/src/iosMain/kotlin/org/ooni/probe/MainViewController.kt b/composeApp/src/iosMain/kotlin/org/ooni/probe/MainViewController.kt
+index d2d00413529cc39f0007a1140a342020c31b4396..90b921f1fd68a4669d8de6cb0620274627bbe607 100644
+--- a/composeApp/src/iosMain/kotlin/org/ooni/probe/MainViewController.kt
++++ b/composeApp/src/iosMain/kotlin/org/ooni/probe/MainViewController.kt
+@@ -6,10 +6,10 @@ import androidx.compose.runtime.collectAsState
+ import androidx.compose.runtime.getValue
+ import androidx.compose.runtime.key
+ import androidx.compose.ui.window.ComposeUIViewController
+-import androidx.navigation.compose.rememberNavController
+ import kotlinx.coroutines.flow.MutableSharedFlow
+ import org.ooni.probe.data.models.DeepLink
+ import org.ooni.probe.di.Dependencies
++import org.ooni.probe.ui.navigation.rememberNavigationState
+ import org.ooni.probe.ui.shared.requestAppReview
+ import platform.UIKit.UIViewController
+ 
+@@ -22,7 +22,7 @@ fun mainViewController(
+         val deepLink by deepLinkFlow.collectAsState(null)
+         val languageTag = dependencies.localeController.currentLanguageTag()
+ 
+-        val navController = rememberNavController()
++        val navigationState = rememberNavigationState()
+         key(languageTag) {
+             App(
+                 dependencies = dependencies,
+@@ -32,7 +32,7 @@ fun mainViewController(
+                         deepLinkFlow.tryEmit(null)
+                     }
+                 },
+-                navController = navController,
++                navigationState = navigationState,
+             )
+         }
+ 
+diff --git a/desktopApp/build.gradle.kts b/desktopApp/build.gradle.kts
+index d584acd94bf56d1a7d328bdb6b3001f2ed5ae15d..f41537c392078c7c082f3627286383b39f95077a 100644
+--- a/desktopApp/build.gradle.kts
++++ b/desktopApp/build.gradle.kts
+@@ -25,16 +25,20 @@ dependencies {
+     implementation(libs.compose.material3)
+     implementation(libs.compose.ui)
+     implementation(libs.compose.components)
+-    // Main.kt hoists rememberNavController() above the locale `key()` block so navigation
+-    // state survives an in-app language switch; navigation-compose reaches this module only
+-    // transitively (implementation) via :composeApp, so depend on it directly.
+-    implementation(libs.navigation)
+     implementation(libs.kermit)
+     implementation(libs.dark.mode.detector)
+     implementation(libs.bundles.desktop)
+     implementation(libs.okio)
+     implementation(libs.androidx.datastore.preferences.core)
+ 
++    // Navigation 2 used to raise these on this module's classpaths: keep the versions the app is
++    // built with.
++    constraints {
++        implementation(libs.lifecycle.runtime.compose)
++        implementation(libs.savedstate.compose)
++        implementation(libs.savedstate.jetbrains)
++    }
++
+     // Desktop unit tests migrated from composeApp's desktopTest.
+     testImplementation(kotlin("test-junit"))
+     testImplementation(libs.kotlinx.coroutines.test)
+diff --git a/desktopApp/src/main/kotlin/org/ooni/probe/Main.kt b/desktopApp/src/main/kotlin/org/ooni/probe/Main.kt
+index a35abe606fdd7a81e088b7f518db877e2e01d000..0cf122747f3e149827d8a34604d41fc9d9eb176f 100644
+--- a/desktopApp/src/main/kotlin/org/ooni/probe/Main.kt
++++ b/desktopApp/src/main/kotlin/org/ooni/probe/Main.kt
+@@ -28,7 +28,6 @@ import androidx.compose.ui.window.WindowPosition
+ import androidx.compose.ui.window.application
+ import androidx.compose.ui.window.rememberDialogState
+ import androidx.compose.ui.window.rememberWindowState
+-import androidx.navigation.compose.rememberNavController
+ import co.touchlab.kermit.Logger
+ import io.github.kdroidfilter.platformtools.darkmodedetector.isSystemInDarkMode
+ import io.github.kdroidfilter.platformtools.darkmodedetector.windows.setWindowsAdaptiveTitleBar
+@@ -83,6 +82,7 @@ import org.ooni.probe.shared.UpdateState
+ import org.ooni.probe.shared.configureBundledNativeLibraries
+ import org.ooni.probe.shared.createUpdateManager
+ import org.ooni.probe.shared.rememberAltPressedState
++import org.ooni.probe.ui.navigation.rememberNavigationState
+ import org.ooni.probe.ui.theme.AppTheme
+ import org.ooni.probe.update.DesktopUpdateController
+ import java.awt.Desktop
+@@ -205,7 +205,7 @@ fun main(args: Array<String>) {
+             window.maximumSize = Dimension(1024, 1024)
+             val languageTag = dependencies.localeController.currentLanguageTag()
+ 
+-            val navController = rememberNavController()
++            val navigationState = rememberNavigationState()
+             key(languageTag) {
+                 AppTheme {
+                     App(
+@@ -217,7 +217,7 @@ fun main(args: Array<String>) {
+                                 deepLinkFlow.tryEmit(null)
+                             }
+                         },
+-                        navController = navController,
++                        navigationState = navigationState,
+                     )
+                 }
+             }
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 8344f53a7233dc1f655b7a0d4496f2791062ddaa..e3caa215fe0217528dea7611fa6b628ecab0f08d 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -71,10 +71,14 @@ compose-material3 = { module = "org.jetbrains.compose.material3:material3", vers
+ 
+ lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose", version = "2.11.0" }
+ lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version = "2.11.0" }
+-navigation = { module = "org.jetbrains.androidx.navigation:navigation-compose", version = "2.10.0" }
+ navigation-event = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version = "1.1.0" }
+ navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version = "1.2.0" }
+ lifecycle-viewmodel-navigation3 = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version = "2.11.0" }
++# Keep the savedstate and (Android app) navigationevent versions the app resolved while it used
++# navigation-compose.
++savedstate-compose = { module = "androidx.savedstate:savedstate-compose", version = "1.5.0" }
++savedstate-jetbrains = { module = "org.jetbrains.androidx.savedstate:savedstate", version = "1.4.0" }
++navigation-event-android = { module = "androidx.navigationevent:navigationevent-compose", version = "1.1.2" }
+ window-size = { module = "org.jetbrains.compose.material3:material3-window-size-class", version = "1.9.0" }
+ back-handler = { module = "org.jetbrains.compose.ui:ui-backhandler", version.ref = "compose-plugin" }
+ dark-mode-detector = { module = "io.github.kdroidfilter:platformtools.darkmodedetector", version = "0.7.5" }
+@@ -178,10 +182,10 @@ kotlin = [
+ ui = [
+     "lifecycle-viewmodel-compose",
+     "lifecycle-runtime-compose",
+-    "navigation",
+     "navigation-event",
+     "navigation3-ui",
+     "lifecycle-viewmodel-navigation3",
++    "savedstate-compose",
+     "window-size",
+     "back-handler",
+     "dark-mode-detector",

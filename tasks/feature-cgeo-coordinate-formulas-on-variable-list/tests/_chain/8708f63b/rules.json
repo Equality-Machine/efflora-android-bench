@@ -1,0 +1,152 @@
+{
+  "rules": [
+    {
+      "name": "variable_operations_and_names",
+      "quote": "「1. Provide a cache variable list that does not depend on the Android framework: each variable has a name and a formula, and the variables are kept in list order. It supports these operations: add (a new variable is appended to the end; adding a name that already exists only updates its formula and never creates a duplicate entry), change a formula, remove, rename (the formula and the position in the list are kept; formulas that reference the old name are not rewritten automatically), sort by name, and clear. A variable name must start with a letter, followed only by letters or digits; an invalid name is rejected and the list stays unchanged. Every valid multi-character name can be referenced in formulas as `$NAME`. The current value or error state of every variable is always computed live from the calculator formulas; a missing dependency or a cyclic dependency is reported as an error.」",
+      "tests": [
+        "testBasicDebugUnitTest#Test vl01_addAppendsInOrder(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl02_putExistingUpdatesFormulaOnly(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl03_renameKeepsFormulaAndPosition(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl04_sortByName(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl05_cycleIsError(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl06_clearEmptiesEverything(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl07_nameRule(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl08_invalidPutRejected(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl09_dollarReference(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl10_renameRejections(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl11_renameSuccessBreaksOldReferences(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl12_renameToReferencedNameResolves(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl15_removeUnknown(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl17_valueTypesAndEmptyFormula(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl18_operationChainKeepsOrderAndLiveValues(bench.hidden.calc.RuleFlowTest)"
+      ]
+    },
+    {
+      "name": "missing_variables_and_binding",
+      "quote": "「2. The variable list reports its \"missing variables\": variables that are referenced by any formula in the list, or by a waypoint coordinate formula bound to that list, but are not defined in the list. All missing variables can be added in one step as variables with an empty formula. After a variable that is still referenced is removed, it becomes a missing variable again; a removed variable that is no longer referenced by any formula must not appear among the missing variables. Once a waypoint coordinate formula no longer references a variable, that variable is no longer reported as missing because of this formula.」\n「4. Identifying the variables a coordinate formula needs follows the calculator grammar: registered function names inside brackets (such as `cs`, `rot13`, `lv`) are not variables; `$NAME` is one multi-letter variable; hemisphere letters are not variables. A formula can list the set of variables it needs. Variable values are handed to the calculator directly as numbers or strings, never turned into text and parsed again, so large numbers (such as 10000000), fractional numbers and string values all take part correctly in bracket calculations.」",
+      "tests": [
+        "testBasicDebugUnitTest#Test cf13_missingIncludesWaypointNeeds(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf14_bindingMovesAndUnbinds(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf15_clearKeepsBinding(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf17_textEditChainUpdatesNeedsMissingAndCoordinates(bench.hidden.calc.RuleFlowTest)",
+        "testBasicDebugUnitTest#Test vl13_missingAndAddAll(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl14_missingAfterRemoveAndRename(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test vl16_placeholderReaddRestoresDependents(bench.hidden.calc.VariableListTest)",
+        "testBasicDebugUnitTest#Test xo02_eachBoundFormulaCountsOnItsOwnFlow(bench.hidden.calc.CrossObjectFlowTest)"
+      ]
+    },
+    {
+      "name": "coordinate_substitution_and_truncation",
+      "quote": "「3. A waypoint coordinate formula consists of two texts, latitude and longitude (for example `N 48° 12.ABC'` and `E 9° 7.(G*2)HJ'`). Once bound to a cache variable list it can compute its coordinates at any time, as follows: a leading hemisphere letter is kept (N/S for the latitude; E/W/O for the longitude, O meaning the same as E); every uppercase letter outside brackets is a variable and is replaced by the decimal digits of its integer value, without zero padding; the content of round, square and curly brackets is evaluated as a calculator expression and the result is truncated to an integer before it is inserted; the resulting text is parsed as ordinary coordinates. If any needed variable is missing or in error, or the result is not a valid coordinate, the coordinates are empty (`null`).」",
+      "tests": [
+        "testBasicDebugUnitTest#Test cf04_threeBracketKinds(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf05_nullOnMissingOrError(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf06_nullOnInvalidCoordinate(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf07_digitsWithoutPadding(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf08_truncation(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf09_unboundIsNull(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf10_hemisphereLetters(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf18_nearIntegerFractionsAreTruncated(bench.hidden.calc.CoordinateFormulaStrictTruncationTest)",
+        "testBasicDebugUnitTest#Test cf19_strictTruncationAfterEditAndNoteRoundTrip(bench.hidden.calc.CoordinateFormulaStrictTruncationTest)"
+      ]
+    },
+    {
+      "name": "calculator_grammar_and_typed_values",
+      "quote": "「1. Provide a cache variable list that does not depend on the Android framework: each variable has a name and a formula, and the variables are kept in list order. It supports these operations: add (a new variable is appended to the end; adding a name that already exists only updates its formula and never creates a duplicate entry), change a formula, remove, rename (the formula and the position in the list are kept; formulas that reference the old name are not rewritten automatically), sort by name, and clear. A variable name must start with a letter, followed only by letters or digits; an invalid name is rejected and the list stays unchanged. Every valid multi-character name can be referenced in formulas as `$NAME`. The current value or error state of every variable is always computed live from the calculator formulas; a missing dependency or a cyclic dependency is reported as an error.」\n「3. A waypoint coordinate formula consists of two texts, latitude and longitude (for example `N 48° 12.ABC'` and `E 9° 7.(G*2)HJ'`). Once bound to a cache variable list it can compute its coordinates at any time, as follows: a leading hemisphere letter is kept (N/S for the latitude; E/W/O for the longitude, O meaning the same as E); every uppercase letter outside brackets is a variable and is replaced by the decimal digits of its integer value, without zero padding; the content of round, square and curly brackets is evaluated as a calculator expression and the result is truncated to an integer before it is inserted; the resulting text is parsed as ordinary coordinates. If any needed variable is missing or in error, or the result is not a valid coordinate, the coordinates are empty (`null`).」\n「4. Identifying the variables a coordinate formula needs follows the calculator grammar: registered function names inside brackets (such as `cs`, `rot13`, `lv`) are not variables; `$NAME` is one multi-letter variable; hemisphere letters are not variables. A formula can list the set of variables it needs. Variable values are handed to the calculator directly as numbers or strings, never turned into text and parsed again, so large numbers (such as 10000000), fractional numbers and string values all take part correctly in bracket calculations.」",
+      "tests": [
+        "testBasicDebugUnitTest#Test cf01_neededVarsFollowGrammar(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf02_grammarEvaluation(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf03_eachValueKindSeparately(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf03_valuesHandedOverDirectly(bench.hidden.calc.CoordinateFormulaTest)"
+      ]
+    },
+    {
+      "name": "live_dependent_recalculation",
+      "quote": "「5. After a variable is added, removed, given a new formula or renamed (including changes that arrive indirectly through other variables it depends on), reading any waypoint coordinates that depend on it gives the result for the latest variable state and never a stale value; waypoint coordinates that do not depend on it are not affected.」",
+      "tests": [
+        "testBasicDebugUnitTest#Test cf11_noStaleDirectAndIndirect(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf12_noStaleRenameRemoveAdd(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test cf16_independentFormulasUnaffected(bench.hidden.calc.CoordinateFormulaTest)",
+        "testBasicDebugUnitTest#Test xo01_twoFormulasImportRenameAddMissingDiscardFlow(bench.hidden.calc.CrossObjectFlowTest)"
+      ]
+    },
+    {
+      "name": "state_text_and_java_roundtrip",
+      "quote": "「6. The variable list state (order, names and formulas, including empty formulas) and waypoint coordinate formulas can be saved as plain-text strings and read back unchanged; after reading back, the computed values and coordinates are the same as before saving. Any formula text (including quotes, semicolons, vertical bars, equals signs, line breaks and other characters) round-trips unchanged. The calculator state objects (coordinate formulas and variable lists) also support Java serialization round-trips. A restored waypoint coordinate formula is bound to the variable list restored together with it; later changes to that list keep driving recalculation, and the restored objects and the original ones do not affect each other.」",
+      "tests": [
+        "testBasicDebugUnitTest#Test ps01_variableListTextRoundtrip(bench.hidden.calc.PersistenceTest)",
+        "testBasicDebugUnitTest#Test ps02_restoredListIndependent(bench.hidden.calc.PersistenceTest)",
+        "testBasicDebugUnitTest#Test ps03_formulaTextRoundtripSpecialChars(bench.hidden.calc.PersistenceTest)",
+        "testBasicDebugUnitTest#Test ps04_arbitraryTextRoundtripCoordinateTexts(bench.hidden.calc.PersistenceTest)",
+        "testBasicDebugUnitTest#Test ps04_arbitraryTextRoundtripVariableFormulas(bench.hidden.calc.PersistenceTest)",
+        "testBasicDebugUnitTest#Test ps05_formulaRestoreUnbound(bench.hidden.calc.PersistenceTest)",
+        "testBasicDebugUnitTest#Test ps06_restoredBindingLiveAndIsolated(bench.hidden.calc.PersistenceTest)",
+        "testBasicDebugUnitTest#Test ps07_javaSerializationFormulaWithList(bench.hidden.calc.PersistenceTest)",
+        "testBasicDebugUnitTest#Test ps08_javaSerializationList(bench.hidden.calc.PersistenceTest)",
+        "testBasicDebugUnitTest#Test rs01_stateStringRestoreMidFlow(bench.hidden.calc.RestoreFlowTest)",
+        "testBasicDebugUnitTest#Test rs02_javaSerializationMidFlow(bench.hidden.calc.RestoreFlowTest)"
+      ]
+    },
+    {
+      "name": "note_export_dependency_closure",
+      "quote": "「7. A waypoint coordinate formula bound to a variable list can be exported, together with the variables it needs, as one line of personal-note text (no line breaks), and that text can be imported again by this feature. The exported variables are exactly the ones that are defined in the list with a non-empty formula among: the variables the coordinates reference directly, and the variables referenced indirectly (level by level) through the formulas of those variables. They appear in variable-list order; variables unrelated to the coordinates and variables with an empty formula are not exported. An export is always based on the latest content of the list at the moment of exporting. Importing such a text gives the same latitude and longitude formula texts and the same variable names and formulas (variable names may have several characters); after importing it into an empty variable list, the computed coordinates are the same as at the time of export. Variables whose formula contains a vertical bar `|` or a line break are not required to round-trip through note text.」",
+      "tests": [
+        "testBasicDebugUnitTest#Test ne01_exportDependencyClosure(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ne02_exportSingleLineLong(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ne03_exportUsesLatestContent(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ne04_emptyFormulaNotExported(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ne05_multiLevelClosureAndLongNames(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ne06_exportChangesNothing(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ne07_exportFollowsEditsChain(bench.hidden.calc.RuleFlowTest)"
+      ]
+    },
+    {
+      "name": "note_import_merge",
+      "quote": "「8. When such a note text is imported into an existing variable list: variables not yet defined in the list are appended to the end of the list in the order of the text; variables defined with an empty formula take the imported formula; variables defined with a non-empty formula keep their formula and are not overwritten. Importing never removes or reorders existing variables. The imported coordinate formula is bound to this list and is evaluated on the merged variables. Text that cannot be recognised fails to import, and the list stays unchanged.」",
+      "tests": [
+        "testBasicDebugUnitTest#Test ni01_importMergesWithoutOverwriting(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ni02_importRejectsUnrecognisedText(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ni02_rejectedImportLeavesEmptyListUnchanged(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ni03_importedFormulaStaysLive(bench.hidden.calc.NoteTextTest)",
+        "testBasicDebugUnitTest#Test ni04_repeatedImportChain(bench.hidden.calc.RuleFlowTest)"
+      ]
+    },
+    {
+      "name": "saved_dirty_state_and_discard",
+      "quote": "「9. The variable list can report whether it has \"unsaved changes\". A newly created empty list, a list just restored from a state string, and a list whose state has just been saved as a string all have no unsaved changes. From then on, the list has unsaved changes whenever its variable order, names or formulas differ from the last save (or creation, or restore); changing it back to exactly the content of the last save means it no longer counts as changed. Reading values, querying missing variables, exporting note text, and binding or unbinding coordinate formulas are not changes. The list can also \"discard unsaved changes\": it returns to the order, names and formulas of the last save, has no unsaved changes afterwards, and the coordinate formulas bound to the list are immediately evaluated on the restored content.」",
+      "tests": [
+        "testBasicDebugUnitTest#Test lf01_exportRestoreRenameImportDiscardLongFlow(bench.hidden.calc.LongFlowTest)",
+        "testBasicDebugUnitTest#Test us01_newListCleanPutDirty(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us02_saveCleansSameFormulaStaysClean(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us03_changeBackIsClean(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us03_structuralChangeBackIsClean(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us04_bindingFormulaWithMissingVariablesIsNotAChange(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us04_readsBindExportAreNotChanges(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us05_us07_discardFlow(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us06_restoredListClean(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us08_orderCounts(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us09_structuralOpsCount(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us10_importCountsAndDiscardUndoesIt(bench.hidden.calc.UnsavedChangesTest)",
+        "testBasicDebugUnitTest#Test us11_discardRestoresExactOrderChain(bench.hidden.calc.RuleFlowTest)"
+      ]
+    },
+    {
+      "name": "exactly_once_listeners",
+      "quote": "「10. Listeners can be registered on a waypoint coordinate formula. From then on, whenever one operation (adding, changing, removing, renaming, sorting, clearing, adding missing variables, importing or discarding unsaved changes on the bound list, or changing the text of this coordinate formula itself) makes the coordinates computed by this formula differ from what they were before the operation (including going from valid to `null` and from `null` to valid), the listener is called exactly once, and the coordinates read inside the callback are already the new value; operations that do not change the coordinates do not call the listener. After a listener is unregistered it is no longer called. Listeners are not part of the saved, exported or serialized state.」",
+      "tests": [
+        "testBasicDebugUnitTest#Test cn01_cn05_notificationFlow(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn01_indirectChangeNotifiesOnceWithNewValue(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn02_unchangedCoordinatesDoNotNotify(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn03_toNullAndBack(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn04_ownTextChange(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn05_unregisterAndClear(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn06_bulkOperationsCallOnce(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn06_oneCallPerOperation(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn07_renameRemoveAddAllMissingImportNotify(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn08_severalListenersEachOnce(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn09_listenersNotSerialized(bench.hidden.calc.ChangeListenerTest)",
+        "testBasicDebugUnitTest#Test cn10_notificationBaselineIsStateBeforeEachOperation(bench.hidden.calc.RuleFlowTest)"
+      ]
+    }
+  ]
+}

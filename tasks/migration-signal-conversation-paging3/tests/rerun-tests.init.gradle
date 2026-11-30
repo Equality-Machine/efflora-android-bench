@@ -1,0 +1,7 @@
+// Author calibration must execute test bodies rather than replaying a cached outcome.
+allprojects {
+  tasks.withType(Test).configureEach {
+    outputs.upToDateWhen { false }
+    outputs.cacheIf { false }
+  }
+}

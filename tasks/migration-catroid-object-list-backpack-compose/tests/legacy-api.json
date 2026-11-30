@@ -1,0 +1,28 @@
+{
+  "patterns": [
+    {
+      "kind": "file",
+      "pattern": "catroid/src/main/java/org/catrobat/catroid/ui/recyclerview/adapter/MultiViewSpriteAdapter.java",
+      "paths": ["catroid/src/main"],
+      "why": "the object list's RecyclerView adapter, which the statement asks to delete"
+    },
+    {
+      "kind": "file",
+      "pattern": "catroid/src/main/java/org/catrobat/catroid/ui/recyclerview/adapter/SpriteAdapter.java",
+      "paths": ["catroid/src/main"],
+      "why": "the actors-and-objects RecyclerView adapter, which the statement asks to delete"
+    },
+    {
+      "kind": "file",
+      "pattern": "catroid/src/main/java/org/catrobat/catroid/ui/recyclerview/backpack/Backpack*Fragment.java",
+      "paths": ["catroid/src/main"],
+      "why": "the backpack's RecyclerView fragments (BackpackRecyclerViewFragment and the five category fragments), which the statement asks to delete"
+    },
+    {
+      "kind": "file",
+      "pattern": "catroid/src/main/java/org/catrobat/catroid/ui/recyclerview/backpack/ActorAndObject*Fragment.java",
+      "paths": ["catroid/src/main"],
+      "why": "the Actors and Objects page's RecyclerView fragments, which the statement asks to delete"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+// Repository mapping for this image. The project declares google(), mavenCentral(), JitPack and the Gradle plugin
+// portal; the image was warmed through mirrors of those repositories, and Gradle keys its dependency cache by
+// repository URL, so offline builds must declare the same mirrors. The single JitPack artifact the project uses
+// is served from a local Maven directory.
+def benchMirrors = [
+    'https://dl.google.com/dl/android/maven2' : 'https://maven.aliyun.com/repository/google',
+    'https://maven.google.com'                : 'https://maven.aliyun.com/repository/google',
+    'https://repo.maven.apache.org/maven2'    : 'https://maven.aliyun.com/repository/public',
+    'https://repo1.maven.org/maven2'          : 'https://maven.aliyun.com/repository/public',
+    'https://plugins.gradle.org/m2'           : 'https://maven.aliyun.com/repository/gradle-plugin',
+    'https://jitpack.io'                      : 'file:///opt/bench/m2-local',
+]
+
+def benchRewrite = { RepositoryHandler handler ->
+    handler.all { repo ->
+        if (repo instanceof MavenArtifactRepository) {
+            def key = repo.url.toString().replaceAll('/+$', '')
+            def target = benchMirrors[key]
+            if (target != null) {
+                repo.url = target
+            }
+        }
+    }
+}
+
+gradle.settingsEvaluated { settings ->
+    def plugins = settings.pluginManagement.repositories
+    benchRewrite(plugins)
+    if (plugins.isEmpty()) {
+        plugins.maven { url 'https://maven.aliyun.com/repository/gradle-plugin' }
+        plugins.maven { url 'https://maven.aliyun.com/repository/public' }
+    }
+}
+
+gradle.beforeProject { project ->
+    benchRewrite(project.buildscript.repositories)
+    benchRewrite(project.repositories)
+}

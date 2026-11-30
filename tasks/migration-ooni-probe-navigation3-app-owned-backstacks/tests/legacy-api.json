@@ -1,0 +1,36 @@
+{
+  "patterns": [
+    {
+      "kind": "import",
+      "pattern": "\\bimport\\s+androidx\\.navigation\\.",
+      "paths": [
+        "composeApp/src/commonMain",
+        "composeApp/src/iosMain",
+        "androidApp/src/main",
+        "desktopApp/src/main"
+      ],
+      "why": "imports from the Navigation 2 package androidx.navigation (androidx.navigation3 and androidx.navigationevent do not match)"
+    },
+    {
+      "kind": "symbol",
+      "pattern": "\\bNavController\\b",
+      "paths": [
+        "composeApp/src/commonMain",
+        "composeApp/src/iosMain",
+        "androidApp/src/main",
+        "desktopApp/src/main"
+      ],
+      "why": "the Navigation 2 controller type, named in the statement's list of names no source file may use"
+    },
+    {
+      "kind": "dependency",
+      "pattern": "libs\\.navigation\\)",
+      "paths": [
+        "androidApp/build.gradle.kts",
+        "desktopApp/build.gradle.kts",
+        "composeApp/build.gradle.kts"
+      ],
+      "why": "the version catalog alias of navigation-compose used directly by a module's build script"
+    }
+  ]
+}

@@ -1,0 +1,1624 @@
+{
+  "baseline": "b7ea4da054cd9aac07e467b2d36e020cc3164241",
+  "tree": "93190ccad782ee72fc5b662b94da15f36b3dc0cd",
+  "raw_commit": "tree 93190ccad782ee72fc5b662b94da15f36b3dc0cd\nauthor Android Bench <android-bench@efflora.invalid> 946684800 +0000\ncommitter Android Bench <android-bench@efflora.invalid> 946684800 +0000\n\nstart\n",
+  "development_commit": "edd1aeaaf00dd3be95c0538c14bbe89aa00bbbfb",
+  "development_tree": "427e5f131b5f49fb946ed92fd5ea0a489d099519",
+  "removed_roots": [
+    "tests/AndroidManifest.xml",
+    "tests/res",
+    "tests/src",
+    "tests/src-android"
+  ],
+  "public_test_file_count": 268,
+  "files": [
+    {
+      "path": "tests/AndroidManifest.xml",
+      "mode": "100644",
+      "oid": "935f051cd881b778b3438284675ea498c554d0c1",
+      "sha256": "8d225943f9cd0a0d8aea8a056124b38dc34bf9e5fcd39cdc53d030dd2bb691a4"
+    },
+    {
+      "path": "tests/res/drawable-hdpi/icon.png",
+      "mode": "100644",
+      "oid": "8074c4c571b8cd19e27f4ee5545df367420686d7",
+      "sha256": "73a097cf4236c05d83e788029d7489fecbd79aab46f60c90b56bfddcfc01d9d4"
+    },
+    {
+      "path": "tests/res/drawable-ldpi/icon.png",
+      "mode": "100644",
+      "oid": "1095584ec21f71cd0afc9e0993aa2209671b590c",
+      "sha256": "6d08f9080e829e786743b5441db18269cc8ad86297d528f57c47a4225cf2dfad"
+    },
+    {
+      "path": "tests/res/drawable-mdpi/icon.png",
+      "mode": "100644",
+      "oid": "a07c69fa5a0f4da5d5efe96eea12a543154dbab6",
+      "sha256": "5f9136e6847229c124739b71fd1bd23e362b31a2454404d13d3e50747126e095"
+    },
+    {
+      "path": "tests/res/layout/cgeo_tests_activity.xml",
+      "mode": "100644",
+      "oid": "67820b2e33d691f1376a28e5c3fee51a33ae5a30",
+      "sha256": "ba932aeae8117ea8369f7e7f5ff91691977fefd53317eb1c2c8ece4678a3904a"
+    },
+    {
+      "path": "tests/res/raw/cache_unpublished.html",
+      "mode": "100644",
+      "oid": "68264ab43640b16d0a639f644e2053414e316564",
+      "sha256": "bd19262a382565a4c97e6b8d33944b32af7aee28de33844538f5f1a1e6c6e81d"
+    },
+    {
+      "path": "tests/res/raw/challenge.gpx",
+      "mode": "100644",
+      "oid": "a7ab96a02a1a886400991d5e90136f08f58c1d47",
+      "sha256": "2de76ff3fbc16bbca2a7bd30951a5aa53f63670d4f753949272dc0199150b93f"
+    },
+    {
+      "path": "tests/res/raw/gc1bkp3_gpx100.gpx",
+      "mode": "100644",
+      "oid": "5cd8d045f8e50fbfc15f3c446db3a80fd1ab5868",
+      "sha256": "22573fc486487349b99027da43161298f618b9074b04cbfaca9f0d88c7c0cc1b"
+    },
+    {
+      "path": "tests/res/raw/gc1bkp3_gpx101.gpx",
+      "mode": "100644",
+      "oid": "be9eeb33c825304e8f49da8af8dc8753b33f7867",
+      "sha256": "3fccfb6efddf19158b1ef895961cd65e718ecb21308ba55e2c1950f7cec05d5f"
+    },
+    {
+      "path": "tests/res/raw/gc1bkp3_loc.loc",
+      "mode": "100644",
+      "oid": "03ce48d73cb14eeaa92c2226533207e4c5ec8308",
+      "sha256": "2879cc071d0485e9805cfc8907d61f786c4cc8d2a0202004c8858048cac6e3cc"
+    },
+    {
+      "path": "tests/res/raw/gc2cjpf_html",
+      "mode": "100644",
+      "oid": "45c72f272cda9747965c9ed8a80e282eb46b929b",
+      "sha256": "c42f07d3f9948d137b2cfa6adcf199b1df0921868f708f24b174b450fa62cb98"
+    },
+    {
+      "path": "tests/res/raw/gc31j2h.gpx",
+      "mode": "100644",
+      "oid": "c61d9d6b30cb9de519906dda48bd2d777d103f55",
+      "sha256": "754411ee2e518e85b90fa6b5a642a12546457a2c1747a39f5292e4375cbc46e9"
+    },
+    {
+      "path": "tests/res/raw/gc31j2h2_bad_cacheid.gpx",
+      "mode": "100644",
+      "oid": "fa221f729c9a4f3d6ef2ee8908560b0a1c5f4a1d",
+      "sha256": "35955ce1e94c290369fde7738877c0703af134bc054bbfc0895ea717504094d0"
+    },
+    {
+      "path": "tests/res/raw/gc31j2h_err.gpx",
+      "mode": "100644",
+      "oid": "2c41bb26bea6abec88a979be1a9919e66e66ad12",
+      "sha256": "3b10af858afe086cfd56dddde0608607f408b488da25defb7d698d0d2c681899"
+    },
+    {
+      "path": "tests/res/raw/gc31j2h_wpts.gpx",
+      "mode": "100644",
+      "oid": "4c4e6d2811af97f7ea4631f3c918cc03e4d86c61",
+      "sha256": "fc371ad6e0df40a47b80d58a75683f2c92ccfde847f85ca0e228a2408f97ffec"
+    },
+    {
+      "path": "tests/res/raw/gc31j2h_wpts_empty_coord.gpx",
+      "mode": "100644",
+      "oid": "e692e9873ef8dd973f01935097b520007a010ca4",
+      "sha256": "9f28b2787ac33444d8851e71589fcd1009863315839d2583d42d2b8240e25314"
+    },
+    {
+      "path": "tests/res/raw/gc352y3_owner_view.htm",
+      "mode": "100644",
+      "oid": "da91768aa0bf07860e4f211caa6f33a8fcb50c45",
+      "sha256": "b436815be1f3257f1da0f25de5ea746da2ea842d1ae92960ae7fc0aa42a6dfa7"
+    },
+    {
+      "path": "tests/res/raw/gc366bq.html",
+      "mode": "100644",
+      "oid": "360bb788465046d485fad7df1eb94f814df9ac8d",
+      "sha256": "be8ce21a157f788bbed2f4e7aa8a3e43687edfd8cbc1154decbdcbb59a59d54a"
+    },
+    {
+      "path": "tests/res/raw/gc3abcd.gpx",
+      "mode": "100644",
+      "oid": "5df5b7a524deacda8f58544a63c21dc6290cb383",
+      "sha256": "bd2715ed06436f7fbc44fea414cf2fac9bb8bbc2915289906d9aae116ea23c1c"
+    },
+    {
+      "path": "tests/res/raw/gc3t1xg_gsak.gpx",
+      "mode": "100644",
+      "oid": "ebb5ca56e79b79e01dbf06673774450ff6b2cda3",
+      "sha256": "ccfd4692b2ea5c418ccaee88a54924def0f0b6545209764e725e4062555e6381"
+    },
+    {
+      "path": "tests/res/raw/gc3t1xg_gsak_110.gpx",
+      "mode": "100644",
+      "oid": "4c816b15df057c7d97d6c1e659aea3335b2c83d6",
+      "sha256": "1aabbf4349bb8f420fd2e2d5a753a6a03c6fd693b7388c2a674ac36c2348810e"
+    },
+    {
+      "path": "tests/res/raw/gc3t1xg_gsak_dnf.gpx",
+      "mode": "100644",
+      "oid": "18f4ff370248dfde9181ad8377e37da9fd6cace9",
+      "sha256": "189bbe5178ccbd988bfcc8d73aea3df40f52e62238550a5e2a4258c20f598f3e"
+    },
+    {
+      "path": "tests/res/raw/gc430fm_published.html",
+      "mode": "100644",
+      "oid": "f5cbb31599b10ded00bd01896a0fbfa6c6fa9b02",
+      "sha256": "90dbae58470dac48b26a1162aa7af57d4f6b55069fd4e143d297986b0955f796"
+    },
+    {
+      "path": "tests/res/raw/gc431f2_published.html",
+      "mode": "100644",
+      "oid": "89c4cfb0859902b21141da46c7ec197303384293",
+      "sha256": "a958656fdb172549f95c4e41eb6841f51c9c3a3caecc3cb06d0fcbcc8764063a"
+    },
+    {
+      "path": "tests/res/raw/gc45w92.html",
+      "mode": "100644",
+      "oid": "b7151dbab8d1cb2472a696973776c7c79ea5f867",
+      "sha256": "d80c2e626947e750d8d65477f60a42d2c14754b6940ede89728f12195cb9001f"
+    },
+    {
+      "path": "tests/res/raw/gc6xyb6.html",
+      "mode": "100644",
+      "oid": "28751d8dc0bfadeefcb3e83d398cdd02a434ce17",
+      "sha256": "7852b675bc3045c68a015af9d70e1d56674d539462a0cbc277b7dcc49b7f9af5"
+    },
+    {
+      "path": "tests/res/raw/gctour_gpx.gpx",
+      "mode": "100644",
+      "oid": "8c7644049bde3d8b27438826bcafd87194b9af82",
+      "sha256": "1040ac7ce30e8533347213d79204e7f9af293e0d7c4639738451d0addbf981e3"
+    },
+    {
+      "path": "tests/res/raw/gcvote.xml",
+      "mode": "100644",
+      "oid": "c58100a5f8402fc21fd3bbf82eb15a93cc4a3a42",
+      "sha256": "90d586ef6b26bf5baa662f7da6373932d8b58d07a86d2683e69004e6a40ad645"
+    },
+    {
+      "path": "tests/res/raw/geokret141_xml.xml",
+      "mode": "100644",
+      "oid": "77083d07705b3054dd2ef7f8053a0ae1854de4bb",
+      "sha256": "68c0744ad3238467a9b0e0a611d4c23d46b83853f1c5f67cd3ad8cecde74dec5"
+    },
+    {
+      "path": "tests/res/raw/geokret142_xml.xml",
+      "mode": "100644",
+      "oid": "38410103e6416dbbb42e32f7d9d13eecf1f23cef",
+      "sha256": "90e060085c31d66f166572b4be90572b1023c93b00c8b7405e0edc9b9d3b5ebe"
+    },
+    {
+      "path": "tests/res/raw/geokret143_xml.xml",
+      "mode": "100644",
+      "oid": "c660dd0743efab73fe335f52b9fe7030a5896b25",
+      "sha256": "599361a3606b62af1ede35bae1359a42b1b90e434b4f6f38ee634eb1c0791675"
+    },
+    {
+      "path": "tests/res/raw/geokret144_xml.xml",
+      "mode": "100644",
+      "oid": "9dea6d1206a0178d136d88b75152b5fe3eb85612",
+      "sha256": "e50f1583ce6a3e228c95eb5dae6ef74fd6ae60a089e20910c762f96bb1588e22"
+    },
+    {
+      "path": "tests/res/raw/geokret145_xml.xml",
+      "mode": "100644",
+      "oid": "b907bdd68c047f07699ff4d675e7a4228e548d2a",
+      "sha256": "baf5ab4fea9d6e045cef1c80e265afa7c248894242e2a51f2aaccdb6dd8dc3e3"
+    },
+    {
+      "path": "tests/res/raw/geokret146_xml.xml",
+      "mode": "100644",
+      "oid": "9a704ec943d5ac3664dce91f10a7c4d040c45070",
+      "sha256": "d8a88639b65421976b75005108a94746836e93fc96bd469cbdf6b63515f81007"
+    },
+    {
+      "path": "tests/res/raw/geokret46072_details_xml.xml",
+      "mode": "100644",
+      "oid": "92bab71f5b9c2cbbe6442b5ba57046e305522d63",
+      "sha256": "041e382b6c98ca778edeba3a094d19594fd277332cd9f6d1934221ed994ea57d"
+    },
+    {
+      "path": "tests/res/raw/geokret47496_details_xml.xml",
+      "mode": "100644",
+      "oid": "56603d2c1431aaa52e2a4742658f67b6ffde8bee",
+      "sha256": "59b72816184147b6ddf440b346288d40afa9790591db7c915af0fe55ec975729"
+    },
+    {
+      "path": "tests/res/raw/geolutins19_xml.xml",
+      "mode": "100644",
+      "oid": "a95bd60ddbd401f15fca7f7ca9ed8edc6d6c4480",
+      "sha256": "753284db272ed8b9b9b56b9427ec071af426c6079f443aeac196290c7c7bcbb3"
+    },
+    {
+      "path": "tests/res/raw/geolutins1_xml.xml",
+      "mode": "100644",
+      "oid": "38f7dffb08295456f0569d257ae2fd0b11dbce25",
+      "sha256": "6b11b0fcd7d4fdd4c7427c50123467ec136a84afb65c877f2303ad8cca396b46"
+    },
+    {
+      "path": "tests/res/raw/geotoad.gpx",
+      "mode": "100644",
+      "oid": "a83217d03f056a358448a3626e9285eaa629a8e4",
+      "sha256": "3664980c0b97d43cfc7df4678959fc0d19e4141010450db76730018bd602bf47"
+    },
+    {
+      "path": "tests/res/raw/giga_lab_caches.gpx",
+      "mode": "100644",
+      "oid": "a18224e38a131e6718b4739dfd9f05867b3e7fec",
+      "sha256": "1a7b015d4751122853a1cafee09d98892bfc73ac3c544412d8b6f615b333953b"
+    },
+    {
+      "path": "tests/res/raw/lab_stary_prostejov.gpx",
+      "mode": "100644",
+      "oid": "c3ac0f1b9f947282f73abf2eb40e2d387573902a",
+      "sha256": "35de7cff6f6e6bd621d7be481868d48ec44389faa5b473f8a1c0c17cc7f0fcb2"
+    },
+    {
+      "path": "tests/res/raw/lazy.gpx",
+      "mode": "100644",
+      "oid": "5186abc4d8ad6a7b58651d705721f84deff2ece5",
+      "sha256": "4055ae09efc0393d0c2e7f32e60c090db72358914ca2a47838c935169385011c"
+    },
+    {
+      "path": "tests/res/raw/liptov_gpx.gpx",
+      "mode": "100644",
+      "oid": "6b554c4df5ef71163221a5b2c28d2d49b0b67886",
+      "sha256": "8a7fc493c06dd6b3592abd2135320e7f1bd8e5ecf12c75325667d380a4178404"
+    },
+    {
+      "path": "tests/res/raw/log_with_2tb.htm",
+      "mode": "100644",
+      "oid": "de43b38b816a704c897abde359e9a720401d215d",
+      "sha256": "80ba6c2c97671cc7f70e3294218dfc2a768fe37bd0cb4db1eb74851079e939aa"
+    },
+    {
+      "path": "tests/res/raw/log_without_tb.html",
+      "mode": "100644",
+      "oid": "c4e1a99b534eb73caa02fc52c826cfb7354541df",
+      "sha256": "e718de3b108ce7dcd5347fa33ebbfee53da75d6d892e76f4a870d7400b521e2f"
+    },
+    {
+      "path": "tests/res/raw/map1_z13.png",
+      "mode": "100644",
+      "oid": "8127f98bf735c391b6d37b2e33139ad60cff62c0",
+      "sha256": "8055b3487f1d7a8791cdd926d9a1a35fe7161336c02690aa92c8a1fa927f28bd"
+    },
+    {
+      "path": "tests/res/raw/map2_z13.png",
+      "mode": "100644",
+      "oid": "04abadb03bd2654b535f8d9fe79812fea88fb24c",
+      "sha256": "95bdfdff6834ba659934a540ffbadc5c639e1461b1ec6334026e578af1336672"
+    },
+    {
+      "path": "tests/res/raw/map3_z12.png",
+      "mode": "100644",
+      "oid": "09a4ad86be2686b004482252e23fb68d36d9db49",
+      "sha256": "78de2bc653b01b5ab5f4a8e1763615fcb04dc15b2aecf80372b316bcbe7dee80"
+    },
+    {
+      "path": "tests/res/raw/map4_z12.png",
+      "mode": "100644",
+      "oid": "721999d420f457054e166847deb62066992c0068",
+      "sha256": "59a61953616484d2633d47a5374a3077ad4e319c52b4a0d4fd6bc55644a7f52b"
+    },
+    {
+      "path": "tests/res/raw/map5_z15.png",
+      "mode": "100644",
+      "oid": "c2195a254a99502401e7214b351f72813b9de56c",
+      "sha256": "796f8a572e90e608675a50e7f003828159c0ca5b494568c6cdc04178d20bbd42"
+    },
+    {
+      "path": "tests/res/raw/map6_z11.png",
+      "mode": "100644",
+      "oid": "deff5e8a7faad8c6ef940b5cab10ed4755e8cd16",
+      "sha256": "f29ffe1596f10f86f4281798c674589aa5babafd2ad27f18afe7799f54cbea78"
+    },
+    {
+      "path": "tests/res/raw/map7_z14.png",
+      "mode": "100644",
+      "oid": "2be49946911e91893d52ac71bd7db62c8302d616",
+      "sha256": "a4b6e0b2b0ccf7eee77c382683ab32ef8e083af940c2be240d8f454f6c5c80fb"
+    },
+    {
+      "path": "tests/res/raw/map_all14.png",
+      "mode": "100644",
+      "oid": "65edeff47f70ae41249d889b8dc1b0d7d03df567",
+      "sha256": "567798a62a84f9608d69ec745da75ef418b3949c492eb0e12e508ee5bfdce1e6"
+    },
+    {
+      "path": "tests/res/raw/modified_gsak.gpx",
+      "mode": "100644",
+      "oid": "734057ea2665bc2cb0cf737b5fbd34eff5847cdc",
+      "sha256": "d6ba32858a4a72ab4090b43d0ee0a778db9b6227d527e99f8e500a76aaf35314"
+    },
+    {
+      "path": "tests/res/raw/no_connector.gpx",
+      "mode": "100644",
+      "oid": "76799e31f63958f12ece57e3bd14648d577d8dbb",
+      "sha256": "02e7cae3e9551cebfd95d2390fc17ec8b30d090d45f0dc6153852e94adc3232c"
+    },
+    {
+      "path": "tests/res/raw/oc120f5_gpx.gpx",
+      "mode": "100644",
+      "oid": "bbbc70fbf272ac7f396ee65c0fc9c7e6319c6044",
+      "sha256": "def6a6ed9341214c99812f30504a9d85c1f3cc031a77d820e382c9073160f308"
+    },
+    {
+      "path": "tests/res/raw/oc1310f_gpx.gpx",
+      "mode": "100644",
+      "oid": "526172297d87a2b0c31979bd05f8832c3c14dc37",
+      "sha256": "8d364cac74050d5545563c5322b1e9d34509049a42bf70e1ca93ddda364dfe6d"
+    },
+    {
+      "path": "tests/res/raw/oc5952_gpx.gpx",
+      "mode": "100644",
+      "oid": "a059bb2e731b85c5c0290c85c452a23f9f068c6d",
+      "sha256": "031367810ce0c6e7c907d6f212750a261206c875e36afde96f4c6864b65d7e9e"
+    },
+    {
+      "path": "tests/res/raw/oc5952_loc.loc",
+      "mode": "100644",
+      "oid": "bf2ed8925c43b67045842fdd063c5d4a61cb438f",
+      "sha256": "ef2dccd81a10384bd96b96bd33b28e9f6234d84ea56ff6d9f30fc8ce0c1e17ac"
+    },
+    {
+      "path": "tests/res/raw/oca521_gpx.gpx",
+      "mode": "100644",
+      "oid": "996963ec43f59d0372d8cadbf5935431fb9df1f8",
+      "sha256": "2dbb960157f7e5896a01abe44bd1fa0bf58091303f2ff5965c644316159fb97a"
+    },
+    {
+      "path": "tests/res/raw/ocbb4a_gpx.gpx",
+      "mode": "100644",
+      "oid": "8e5d9508a3e2d78d3677c421bfa82c6a87e8cd7a",
+      "sha256": "6c0cc5f48349cb2140b138bc438f05c946228799a1e5edb0414190e706533ca8"
+    },
+    {
+      "path": "tests/res/raw/ocddd2.gpx",
+      "mode": "100644",
+      "oid": "9ce18b1197ca5d1944ad8d679354edf8a682a1a4",
+      "sha256": "855bd73e7f92bab38e05373757e9b4cd55bf47faf7e144c6dad0060422b5b54c"
+    },
+    {
+      "path": "tests/res/raw/ocddd2_empty_coord.gpx",
+      "mode": "100644",
+      "oid": "e781b37c1e3f62ce327b76cd3d421b232467774f",
+      "sha256": "481f718f1593f93fb4520010fe19174a0010ce5189e6a3468f62f43021a8a352"
+    },
+    {
+      "path": "tests/res/raw/own_cache.htm",
+      "mode": "100644",
+      "oid": "2728bc8c75c865589df27e18b937ca6dd130b0d0",
+      "sha256": "130cdeee9a0c3d46a9636576686319e51366c30e636a28237cc142a410e1c41d"
+    },
+    {
+      "path": "tests/res/raw/pq7545915.zip",
+      "mode": "100644",
+      "oid": "e23751ff63320bb7379b2e2a20b2d74ab3794d3f",
+      "sha256": "f23a51fe88fd9b8c2610b7f93a0081451022bec7b31189e6f2236603a91d0c78"
+    },
+    {
+      "path": "tests/res/raw/pq_cp437.zip",
+      "mode": "100644",
+      "oid": "7ca461857ffd241fd416e607061c30fe32a588e9",
+      "sha256": "25df26e68b0b2f477307adcd5ccfae9ab903e7af29ab28718838c051af5564f8"
+    },
+    {
+      "path": "tests/res/raw/pq_entities.zip",
+      "mode": "100644",
+      "oid": "3a797c176ed49b43f6d4f849949eca9bc6747ef6",
+      "sha256": "801eb98355bda8fad886929327c81aa5019b342c76b131ab89fd8d172b07d06f"
+    },
+    {
+      "path": "tests/res/raw/pq_error.zip",
+      "mode": "100644",
+      "oid": "48c0688d235fefca234c2f21f544de2e8585f9da",
+      "sha256": "c8c17494590b6365d48aab5b428830eba7e5975a2573147f8e4ea466a9f729d2"
+    },
+    {
+      "path": "tests/res/raw/renamed_waypoints.gpx",
+      "mode": "100644",
+      "oid": "774a8edf4c0674bd46bbc23519e04a2c44fda1e9",
+      "sha256": "568406eb9b94f75216d886e6459dd8f96f43d9d51c478555432b5247eb78d209"
+    },
+    {
+      "path": "tests/res/raw/renamed_waypoints_wpts.gpx",
+      "mode": "100644",
+      "oid": "e4b490c288bfcdf2cd05d0d6f068d44e99f16345",
+      "sha256": "80e8b4a9c99ddc6c1ba0a0bb52884db703aa79aaf4e43d84873a3d2e93ecc86b"
+    },
+    {
+      "path": "tests/res/raw/small_file.bin",
+      "mode": "100644",
+      "oid": "df5b053169f6a376e4eb5d1ec89b4c5f8380b7d1",
+      "sha256": "f6a21e083275bac7f6650565841ebc4b7d594be9dc631486c8e651d08ae29bcb"
+    },
+    {
+      "path": "tests/res/raw/tb11jzk.html",
+      "mode": "100644",
+      "oid": "664d3e6d43e20fca3ae4485f3b870181292cdaee",
+      "sha256": "353fc94dddd01eb4da591c33b4f8e5a045f792ca308c7e4e7f642ea3a3ce5353"
+    },
+    {
+      "path": "tests/res/raw/tb123e_html.html",
+      "mode": "100644",
+      "oid": "3c933ccc7ed7b1b1e14be6476d87108fcaea9d1f",
+      "sha256": "76a1fe031273eb345283601012dab8cda2f5904142eb57c3c143b4b4d781b433"
+    },
+    {
+      "path": "tests/res/raw/tb14wfv.html",
+      "mode": "100644",
+      "oid": "bb906547cb000d94b57474a4577a000c59420176",
+      "sha256": "c9dd59f59dc0db4faf35896a79fcb993ea6cbdb447dc13c6cd1b8c7a627da639"
+    },
+    {
+      "path": "tests/res/raw/tb3f206.htm",
+      "mode": "100644",
+      "oid": "da3321efb4929d01b382a28c23933eb4c135e0b8",
+      "sha256": "6a2e1c61278a52a198505604607c162f34d98b39ef6a9aa1aeaf0699d0cd4f86"
+    },
+    {
+      "path": "tests/res/raw/tb4cwjx.html",
+      "mode": "100644",
+      "oid": "2c7dbcf9efbfb093cd469cc3bfa63cb9e824180c",
+      "sha256": "22c40b59f5fcc45d613cea18e098d3ed1234795d70bc6fd14f9cea4852cebae7"
+    },
+    {
+      "path": "tests/res/raw/tb84bz5.html",
+      "mode": "100644",
+      "oid": "a80e9657c357787e13864da0d378cf1bf4653108",
+      "sha256": "4f399ba9c0dbcf22949bd2acb5256408ca93756c56f63d50170f02a7a8525eeb"
+    },
+    {
+      "path": "tests/res/raw/tb_not_existing.html",
+      "mode": "100644",
+      "oid": "887c1364370862310ebd340c31043470fa7a922d",
+      "sha256": "eaee39e36d36129d2eb61b41f15d3bcedaa7db11a693a76c2b499c6e5efd3120"
+    },
+    {
+      "path": "tests/res/raw/tbxatg.htm",
+      "mode": "100644",
+      "oid": "c17a8c96e562d1ccb363a1b70272d30122ba57d8",
+      "sha256": "9b97899c81c04fd04e0244d35ee15990605050e38973aea681df279b054102d5"
+    },
+    {
+      "path": "tests/res/raw/tc2012.gpx",
+      "mode": "100644",
+      "oid": "8e1828ab066cfaab06933ef431c2d69f076034be",
+      "sha256": "ed3fed65fb3ee8140dd592586364ec03f24a3d8624b2242e59c0e080a26cb7da"
+    },
+    {
+      "path": "tests/res/raw/tc99un_gpx.gpx",
+      "mode": "100644",
+      "oid": "8a4ac72333e75489673a9fb487567a8d8cf26edf",
+      "sha256": "706570263ef8a4132907f89ea89b0048c01d9840c813a01805af040e2b69b622"
+    },
+    {
+      "path": "tests/res/raw/tcavl_gpx.gpx",
+      "mode": "100644",
+      "oid": "4302bfeb1205ea21476584c295593a6030255cda",
+      "sha256": "d3f757b8be6e38c8ced19ff384045ce25a8a6fa0bdce9b5d0cbbc4fb683170e5"
+    },
+    {
+      "path": "tests/res/raw/tcehl_gpx.gpx",
+      "mode": "100644",
+      "oid": "f5b95b5cffab8dfec17ffbbebb68aadac423396f",
+      "sha256": "e1e27322dd3c0d6f540042db4dc44a3652174760d663b77e4cf5fbe9e9c02fe7"
+    },
+    {
+      "path": "tests/res/raw/terracaching_gpx.gpx",
+      "mode": "100644",
+      "oid": "533faba8cf9e53d933f7c02182d298a27411a2fc",
+      "sha256": "64ef0451992fe7dc76dcf70bef244d91e23ef2e382942a688eb25978e6f6ac29"
+    },
+    {
+      "path": "tests/res/raw/trackable_tb2r124.htm",
+      "mode": "100644",
+      "oid": "e12466db81b78f7d9dfba10b636d3acac1964a4a",
+      "sha256": "76ef6a461e8d64d7ac8d1d51018bbb8f607d0fa2da0c4af78d6f67a4650aa5e8"
+    },
+    {
+      "path": "tests/res/raw/waymarking_gpx.gpx",
+      "mode": "100644",
+      "oid": "5f93da9a0fdd23feaff250db6ed0efd3e86c0d1d",
+      "sha256": "d76b8332f2924e25071dcbf40af7c897583398d78518c03e687053e00c13814a"
+    },
+    {
+      "path": "tests/res/raw/waymarking_loc.loc",
+      "mode": "100644",
+      "oid": "caf3f7fa5e139fe94d3f81b7f38706fc554cbe3e",
+      "sha256": "53ad476b95e41e37d4c9f3c0b21a3f85e6410a434aee6f41e06223b576815bfd"
+    },
+    {
+      "path": "tests/res/raw/zz1000.gpx",
+      "mode": "100644",
+      "oid": "53aa3da9d1b1c2008589269cf9fa246671e22ddd",
+      "sha256": "452c8624cc6b6feb6c7eebfc8cd86cd6684efaba42eeb9706f1e1af56a48ebdc"
+    },
+    {
+      "path": "tests/res/values/strings.xml",
+      "mode": "100644",
+      "oid": "7dccec48d4909d0fb116ea58bbcdd6c0c7e04467",
+      "sha256": "db4442e571052a843614da9799041debb7ba103031d040c9cdaf0ecc95e05e37"
+    },
+    {
+      "path": "tests/src-android/cgeo/CGeoTestCase.java",
+      "mode": "100644",
+      "oid": "28243a747c9282498a0cfd6c2b0a63f17d883855",
+      "sha256": "eedc6506457d5efa768fd416989e60fa1730ad1632a01455c94f8cb2602ccc6f"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/CgeoApplicationTest.java",
+      "mode": "100644",
+      "oid": "a076917a8876611e5ea3fef2c9ab53972e2d076c",
+      "sha256": "8781885746dae72deebf47a2082ecb519dde3ba94092c2c922ed561471a55077"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/HtmlPerformanceTest.java",
+      "mode": "100644",
+      "oid": "a95c281f64e64c4b92175332db577f6b620f6546",
+      "sha256": "888f1d6ab86c6e215de9cf115d7fca6f909a099565ae0142646bc7d0c1766569"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/LazyInitializedListTest.java",
+      "mode": "100644",
+      "oid": "7b2af541e943f645696b2e6f24f060a7196a452a",
+      "sha256": "3ed04cfd99886ed67687b56e22dfe86980620f61ce21229061808437de70386e"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/SearchResultTest.java",
+      "mode": "100644",
+      "oid": "9c8baaeff2333c32f439ea8f0dafa1fe2cdbe53e",
+      "sha256": "d4e231755a30e464eb1e2953d5d84d948e1256954380676da90f1d75c000b848"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/SettingsTest.java",
+      "mode": "100644",
+      "oid": "b1c2b50925362483fa04e195f0aa9509db1098f9",
+      "sha256": "e04d1b8b06e7be67e43c22facfb8dd2d7f5dfaa6da33d6eeab461f6121015165"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/activity/AbstractEspressoTest.java",
+      "mode": "100644",
+      "oid": "e6b711bf8498136ae1d50539622208c2a5b3e9bf",
+      "sha256": "eb437d950efe8606a63477ff6bbb5a4695f2b204018ebebb5155b053d204b9d5"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/activity/ProgressTest.java",
+      "mode": "100644",
+      "oid": "ad06126d14e6dd29907f371035fd541882038047",
+      "sha256": "54516c324caafacc2758f889f46626286748fe74574def8ed27be5c95d1d7c9b"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/activity/waypoint/AbstractAddWaypointActivityTest.java",
+      "mode": "100644",
+      "oid": "7be6150606eab657cdac933c7b8d45a1b264268c",
+      "sha256": "dce7c7e0c0a47c5b2b4b1a936ec1eddc07cc9f0e7a68b6c138963019418d6c8f"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/activity/waypoint/AbstractEditWaypointActivityTest.java",
+      "mode": "100644",
+      "oid": "44702f858a1b138443080c87fb0ecc74b1d33571",
+      "sha256": "eb4eae57d0d46a982ae5949af7ea04f48fbf831db64cd6a10a9d526a1bdf04af"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/activity/waypoint/AbstractWaypointActivityTest.java",
+      "mode": "100644",
+      "oid": "1174804c545606fa04242f91a4d569e969d21d5d",
+      "sha256": "32f20314afbbb6b5052143de499480415a75d729e30b82e35cb24c4fb129c1e8"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/activity/waypoint/AddWaypointActivityTest.java",
+      "mode": "100644",
+      "oid": "cc3b4fd716464ce2151144b630d596c9a7c6fe53",
+      "sha256": "00f4d075f283786713ad186ab52d5ecd7e44e41b6c1d4f299d15274dfaf0c445"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/activity/waypoint/AddWaypointMultiTest.java",
+      "mode": "100644",
+      "oid": "c16fd89590cd76dab9522f399e097755fd9cead1",
+      "sha256": "43f352af8e18afa901d9343d4ecf6f569a02769044457ae2de1a63823e11d35f"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/activity/waypoint/AddWaypointMysteryTest.java",
+      "mode": "100644",
+      "oid": "e707ed994d50841ff55ed7510bb171847955de8f",
+      "sha256": "32a0dfc773bee867d586be7e5231f13739932d007fe96557bd330ed17942c4d0"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/activity/waypoint/EditWaypointActivityTest.java",
+      "mode": "100644",
+      "oid": "6f41b3fdeaf75a00fb0dd3d8f8e21b70a70ba9f8",
+      "sha256": "8a97acadf94d10822d9bce7a75fc8b01942ae719a3a1eda81989d6ff7dde3f28"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/address/GeocoderTest.java",
+      "mode": "100644",
+      "oid": "abde170d5ecee92af09b715de7169def734e3c78",
+      "sha256": "00395a617126cf9e3403e23678dbbf934b3e54958372280ed97b764ead5f2a61"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/apps/cache/WhereYouGoAppTest.java",
+      "mode": "100644",
+      "oid": "b2bbb18dd5dc7041afa2cd27985a1e75d8be3081",
+      "sha256": "1a935a9918ba882042280dce8eee8dfbd44f8a8a8ca8275637a07668e28930c5"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/apps/navi/NavigationAppFactoryTest.java",
+      "mode": "100644",
+      "oid": "3b87686c0b0f9721e39d1d88674d4b3c5fc64cea",
+      "sha256": "7330f9116eed6e06ec6b5706f9a9fa4b4510955c4f4efca6e9d21f98b2c6298e"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/codec/LinkedListContainerTest.java",
+      "mode": "100644",
+      "oid": "507b8cfde3c03f79f0fdd6015c4fed327382ee85",
+      "sha256": "cb1e8bc23d8079e3ea2d193031cde6a03b89ec0e538cf59eddf3742f2d1cd721"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/codec/StatCoderContextTest.java",
+      "mode": "100644",
+      "oid": "82bcc6cc4a1236b1eb7e8ce376c6154fc33efe0b",
+      "sha256": "4e484dcbe1fe5281445ad83077589ac5140813b1c3553366ea95390fcb2f48e4"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/core/OsmNodeNamedTest.java",
+      "mode": "100644",
+      "oid": "7ff8ab958c300685ccd6430f77cc6a935cb5fd85",
+      "sha256": "9eda3f2b8a16b09aa13b7e8e0bf149bf947e18b09e81afb8971aac32f20341fa"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/core/OsmNogoPolygonTest.java",
+      "mode": "100644",
+      "oid": "390caa1b794de6963b2de9c878ca74564a3f8c0d",
+      "sha256": "ab6a5bf8167f6cc85fd10ac93beb4341c0517a29757bc636e6d7c27a5dd399f0"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/expressions/EncodeDecodeTest.java",
+      "mode": "100644",
+      "oid": "7006fdfca3bdba9fde5db255d9553e793c6e4e4d",
+      "sha256": "e07e17fcdf057a9e00f1fc8786f15cdacaf0cf0a2b94d3f41bab5d3c506eb398"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/util/BitCoderContextTest.java",
+      "mode": "100644",
+      "oid": "fa3e087a5af5efb3557bdd552c345325f0a386cd",
+      "sha256": "93817559f04463c16d4ab360e9fdfdb58536bba99634f761f74ee951f1341fd5"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/util/ByteDataIOTest.java",
+      "mode": "100644",
+      "oid": "72aae349f4cceb41194422827ffb7aafff8051dd",
+      "sha256": "1db0aa8d8be58ce05ac23dd302d33ff8ea8136099a69475bb5149fad24bbfb74"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/util/CheapAngleMeterTest.java",
+      "mode": "100644",
+      "oid": "406a1207399ba3ed78d031f1cf03915c28821025",
+      "sha256": "ba0e455aa674093aa05d78d938f8fbb76ecb3f0ab28acf3d08a006143df61fcf"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/util/CompactMapTest.java",
+      "mode": "100644",
+      "oid": "2cfc1c318c389984d91c12b3e88a0110a283c37d",
+      "sha256": "b7f951399efcc3761ce0fefaebc02a4bd8e00c8d57985a7749e0ca900b26b52f"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/util/DenseLongMapTest.java",
+      "mode": "100644",
+      "oid": "17696751cd58dea764212fc6dd678949d06d6890",
+      "sha256": "f3baca0d379ffc9586f702d265cd8755036741b8fec665f0e819c2ce627b1fa2"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/util/MixCoderTest.java",
+      "mode": "100644",
+      "oid": "a72526f4586561923fb10dee39038f1897369e2d",
+      "sha256": "97371add4e6d2f27925017188cf99fa3ebd456df2b3e1f8104d3e7ee3ec3b91f"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/util/SortedHeapTest.java",
+      "mode": "100644",
+      "oid": "d83155c4aea77160cb67856dfff7ab231590355f",
+      "sha256": "466e0dc8cebf196cb051a9d615c38e6fa84cd1f4bd0d45f74a126d68855026c4"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/brouter/util/StringUtilsTest.java",
+      "mode": "100644",
+      "oid": "5b702e1fa06595c0dbb25ba66bc867a9e08332e2",
+      "sha256": "9a657eda3db836e7798df8c1d6df4d08159c83198291a2f1d8bb8b093a5aee3a"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/ConnectorFactoryTest.java",
+      "mode": "100644",
+      "oid": "2aeb01968ae59f2293e9a09fb067498243cb9dee",
+      "sha256": "0ce08e253eea67d7e20635c0d1aa57df74f01b8708c2f6f483ca31278229f4b0"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/IConnectorTest.java",
+      "mode": "100644",
+      "oid": "e2b3491d2b81831afbe3b261d94622a5279a177e",
+      "sha256": "ad5cc25f27bcec998b543ba0e0db9608afdfba9507495f24545d5baa04b70472"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/WaymarkingConnectorTest.java",
+      "mode": "100644",
+      "oid": "7905eb23ff5491a77b2d5e954634115de071a795",
+      "sha256": "971b249be81145aa7f838b7e62217f1124d4f3f2ed35ffdab0879be352ae86e7"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/ec/ECConnectorTest.java",
+      "mode": "100644",
+      "oid": "c9603a301bc84c3a0b76aa46084295a530801074",
+      "sha256": "a36cd602666aa1deeef9097c7b30fc0a039fdad766f7121afe98f1b0fa963376"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/ga/GeocachingAustraliaConnectorTest.java",
+      "mode": "100644",
+      "oid": "3cdd0abd5d4eb321a31efc3e37f8793e037d47d8",
+      "sha256": "d1f46fe9ca3062f69ec515d1efbe8588cd6eed728176ac53f8637abce592e86d"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/gc/GCBaseTest.java",
+      "mode": "100644",
+      "oid": "33359d565941617915533b5f8a828b9c0fbe1f14",
+      "sha256": "7b963646ed2d1805c4c5db2c234c75db4c1cf37f314bcaaf00fbe40cdac7b49b"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/gc/GCConnectorTest.java",
+      "mode": "100644",
+      "oid": "11e56bff242774d248d8d986af619532d7e2817a",
+      "sha256": "c06eb516ce9725f1b202c09b602d49674a70ca230f5543b3287fb864ec0d3440"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/gc/GCConstantsTest.java",
+      "mode": "100644",
+      "oid": "2ae38d7282e50cabd7d61cdec2b8ba15379b550b",
+      "sha256": "d0f92adf7555965c2551dd98b7636b104690660abcb9616fc50b826f9c52fd61"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/gc/GCLoginTest.java",
+      "mode": "100644",
+      "oid": "5ada8137d123a10b4dd1980f316b2aa5fae76a26",
+      "sha256": "f3919b8102832c14384b2c15ae27ed75b7ebd6770d03e7aacc5ccfc8b05c1151"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/gc/GCParserTest.java",
+      "mode": "100644",
+      "oid": "778b6ddf6bbfe8d29ed5a0e588330667f1ef3ab9",
+      "sha256": "cedf65240bc73d47afae564115c4a12871505dd6c369920dd6eeabb2d938da3b"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/gc/TrackablesTest.java",
+      "mode": "100644",
+      "oid": "691f34227e4bb1656c5acef01ac2cca0103e2697",
+      "sha256": "ad4c10bccc19340c361e9327ac3809a44743f073d8ccfc088a38096b9250607c"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/gc/WaypointsTest.java",
+      "mode": "100644",
+      "oid": "b20dfbbdd06a1375b89664a238722c411b08ae4f",
+      "sha256": "5c60885a417a5d9944c65a273ad8636727f5a637c585feeb5ed31ad6554e3e52"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/ge/GeopeitusConnectorTest.java",
+      "mode": "100644",
+      "oid": "7c7e7ec8ed36a97b6d32a90e1f6990ebaf2f3401",
+      "sha256": "2faebeb560c7355cd806dbac27dfc16266f713c019a9665192139f20c582d9dd"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/internal/InternalConnectorTest.java",
+      "mode": "100644",
+      "oid": "1bdea588b626392a882621f64b9399252c15549a",
+      "sha256": "bd607da62c8d6dab362d8c18f5c573d64ba885b22ce3527a2294f7612425c7b7"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/oc/OCConnectorTest.java",
+      "mode": "100644",
+      "oid": "18f501ca9e4fbac7026d3ea731f32c7313539132",
+      "sha256": "46e975af87637750f86eddec912d0bbe3e35b0e490bfb21e1f0cf709c2d8b4c6"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/oc/OkapiClientTest.java",
+      "mode": "100644",
+      "oid": "6bb8e26315c04b4e5852c9fefad2e1ea1b25c30b",
+      "sha256": "c3d04c9b0b32c4470268a106a67122868e602f128049529a4927c758854b3258"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/su/SuConnectorTest.java",
+      "mode": "100644",
+      "oid": "75d2e3908d5defb4f826ac3a280830e324b2a8a3",
+      "sha256": "adfc35610923755a98f8e4f9f13632cc59b3042db3099d3ffccd7e02e8c4b714"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/su/SuParserTest.java",
+      "mode": "100644",
+      "oid": "f1925aeab6a26bb470bfa2a72e7b655e2f6c76f0",
+      "sha256": "9080130af7a09c6fe9f674189f9a4a6fbfb36111d3ba24f0bef0f61f0e5bfc4c"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/tc/TerraCachingConnectorTest.java",
+      "mode": "100644",
+      "oid": "6000e2b42031030ab45160e6080d0e6c984bef0f",
+      "sha256": "588ec01cbe89a9207d70fa33dcc3f16ce2abf477675cb916a7a89f456792d2cb"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/trackable/GeokretyConnectorTest.java",
+      "mode": "100644",
+      "oid": "73ac071e208b2cd4d5becde21dfa6d8d465ec076",
+      "sha256": "3316d247e14b3a0396bd1ef8cfd8937e8a5fb562894abba3f6b5121eae179d0b"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/trackable/GeokretyParserTest.java",
+      "mode": "100644",
+      "oid": "f62732a58c4ff819841e70f78690e8dd64bdd671",
+      "sha256": "adb02a37f3c2b2e1299f2196683362233c92501482cb89d84991ab826261de09"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/trackable/GeolutinsConnectorTest.java",
+      "mode": "100644",
+      "oid": "7e0970619de7a8d60bd526dad784416c5ce896b1",
+      "sha256": "e7e9d9f519a7775f77be3b1c678d9c95e267a6d368c8959ed30fd7d02fbcf8cb"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/trackable/GeolutinsParserTest.java",
+      "mode": "100644",
+      "oid": "0ff9f72dd778dce36b1414d8cb16b063dd9d32b2",
+      "sha256": "7560a2a568344341be58836bcb4978a42cd08a0dcf8cee70e620a2b4c5423321"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/connector/trackable/TravelBugConnectorTest.java",
+      "mode": "100644",
+      "oid": "171b0230fc215bfc747519f75d7c1ed0c65b80fb",
+      "sha256": "0192ecc7f804cc27f6078315fbc28fe402a6ee4379b3c7078e2e2a510edc2200"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/downloader/DownloaderTest.java",
+      "mode": "100644",
+      "oid": "e621ee0471267ef7be061f7123e4b2183ac7f381",
+      "sha256": "a43c507d0b0f927b574dc466fd6f4d0d721820b4323eaf67d3e893abb7ee9510"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/enumerations/CacheAttributeTest.java",
+      "mode": "100644",
+      "oid": "d7a55c4e70d3f72749e33ba75c619a38e2496e17",
+      "sha256": "ed486115ef4ea4a92a4e1660b8c4f403f38bb9705699f72f8ef4b3b01650a305"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/enumerations/WaypointTypeTest.java",
+      "mode": "100644",
+      "oid": "07e8d7694cbeff14c460a45c56c2eb980d6ea329",
+      "sha256": "268e16aa21fea2f753f724f91befbe53ed51f8478f4ecdea30c0beb22d3c4768"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/export/ExportTest.java",
+      "mode": "100644",
+      "oid": "e63a3c6dafe4ad28d5da319866d0b86211ea8d9e",
+      "sha256": "0f6130094b05e0dd34547e484c6bc50c66b3e41020bc03179822ddab6458b340"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/export/GpxSerializerTest.java",
+      "mode": "100644",
+      "oid": "fccdc1af234d10ab400d3d5ed5b9121e3925abd0",
+      "sha256": "3dff79c02a029ce12404e3e70cc65250d29d7cb75c070dd72119b0244076ace4"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/files/FileTypeDetectorTest.java",
+      "mode": "100644",
+      "oid": "874bb8b3b5f95f2789c5a8004bb09f9255532f5f",
+      "sha256": "e7d9c97a8c87880b2d85c768450013bde3102a42daf889d39bcb51b0ca381bfe"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/files/GPXImporterTest.java",
+      "mode": "100644",
+      "oid": "1cd2dd814a6241ffab2c7f06532bd974ea6758b6",
+      "sha256": "ad8a0487401f2fb7dbb555403eeebe520cec354aad8bfd4a8026196ba40fb422"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/files/GPXParserTest.java",
+      "mode": "100644",
+      "oid": "9957b5bac255068e91b8a1a7cbae61f8da439e1a",
+      "sha256": "2f2c4f83520020cbd094b77860e318049bb06003069bb0ebb42afe66b91c7b71"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/files/InvalidXMLCharacterFilterReaderTest.java",
+      "mode": "100644",
+      "oid": "11fa157ddfb5b5a64d6267fc65fcc1a2e9151439",
+      "sha256": "922c88a9890b38582e48da1be8846c842b33febb7e11388801c2074a192c70ab"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/files/LocParserTest.java",
+      "mode": "100644",
+      "oid": "b46c2023d2144ba11485c836a9175878b32686f1",
+      "sha256": "435d11b9d7bc261475355cc4dd532ae68d6f597adf968867e2e7dc1fa2da12de"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/filters/GeocacheFilterTest.java",
+      "mode": "100644",
+      "oid": "ab9b6422f60ebf17116fde7e0d3775b68a26f5e8",
+      "sha256": "2b7b4ef8a0f3eb244c15f393a4c30e9b094fcf9b3e2b3070d2a933c0ab5994d1"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/filters/GeocacheFilterTestUtils.java",
+      "mode": "100644",
+      "oid": "9743936e4391f1b51746b0e1c9519b10f6272e5e",
+      "sha256": "ce8e9a84f8b7e5e6dc5e0d92959af02e8b7b15d1ce34ede58add918b26de879b"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/filters/LogicalGeocacheFilterTest.java",
+      "mode": "100644",
+      "oid": "470468a29be827c059f4ce00039b1700defab89b",
+      "sha256": "5df09cc2f9d6aace64c25be49f9575e2f518d40952626c866808029bd3e9c69a"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/filters/NumberRangeGeocacheFilterTest.java",
+      "mode": "100644",
+      "oid": "6e89fe2edd801bff97642cd9b6d20f11b8945fa6",
+      "sha256": "d642819aa42e3d1bce98d0311cfb7d6115fee7ffc6491001d9abbaee346abd4d"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/filters/StatusGeocacheFilterTest.java",
+      "mode": "100644",
+      "oid": "f7cfd6b547eb9bee27487c0744b0d2cc28111e8b",
+      "sha256": "554d68b47efaec740c06d0e5db92dc03770985ba2477c10d22fe51209dcb24a7"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/filters/StringGeocacheFilterTest.java",
+      "mode": "100644",
+      "oid": "c09814acecb0d26cbadb30ef382389b609a2715c",
+      "sha256": "58ebdba74e36216b8ac6780895dd6b59b1b7e5035efffb6c1f3f8c995e2a0591"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/filters/TypeGeocacheFilterTest.java",
+      "mode": "100644",
+      "oid": "2839eac37360ab4fda6b41284a70a67723b555c0",
+      "sha256": "6f5d137105e81ced3bc29939aa2f2870fa474e0f68f15916cbad7cba1811a09d"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/gcvote/GCVoteTest.java",
+      "mode": "100644",
+      "oid": "64e41ecb38e607b83437246868b7874bd03ed8d4",
+      "sha256": "e2e2b7ece793b2686367daaa7971fe1ff553414eb4c99c78fe24e48dbb8efad2"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/list/PseudoListTest.java",
+      "mode": "100644",
+      "oid": "2a54dc89a7223055d008ec57f883cf5c650dc9a8",
+      "sha256": "38e74a4b667bbb846cd49454fa2da07774438dcca940e555969ca87f62e47e09"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/list/StoredListTest.java",
+      "mode": "100644",
+      "oid": "1013ad8a1597b95ca8dd17c96d0c79e56e91e900",
+      "sha256": "eb6d781c75cc8317a9e1070f3d704c5a83dd09765a008f23775752fcf5625793"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/location/GeopointAndroidTest.java",
+      "mode": "100644",
+      "oid": "9e66a106e0d6143f894977726cbbf9bf76d96c6d",
+      "sha256": "9f9836c8957697dcf17dd7296913459fd6fde21b662291ad20f6bfe3f0b8dc35"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/location/UnitsTest.java",
+      "mode": "100644",
+      "oid": "4ebc2e75e810052957f0dd0b4d35c3bd0282fd29",
+      "sha256": "73135e4e2cb85d40684393e6c6d7c6005a9fdfef1df33a8ef510c7407b23eba8"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/log/AbstractLogTrackableActivityTest.java",
+      "mode": "100644",
+      "oid": "51de578bf36d7cc23b30fc4322c87e508b5eb430",
+      "sha256": "038b3bb5f18242de25a65aa4257a35cb1987a7e9694d59d728d07f8856001d4d"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/log/LogEntryTest.java",
+      "mode": "100644",
+      "oid": "2b580a0f15df4b29405a61ca1815ab87368468e5",
+      "sha256": "c221008174f195029f46c471063967528e0f46aa3ee2e3532d43b9e5682c6aed"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/log/LogTemplateProviderTest.java",
+      "mode": "100644",
+      "oid": "d13b6aa876e299cbbf7513349290d01e048e57b0",
+      "sha256": "1c3e910e378d101121128306e57e161312cbdb78cc70e83ee151ff224ed6b4fa"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/log/LogTrackableActivityTest.java",
+      "mode": "100644",
+      "oid": "954fa2a8f707d4b2cfd0656d376ca4da3ac8afe6",
+      "sha256": "69322bb613627fce8363f5d30d4b43eaa70f5c95e46d7385e4948b7f66db4854"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/log/LogTypeTest.java",
+      "mode": "100644",
+      "oid": "ee728f60c89aa27dca64925a1581d9c169024504",
+      "sha256": "6615cafd7fefdb8e59ef9c505fddab3730f07e03f742ae7cf9f0ab024460be98"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/log/LogTypeTrackableTest.java",
+      "mode": "100644",
+      "oid": "7afa3e92d80b01125687002d08e2c6e75032c577",
+      "sha256": "9f5303532423938aa073fab6d485be4ed5e118189ce6664618934777059b5e11"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/maps/MapsforgeMapProviderTest.java",
+      "mode": "100644",
+      "oid": "bdd86ddd1aaeb3bc75c19e38a29297a12cca4f1d",
+      "sha256": "93605cc729e6983915416c62566ef6894802bf2771ea26acc74ec9f676845cd9"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/models/GeocacheTest.java",
+      "mode": "100644",
+      "oid": "96d95da750006a5b9249b142bd6622a483e94c38",
+      "sha256": "ff46fd62fd9324355690407e560a6af5d0bc97520b95bde6c7d64b09079919dc"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/models/ImageTest.java",
+      "mode": "100644",
+      "oid": "7acc78b63e844bc79aed00756f3e26fb6b6ebce2",
+      "sha256": "feca42aec52b5fc91bd279175fdbe9668b704aefb4a14d36bc6118afebbc3d2d"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/models/TrackableTest.java",
+      "mode": "100644",
+      "oid": "26d4fed6365fb40ab7d83543c83d4b06b48901bb",
+      "sha256": "11c2f63bee850f164639d6b83b6de23fa80a7f52f85c947def9b2506307559c9"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/sensors/SensorsTest.java",
+      "mode": "100644",
+      "oid": "10f97f38afe9f2c5b1c5b7fdff49f9d1354979b0",
+      "sha256": "5c2c2e4db60ef82d26851c8692acf04081ae0789237bcbaae161ff5f9c418250"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/settings/TestSettings.java",
+      "mode": "100644",
+      "oid": "2f29ec8b52af1eab9364a344dc438bbf3311fa09",
+      "sha256": "249d296ae03c4ff55b904c2cfabadf9d5e5bc09e6d62ad1e8ecd4ba2e76dacf8"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/speech/TextFactoryTest.java",
+      "mode": "100644",
+      "oid": "7e503909192fa7ce2530cabf982717979bd43710",
+      "sha256": "5d739be00e9b7a2a7b0780ba5cf0ed1f38d74966b234ad5259343d474cff134d"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/storage/ContentStorageTest.java",
+      "mode": "100644",
+      "oid": "2f7540ff4ec87abf6e77854f92e3e557c3545efb",
+      "sha256": "0008c43b0e9c03ecb4d2a988ad31a3d933615b93cb61e4000b80728ce7fd4f5f"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/storage/DataStoreTest.java",
+      "mode": "100644",
+      "oid": "20f3de38f0ae18d42320dbb40861eb79e3f50183",
+      "sha256": "5bdf76ea4ff7868f51b0eb85d24277663479ff9cd0266706a8732456f77a558a"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/storage/DataStoreTestHelpers.java",
+      "mode": "100644",
+      "oid": "1de02933d8467d22ced387edc9a947ea6aa1d643",
+      "sha256": "e6d4e32e3bead97642edb79d2980b7632cd6c363d318cb23cfe7960a3a186bd4"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/storage/FolderTest.java",
+      "mode": "100644",
+      "oid": "7d15646d2bcfe8737dfac893ecd448782a4bf7f5",
+      "sha256": "e549694a9959aa59420c5a8fd14ae6860d6df185c3afff6e8b9b543f4a18f972"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/storage/SqlBuilderTest.java",
+      "mode": "100644",
+      "oid": "1803dde5197bc0e859458e3d5e9752a4ba50cefe",
+      "sha256": "89ec849188c1e80e270a6d820a5aed8ab2f782c43357ff13cec6ae3bfb673f82"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/AbstractResourceInstrumentationTestCase.java",
+      "mode": "100644",
+      "oid": "a019552edee6af25d483d051b3431533ad58a902",
+      "sha256": "c57a0ce3b7f7f6fbe0f4c85f46e76a619dd3d749aa4adfb0a38fde5338930e3e"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/BottomAwareScrollView.java",
+      "mode": "100644",
+      "oid": "45c6122e5ae241312e483fa11c4341a57664de28",
+      "sha256": "c3005a4539faf187ec02a8f5a962acdb4ee5e529bcfc5c26d7a3ad66b9d3697f"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/CgeoTestsActivity.java",
+      "mode": "100644",
+      "oid": "5ace834813f50b7f202db3c5aa420753f7612c2a",
+      "sha256": "374965f75d63c9851ba53eb55fc9969c8e2c1678986fb9e9fed46300590d0cef"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/EmulatorStateTest.java",
+      "mode": "100644",
+      "oid": "9dbfe943ae8d88215a99e1c3ecea7ef08b16d937",
+      "sha256": "c8e557d4437b28afb55d7475dcd46ed31941cd6ff9f97b1f92a8d6c1d73b467d"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/NotForIntegrationTests.java",
+      "mode": "100644",
+      "oid": "bb47dbc5434dbe9c19d6b870cf4823a89443ab96",
+      "sha256": "f2b890a1ed88a289de53f3f3051782e9de8d4a22a2f0e45f992c33fa6a559053"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/WhitespaceTest.java",
+      "mode": "100644",
+      "oid": "7108ad6cb0097e9db94da6948a110775d5b34a1b",
+      "sha256": "a8ce92061ff9eb4830e2f35a2b3b06b5a04c906820e74540f892f64d17469a18"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/mock/GC1ZXX2.java",
+      "mode": "100644",
+      "oid": "764bfcefedcdbda5522f2304e377f9ce6bdd312f",
+      "sha256": "832ac63ddd7365cebc30eea95a74fb7a76165c2d63af2b403d48726a9b7e31f0"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/mock/GC2CJPF.java",
+      "mode": "100644",
+      "oid": "5825b26af41e509e4a8bb348272f3c16b5411c8c",
+      "sha256": "bf3954a3e08d986d1cc1f8f26e706e439429c01fdd7a54b42b4ff5ba4ca6fbc0"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/mock/GC2JVEH.java",
+      "mode": "100644",
+      "oid": "3da7f5c24d56d910d0c28f750755bf00500fb06c",
+      "sha256": "26e1d6fb37d0e8dfe250bb3ddcfc01b68b993e476e42a6d8394996ef8cc87481"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/mock/GC3FJ5F.java",
+      "mode": "100644",
+      "oid": "6de723bbfa1f4327a30ad58f8489780c8e27f2b8",
+      "sha256": "0886245c16a58f6ca3d107f92d3b5337ba1d363818cef97536676ca95e3af8a7"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/mock/GC3XX5J.java",
+      "mode": "100644",
+      "oid": "878b1c2b190c3b3583928be161d97748705d136f",
+      "sha256": "8c89ce9199cbd6361bc96d7326d2afb8a9f13ae059b9e9d1b4ae18f8b03af8c0"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/mock/MockedCache.java",
+      "mode": "100644",
+      "oid": "f7682daa9aab9cc0d23c77e3faed7905a12a28a2",
+      "sha256": "1453d3481c1a718b991e60b2a62e3024d52fd46ea472167a6ffb93fb4c7fe232"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/test/mock/MockedLazyInitializedList.java",
+      "mode": "100644",
+      "oid": "6f4c4d113bfbb6f840a2c4a159ab938ee10aaa82",
+      "sha256": "686f6d7c699730df9422ade5f4261c62ac47dda7952874ce49b793de434aa8de"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/twitter/TwitterTest.java",
+      "mode": "100644",
+      "oid": "a79a2c5e236a8303049b3e1a0f084a18d89fb333",
+      "sha256": "d9f98486037725fad9456c5762504f1ec78bc046457de38d6a7feca217a9fe86"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/utils/CheckerUtilsTest.java",
+      "mode": "100644",
+      "oid": "ec5384be695ec306ec1da8c0cdac180e184adccb",
+      "sha256": "9d265e41e16afa073277c99ce19ca6284d557f9c3a93a5da82d6147a7f33b886"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/utils/ColorUtilsTest.java",
+      "mode": "100644",
+      "oid": "0447c0907a16f242f3a0e9a0c26ff030bf80219a",
+      "sha256": "0dfe520633beb69f4cb544e29378e29ebdb1fd2c36a173cf59615ade4f4e5d2e"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/utils/EventTimeParserTest.java",
+      "mode": "100644",
+      "oid": "0f2f06e783f3cdb90a9f3fd7544b3ee374b47990",
+      "sha256": "49beaafd65d6497de3669594eebddd9ff086c79ea137776923d62f161b6fb460"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/utils/FileUtilsTest.java",
+      "mode": "100644",
+      "oid": "d0e711e9e996838f4b50bafdba11ef02309e9550",
+      "sha256": "6f0d7ed35d7d5bff76368332ed2f69c5dd074a08aaf44785f175d05ac1ef9906"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/utils/FormatterTest.java",
+      "mode": "100644",
+      "oid": "7bc961e270f83fd96b8699d89dfd68e47d7f70f3",
+      "sha256": "f7be072b051ce68f07219900c802607bcd750b1197ce5725bb32ea29a1e92a1b"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/utils/HtmlUtilsTest.java",
+      "mode": "100644",
+      "oid": "0005cb49a37cafb76dbd2d66a55952d9109c796d",
+      "sha256": "bc489dec00c76914fa0ce8b4df5344fa0e091e514c516990abe03b20056677df"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/utils/ImageUtilsTest.java",
+      "mode": "100644",
+      "oid": "8c1ca4a4f7cf2aac502e5953fc9585d5cf34a95e",
+      "sha256": "0b0a27eed2281641d460ff07e4f20d444d7afd042a67c7f579df4a69009d9aeb"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/utils/ProcessUtilsTest.java",
+      "mode": "100644",
+      "oid": "3ed38eb8c866daf69c632e294589779f8a06b729",
+      "sha256": "21457779b884e610e0bb2abced51c70c47888ed74a7d7d30d3bc46b498ddd04b"
+    },
+    {
+      "path": "tests/src-android/cgeo/geocaching/utils/TextUtilsTest.java",
+      "mode": "100644",
+      "oid": "c64bc416bff2dd6b78d4065c82570425961fed0d",
+      "sha256": "0a5a3da2f48681478ce717748e9ad74a74ca6f9df2326a7f79d62c44d39b4292"
+    },
+    {
+      "path": "tests/src-android/cgeo/test/Compare.java",
+      "mode": "100644",
+      "oid": "86a860d6f60422351d4581c2645b885ae3da87aa",
+      "sha256": "e6babfd94b34633a102e8883ed112f74bcd840c3fba311bfa3a96a86b6375959"
+    },
+    {
+      "path": "tests/src-android/cgeo/watchdog/WatchdogTest.java",
+      "mode": "100644",
+      "oid": "54b0cb9759e8e0f1b402cf5b22bec299d4d3511e",
+      "sha256": "91eb6a344290fde144437794e4225ff647bcecf3594c9cd3b464a4d5fc6bf3ae"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/apps/AbstractLocusAppTest.java",
+      "mode": "100644",
+      "oid": "fb59e1dcc20dc6c188bb64bf7d815f0d42bedada",
+      "sha256": "7f8047ed88186d0ceecb4c05abe35fb80d5f0f6ae34a7103757f4e8473ca6d9c"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/calculator/FormulaParserTest.java",
+      "mode": "100644",
+      "oid": "75a21e77543184d289ddfd3f2116202a3fc23c1d",
+      "sha256": "dfbb67a0edaa4fef146286f31cab26503e49d11a6da3133d2050c29be12047b1"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/connector/ec/ECApiTest.java",
+      "mode": "100644",
+      "oid": "bcaf01df09260668797ff58d8023127a7530c352",
+      "sha256": "38d1dabca2da374b46e27d0102ef411ecd679f7488c9caadf8e1b4b71f648c55"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/connector/gc/AutoZoomTest.java",
+      "mode": "100644",
+      "oid": "6f07b799e899dabdba5529434affe5bb738bc1b5",
+      "sha256": "6fa3d09824a7dcede09e8ce131400766ac478ddf8048bac29a7c5d5665ed0fa3"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/connector/gc/GCUtilsTest.java",
+      "mode": "100644",
+      "oid": "d918924c15e1311ccc02ea1d08344eb14d5571df",
+      "sha256": "fc62c80f1130a215af086cb7746510de01e0afa61b81ebe64414bbcfd40aef35"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/connector/gc/UTFGridPositionTest.java",
+      "mode": "100644",
+      "oid": "bfbcf7ca6d8dc032eca3904ddf4c8a6a204ba39b",
+      "sha256": "c358b8c44d581d002960b8d801fa6ffdd077d238e9552595beb10454a37b8584"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/connector/gc/UncertainPropertyTest.java",
+      "mode": "100644",
+      "oid": "234490143ee8bc050d50eb0d6d84241935331799",
+      "sha256": "a52ce59561283d8630b41e5995a7700cdddb46041148373f93da555ba9ebcc7f"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/connector/oc/OCCZConnectorTest.java",
+      "mode": "100644",
+      "oid": "07d6f73e1131f693f7c44845669ece101c0482d7",
+      "sha256": "4777d66c6a042c199c727da60910a52b4f4af55b9bcfd07be9df6d83e1bb50a4"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/connector/trackable/UnknownTrackableConnectorTest.java",
+      "mode": "100644",
+      "oid": "6779d8c6823a40e88d2b6679df6609216df4bca6",
+      "sha256": "d9843e25786be672365823bff5761e710fea608bfbfd68755706599caa01d5b2"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/enumerations/CacheSizeTest.java",
+      "mode": "100644",
+      "oid": "2a15660f989b237c19f02bcebd9acd554bca8179",
+      "sha256": "d91cc4c95016a65402327bcab87ea383aaea78c7eb3e498fea7579477c8fbcbd"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/enumerations/CacheTypeTest.java",
+      "mode": "100644",
+      "oid": "dde1d490e3dc148e88b1568e0c083640cc2eb56b",
+      "sha256": "c05f16fed733634b142e9705998176bd2ef458a64ad56f1a4b41e37c4f2073c6"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/files/GPXParserUnitTest.java",
+      "mode": "100644",
+      "oid": "44a7e5e7ccb0d53293581ae8b890a157f3b041da",
+      "sha256": "fcf89bc9ec1ce72aa095cc7b2e1de6e49543fd98a2417582d10ea9e5c122216d"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/files/ProgressInputStreamTest.java",
+      "mode": "100644",
+      "oid": "6bbe19e61d2d0d9797a8e5c2c6d4dee2d642bea9",
+      "sha256": "95e33a7ee509708d01626b5b489f8df9353f4ea8a69788ea06177ce1c4139e78"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/location/DistanceParserTest.java",
+      "mode": "100644",
+      "oid": "7ffab85b7a1ec92e90a360415fb9c0399e357e4f",
+      "sha256": "4f879796eba7bd42c31d247b8760784f2c2c3dbd39ca97b6ff9d31a6e5184499"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/location/GeoPointFormatterTest.java",
+      "mode": "100644",
+      "oid": "618a6f930b9cd6b33e2ed599484fcce5e4d3af22",
+      "sha256": "544aac97aa0ca5977aba8e2ba28b3a8c67797577bb0b548cd8ebdbe7557143e3"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/location/GeoPointParserTest.java",
+      "mode": "100644",
+      "oid": "51636398651a55597181271da96063a64314fa6f",
+      "sha256": "8688ca07ccc1837cd7e37376890720c847569671604f8b334f07f7f69f436fd6"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/location/GeoPointWrapperTest.java",
+      "mode": "100644",
+      "oid": "d358ff0a7920e04f4486224859f20544607bb032",
+      "sha256": "3bbccaf28c688df9dbf6409e9abdfae7a29d98c479fee4a5cd9f10444091ff93"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/location/GeopointTest.java",
+      "mode": "100644",
+      "oid": "1a714bd6e91bebec55c93d270e4d4e8b1121472c",
+      "sha256": "8223e7e43b8dda4c47550dd2cf9154bc20afab07d8ed978bb9120fe6c7f1965b"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/location/UTMPointConversionTest.java",
+      "mode": "100644",
+      "oid": "452d34c9b8cf6ecfec27f305ae7036ca02509a94",
+      "sha256": "223e503f1d3a997b7c849547a35b05cc1ea02e7018421bd24ff1a669afce5d43"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/location/UTMPointFormatTest.java",
+      "mode": "100644",
+      "oid": "8f4f5f0b3e544df239019a2e563fbd5b84071689",
+      "sha256": "0bbd6edacf3cbe33255c7a251b6fd5559b323467f034be819b2e09956c5076d4"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/location/ViewportTest.java",
+      "mode": "100644",
+      "oid": "72e032fcf3ed6ba02b13b35a9208351bc7428a6f",
+      "sha256": "56d5905ed912fb5978ac3853db32a403bc6a696b69e66feb2a12b89892bdba21"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/log/ReportProblemTypeTest.java",
+      "mode": "100644",
+      "oid": "7c9ac40d529b1de139a32799718063bd095938c6",
+      "sha256": "0e38dc4df8073c3f713e8a3651ac9a2a4c93fba8f95297b478cc9d8bfcb87209"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/models/DestinationTest.java",
+      "mode": "100644",
+      "oid": "708225b1030958411ddd023bb30cdeb98058fd0b",
+      "sha256": "f236d691feba104b47dacb57f70d69bd40013d2b474f04da54b8193b23aedab1"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/models/GeocodeComparatorTest.java",
+      "mode": "100644",
+      "oid": "2394b6f37863c67b8b0e7d666d3311703ae97c0e",
+      "sha256": "fefb02f47278e4085fe076718a3dc87647f80e452f482503d93549a4a2c070d7"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/models/PersonalNoteTest.java",
+      "mode": "100644",
+      "oid": "47a17f80dd62afcf3b130ed80b8701b0ce868ea0",
+      "sha256": "1aca203364db156d400852a7afcb854b7af238a000fb751271f14f5e5d2b24a2"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/models/WaypointParserTest.java",
+      "mode": "100644",
+      "oid": "9920e3fa10091e629d225200d5e6b3dc1b02bd57",
+      "sha256": "9576ab314fe12fa75dcc71f87cbabd60ddbb463210ec02a810fb7c178f3c3d5b"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/models/WaypointTest.java",
+      "mode": "100644",
+      "oid": "c53363c455f4c7600525c1212b93105e1ffd0739",
+      "sha256": "e40b8a94f6b40b60dfdcf556f5900b7a45bd0725571bf2bfe08d402f6296860a"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/models/WaypointUserNoteCombinerTest.java",
+      "mode": "100644",
+      "oid": "169eb8acf1c627994249cb53643749d52b63717e",
+      "sha256": "239f551154d7d63a7235a344e7827ea7e9fcaa6b7225858845270a3ef05478fe"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/network/NetworkTest.java",
+      "mode": "100644",
+      "oid": "9f2319205ff419b6ad3267bcf6d8bd2842673b7a",
+      "sha256": "807e36bc3a1b82c1ac666186447b0d55790cb4c7c71aa894a4f31d8038d1177b"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/network/OAuthTest.java",
+      "mode": "100644",
+      "oid": "6a9b8367ebb5b69ba68fc99d58fd145dc8462938",
+      "sha256": "7d150a5c63443fcbe1d6b605d864969faee1c6526ea3b0c3d404e3a889038e61"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/network/ParametersTest.java",
+      "mode": "100644",
+      "oid": "6f94df8ceb85bf4194f0baff313ac731554a2215",
+      "sha256": "74e2f7641b56a47528275604a6e2f2aeeab9d0f2875e571bac1c12b590640acd"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/sorting/GlobalGPSDistanceConparatorTest.java",
+      "mode": "100644",
+      "oid": "79ea99440a94d6e9ede0a84dffa9b3699b3c487d",
+      "sha256": "d196a4c55ccb309bfae469fc69b6fb2fff7db40d58c60a34fd3da4fc784053a5"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/sorting/NameComparatorTest.java",
+      "mode": "100644",
+      "oid": "de78218a34843cd17e36bfa657350c4f1a92e466",
+      "sha256": "2a81863e793c57c484f79a55102935dd03b44056647b7a1c80c59a5cf2377ddc"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/storage/FileByteReaderTest.java",
+      "mode": "100644",
+      "oid": "d389f1e55d496eee3558c328ce5d3afdd012b0af",
+      "sha256": "ec449293f643e3071a1af260e9880e60fca735646933e517f16af0eae592162b"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/test/mock/GC1K1W4.html",
+      "mode": "100644",
+      "oid": "58401e2de85537286e6b2351efabb26b30062f1c",
+      "sha256": "73be407fde6f418b7aa70b2629b8875d32c0795aa5afd6a7e6ee31b58e538e39"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/test/mock/GC1ZXX2.html",
+      "mode": "100644",
+      "oid": "8e8be15107f8ed97aae7d373dffec6db19a0a985",
+      "sha256": "a3d93273e05f669d9e263ab7ad5ce5febd368a380d2af4c673448b5b53f9a7d7"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/test/mock/GC2CJPF.html",
+      "mode": "100644",
+      "oid": "1dc090435ca1ea18a9e70968da2490c939f9e7a7",
+      "sha256": "be5aee53830b6f00d07e054a3acc64a2c4c57f53c4eb332975718c0c020d0d30"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/test/mock/GC2JVEH.html",
+      "mode": "100644",
+      "oid": "1d7b62617f278701c19e993a3f6742dd6ecb2d4d",
+      "sha256": "097fcb7d4f1ca46c51e906e0af4c9a09bb854342b65eee9af2cd84a22978d9b3"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/test/mock/GC3FJ5F.html",
+      "mode": "100644",
+      "oid": "23c8ba0931412f2085edd5842eeb83c6968a35e5",
+      "sha256": "b058d50d67f7da9c56a4846f6ef24bceeb192ce8d6260b6d48ecd05270723f82"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/test/mock/GC3XX5J.html",
+      "mode": "100644",
+      "oid": "456949075843fe58326275bb68eb16d386fe9c04",
+      "sha256": "8f6e3a1787b0bf73cd9372656767af3d3d81e3f7f2908a898307be7a273a6901"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/test/mock/GC5BRQK.html",
+      "mode": "100644",
+      "oid": "c6e2d77d3ff605e645cbe226597e31619d0fb700",
+      "sha256": "a2dab1d86510e4ea9ba79a0ba634ca3ab2bfc5632cfb777836e25a7a994eb784"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/test/mock/GC6K70B.html",
+      "mode": "100644",
+      "oid": "64d9ab08c0332caf194bdc76b5f177c889b07fd7",
+      "sha256": "bf581c3d2c8224b3deb2e7d07da853e1c0516811e54f6b78783b0c861889c216"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/ui/TextSpinnerTest.java",
+      "mode": "100644",
+      "oid": "cbbc80d7f9379b25ef3f9708f71ad20444fff723",
+      "sha256": "a3ce7e9e04ebd53cb2bdee012a3d415b2263fc1d72b2d866c9e9f3885839e14a"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/AngleUtilsTest.java",
+      "mode": "100644",
+      "oid": "0116f4b1a5e2ed07efd8f8b67d67bdc1536934b4",
+      "sha256": "29e416b573d7699f0378a550d2d630be2b99302a32d2801c6e78abb92b52217d"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/CalendarUtilsTest.java",
+      "mode": "100644",
+      "oid": "f542ecfe1e14f58a5d7396ed5e76e12c683293a8",
+      "sha256": "4617c4d9102944bbd4310aa27b135e57f6cac81e374b9cf105274fbe0325bd68"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/CollectionStreamTest.java",
+      "mode": "100644",
+      "oid": "4888ed9f0a75f1d228ebf00f4657454d89c4b46a",
+      "sha256": "d5eecdf4865ac413ccd7fccb90eb5658aed8ae0995eed258be983632e6114622"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/CryptUtilsTest.java",
+      "mode": "100644",
+      "oid": "9bab89b6b92b0054f7b88d8f7a3e881dd6b81657",
+      "sha256": "d7b2b19b5467f6fcc36ea876bf95b2e9ad0c8c3cf5e49b62ea41b27c680804e5"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/FileNameCreatorTest.java",
+      "mode": "100644",
+      "oid": "e6bb218a10a91bccca1d1d1cb4e8203b64243890",
+      "sha256": "c34a2599faa1cf5ff5832add0d6ec185dedf0cb3412ac2178ae5cc6a7bf45625"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/LazyInitializedListTest.java",
+      "mode": "100644",
+      "oid": "b90fa410ed929ff8f7d78394b23619b8c2089979",
+      "sha256": "b420372e796a38ee45dd33a482d6719770c5734eb021ac777b03c8bb2e25c2ae"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/LeastRecentlyUsedMapTest.java",
+      "mode": "100644",
+      "oid": "7aaf513c3dd2be9ff13729826db0d54b6a0819eb",
+      "sha256": "0d74dbb654dfc0bdc74452569d6a7a9962c49288565b736acda4df576b8de401"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/LeastRecentlyUsedSetTest.java",
+      "mode": "100644",
+      "oid": "92720171d455451124f85abb012ee55c1d277485",
+      "sha256": "351b82ebee790320f4f6ba5cb6818f68cf545c7c1d68564e6bcd5ebdf74d59e6"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/RxOkHttpUtilsTest.java",
+      "mode": "100644",
+      "oid": "1b48def620e9cd4e20ed8c1aa7d23778e49fdade",
+      "sha256": "57fcfcaa25ff94180f743427e041f2a27f27cb8720dae7b15d5cea94624c9323"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/RxUtilsTest.java",
+      "mode": "100644",
+      "oid": "ac7362ba480dd007cbbd9b4ebcf78afcd7b983ed",
+      "sha256": "269c1b0a93baf1295db9054b1f55841299dfcfd2387cd7ba31b0bb151833f982"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/UriUtilsTest.java",
+      "mode": "100644",
+      "oid": "af54c5b637c051f3ce84d961402eb2ddcb7711d0",
+      "sha256": "d6c2a7244e917e87b586e6c767a22d9d5c15916c643c90e5b622ffc364b05d4e"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/XmlUtilsTest.java",
+      "mode": "100644",
+      "oid": "2f74db254a863a3b3f765d5e2d0ffbdeb835ccee",
+      "sha256": "a3eb4989d18b016b079853b2e39527fd1df864c689d058cfe133f38abc3a940f"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/calc/CalculatorMapTest.java",
+      "mode": "100644",
+      "oid": "6e929d39111dff4afbe293cda38637558256a619",
+      "sha256": "04177848870aeb92ee8721daa1b5430b8318198fd67c5158ce46f75963685c6a"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/calc/CalculatorTest.java",
+      "mode": "100644",
+      "oid": "d66fc7c60d09a53d165519813d904155863d8491",
+      "sha256": "52a0c1c28575d386f9a98c2a9ab7536dc4386a39988936800b7f07c2223a37dc"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/expressions/ExpressionConfigTest.java",
+      "mode": "100644",
+      "oid": "ab4f6a7b8f0122bda90a266bab8507deecf52285",
+      "sha256": "95c485e070cbad41c17762c59399f6f237d5c216f59b4fff6d5b315a17a7eb8a"
+    },
+    {
+      "path": "tests/src/cgeo/geocaching/utils/expressions/ExpressionParserTest.java",
+      "mode": "100644",
+      "oid": "a071c8c3797454ce5133ce5c746b71b15e25ea1e",
+      "sha256": "6265704052b39a76fca92e56f80368cf1f77f39c52b993148c9de6d0c8d69ca2"
+    }
+  ]
+}

@@ -1,0 +1,9 @@
+// Warm-up only (passed with -I, never installed): run every existing unit test once so their runtime dependencies are
+// cached, without letting a failing test stop the warm-up.
+allprojects {
+    tasks.withType(Test).configureEach {
+        ignoreFailures = true
+        maxHeapSize = '2g'
+        maxParallelForks = 2
+    }
+}

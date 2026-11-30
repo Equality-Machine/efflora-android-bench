@@ -1,0 +1,137 @@
+{
+  "formatVersion" : "1.1",
+  "component" : {
+    "group" : "com.github.bitfireAT",
+    "module" : "dav4jvm",
+    "version" : "5.0.0",
+    "attributes" : {
+      "org.gradle.status" : "release"
+    }
+  },
+  "createdBy" : {
+    "gradle" : {
+      "version" : "9.8.1"
+    }
+  },
+  "variants" : [ {
+    "name" : "apiElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.environment" : "standard-jvm",
+      "org.gradle.jvm.version" : "21",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-api",
+      "org.jetbrains.kotlin.platform.type" : "jvm"
+    },
+    "dependencies" : [ {
+      "group" : "org.jetbrains.kotlinx",
+      "module" : "kotlinx-coroutines-core",
+      "version" : {
+        "requires" : "1.11.0"
+      }
+    }, {
+      "group" : "io.ktor",
+      "module" : "ktor-client-core",
+      "version" : {
+        "requires" : "3.6.0"
+      }
+    }, {
+      "group" : "com.github.spotbugs",
+      "module" : "spotbugs-annotations",
+      "version" : {
+        "requires" : "4.10.5"
+      }
+    }, {
+      "group" : "org.ogce",
+      "module" : "xpp3",
+      "version" : {
+        "requires" : "1.1.6"
+      }
+    }, {
+      "group" : "org.jetbrains.kotlin",
+      "module" : "kotlin-stdlib",
+      "version" : {
+        "requires" : "2.4.21"
+      }
+    } ],
+    "files" : [ {
+      "name" : "dav4jvm-5.0.0.jar",
+      "url" : "dav4jvm-5.0.0.jar",
+      "size" : 439420,
+      "sha512" : "64b550b45013cd556a043754bdd5463dd83241a3cf2aeb57965a8979b2a298441d1aa517866cc91389db2f24f2de006fbb8140f59df8c8831259e07cd33cb28d",
+      "sha256" : "c0b4e5ef73101a3dbcf0f170dee5279bd571e805148c0c42b1b2ee9be68df0c1",
+      "sha1" : "31b3f8f52aaa566333a845274492da84e8854ac8",
+      "md5" : "e9fbf3ab43f1276b1714004efe60a23d"
+    } ]
+  }, {
+    "name" : "runtimeElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.environment" : "standard-jvm",
+      "org.gradle.jvm.version" : "21",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-runtime",
+      "org.jetbrains.kotlin.platform.type" : "jvm"
+    },
+    "dependencies" : [ {
+      "group" : "com.google.guava",
+      "module" : "guava",
+      "version" : {
+        "requires" : "33.7.2-jre"
+      }
+    }, {
+      "group" : "io.ktor",
+      "module" : "ktor-client-auth",
+      "version" : {
+        "requires" : "3.6.0"
+      }
+    }, {
+      "group" : "io.ktor",
+      "module" : "ktor-client-encoding",
+      "version" : {
+        "requires" : "3.6.0"
+      }
+    }, {
+      "group" : "org.jetbrains.kotlinx",
+      "module" : "kotlinx-coroutines-core",
+      "version" : {
+        "requires" : "1.11.0"
+      }
+    }, {
+      "group" : "io.ktor",
+      "module" : "ktor-client-core",
+      "version" : {
+        "requires" : "3.6.0"
+      }
+    }, {
+      "group" : "com.github.spotbugs",
+      "module" : "spotbugs-annotations",
+      "version" : {
+        "requires" : "4.10.5"
+      }
+    }, {
+      "group" : "org.ogce",
+      "module" : "xpp3",
+      "version" : {
+        "requires" : "1.1.6"
+      }
+    }, {
+      "group" : "org.jetbrains.kotlin",
+      "module" : "kotlin-stdlib",
+      "version" : {
+        "requires" : "2.4.21"
+      }
+    } ],
+    "files" : [ {
+      "name" : "dav4jvm-5.0.0.jar",
+      "url" : "dav4jvm-5.0.0.jar",
+      "size" : 439420,
+      "sha512" : "64b550b45013cd556a043754bdd5463dd83241a3cf2aeb57965a8979b2a298441d1aa517866cc91389db2f24f2de006fbb8140f59df8c8831259e07cd33cb28d",
+      "sha256" : "c0b4e5ef73101a3dbcf0f170dee5279bd571e805148c0c42b1b2ee9be68df0c1",
+      "sha1" : "31b3f8f52aaa566333a845274492da84e8854ac8",
+      "md5" : "e9fbf3ab43f1276b1714004efe60a23d"
+    } ]
+  } ]
+}

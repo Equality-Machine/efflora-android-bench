@@ -1,0 +1,9 @@
+{"version": 1, "screen": "account_caldav_menu_paused", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "", "desc": "", "res": "", "cls": "android.widget.CheckBox", "checked": false, "selected": false, "enabled": true, "bounds": [571, 169, 697, 294]},
+  {"text": "Show only personal", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [718, 205, 1037, 258]},
+  {"text": "", "desc": "Rename account", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [602, 326, 665, 389]},
+  {"text": "Rename account", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [718, 331, 992, 384]},
+  {"text": "", "desc": "Delete account", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [602, 452, 665, 515]},
+  {"text": "Delete account", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [718, 457, 963, 510]}
+ ]}

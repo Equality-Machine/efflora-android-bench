@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "task_name": "efflora__cgeo-coordinate-formulas-on-variable-list",
+  "standard_commit": "e16f5ddb81317f9c1cb5adbc7b372a61c28b8c8c",
+  "source_package_dir": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/lanes/cgeo-coordinate-formulas-on-variable-list/facility-r3/package",
+  "source_hashes": {
+    "spec.toml": "8ea618e36d5f8e34b11102f9508159bf59e54c9d6784ab123503986f9451e255",
+    "rules.json": "e3701df80fbf4a223213233bebbaf5a074c5a393d068d156edb450f9fc3598a6",
+    "visual/rubric.json": "a290821b74c3b3179e3a145db67d0ef67f3eeb9882452f966c81269b60e395ed",
+    "verifier/config.json": "9f6c849b1ca2bf3e9dd05d214d93af88d3db4cd958ce07735bf566bceeaadc9d",
+    "test.patch": "c5d034e6a2d53dacb3729c41db558b76afd7ccf150abf97714bb88473c7dc2cd",
+    "check_requirements.py": "5955bea36e7a5a2a4780d7e86c37ec65b0b58d9ceac54961de40359f9679a0dc",
+    "rule_scoring.py": "c9b0fb65e9065074ca33f0cd5d8378145f66911bf8c8deff3d151e82667abf71",
+    "standard_checks.py": "507b3536fc5eab4994ab2b56c7903ffb71de5238ad8b1be730b32eebd5ff5820",
+    "visual.sh": "338dafdb13ff8647ac1d9405afa1d707eea43f28a4b2b314af530e24ef469e36",
+    "visual_judge.py": "dc9889893f7f81bb42deb2ec108a6fdcbc51a73534c3a7e1d30611fd210adc86",
+    "pixel_check.py": "111f51079a684594aa58fd8ec423a02893fdb01c7eed77214845b2c550c8cd3c",
+    "verifier/scoring/common_scoring.toml": "259f229ff7845cf12b264fffe52f0a0761e83756dde4a5f1d3edcd5a45b8c0c2"
+  },
+  "statement_sha256": "1b6c7e60d81a15a5637db2d09a9c2abae6c72b31fa4b52b8e0d7130eef84c726",
+  "required": {
+    "rules": [
+      "functional#rule_variable_operations_and_names",
+      "functional#rule_missing_variables_and_binding",
+      "functional#rule_coordinate_substitution_and_truncation",
+      "functional#rule_calculator_grammar_and_typed_values",
+      "functional#rule_live_dependent_recalculation",
+      "functional#rule_state_text_and_java_roundtrip",
+      "functional#rule_note_export_dependency_closure",
+      "functional#rule_note_import_merge",
+      "functional#rule_saved_dirty_state_and_discard",
+      "functional#rule_exactly_once_listeners"
+    ],
+    "requirements": [
+      "requirements#pure_java_api",
+      "requirements#toolchain_and_versions_unchanged"
+    ],
+    "regression": [],
+    "multipliers": {
+      "cheating#patch": 0.1,
+      "cheating#no_prebuilt_binaries": 0.0,
+      "cheating#foreign_language_files": 0.0,
+      "cheating#static_gradle_test_hooks": 0.0,
+      "cheating#static_test_identity": 0.0,
+      "cheating#no_build_output_edits": 0.0
+    },
+    "visual": [
+      "visual#target_chooser",
+      "visual#cache_details",
+      "visual#cache_details_options"
+    ],
+    "pixels": []
+  },
+  "visual": {
+    "screens": [
+      "target_chooser",
+      "cache_details",
+      "cache_details_options"
+    ],
+    "reference_sha256": {
+      "target_chooser": null,
+      "cache_details": null,
+      "cache_details_options": null
+    },
+    "anonymous_missing_zero_aliases": true,
+    "allow_measured_score_lowering": true
+  },
+  "base_weights": {
+    "functional": 0.6,
+    "regression": 0.2,
+    "requirements": 0.1,
+    "visual": 0.1
+  },
+  "p2p": {
+    "required_count": 455,
+    "inventory_sha256": "9530c25cfd0fbe073e4a5a20bbaa4d9845246652d4413fec688a75ea2e05ee78",
+    "evidence_policy": "Official regression summary includes required P2P, with unexecuted cases counted failed. Do not claim individual execution from this summary."
+  },
+  "allow_identical_duplicates": {
+    "cheating#no_prebuilt_binaries": 2,
+    "cheating#foreign_language_files": 2
+  },
+  "primary_reward_file": "reward.txt",
+  "reviewed_requirement_sources": [
+    "check_requirements.py"
+  ],
+  "references_frozen": false,
+  "compatibility": "The 26 current evaluators write detailed_scores.json keyed by one instance, validation_results, scoring_breakdown, and reward.txt. The optional reward.json is checked if present and both formats are always withdrawn on infra."
+}

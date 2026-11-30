@@ -1,0 +1,41 @@
+{
+  "allowed": [
+    "Optional integration of the new plain-Java formula classes into the UI is not graded: added formula controls, related layout changes and added actions are permitted.",
+    "One-pixel/anti-aliasing differences; elapsed device-status indicators."
+  ],
+  "required": [
+    "「everything else the app already does stay as they are.」: preserve the existing numeric coordinate-navigation workflow, the existing public target-history details and existing controls."
+  ],
+  "screens": {
+    "target_chooser": {
+      "steps": [
+        "Install the app and grant its existing storage/location permissions.",
+        "Open the existing public geo:48.201,9.117 navigation intent."
+      ],
+      "required": [
+        "「everything else the app already does stay as they are.」: preserve the existing numeric coordinate-navigation workflow, the existing public target-history details and existing controls."
+      ]
+    },
+    "cache_details": {
+      "steps": [
+        "Capture the existing public geo-coordinate target chooser first.",
+        "Close only the temporary app activity using force-stop, retaining its data, then open its existing exported NavigateAnyPointActivity without a data URI.",
+        "The frozen public no-data route opens the existing ZZ0 go-to-target history cache details; capture that real screen."
+      ],
+      "required": [
+        "「everything else the app already does stay as they are.」: preserve the existing numeric coordinate-navigation workflow, the existing public target-history details and existing controls."
+      ]
+    },
+    "cache_details_options": {
+      "steps": [
+        "Open the existing ZZ0 history details via the same public no-data navigation route.",
+        "Open the existing details overflow menu."
+      ],
+      "required": [
+        "「everything else the app already does stay as they are.」: preserve the existing numeric coordinate-navigation workflow, the existing public target-history details and existing controls."
+      ]
+    }
+  },
+  "pixel_checks": [],
+  "structure_ignore": []
+}

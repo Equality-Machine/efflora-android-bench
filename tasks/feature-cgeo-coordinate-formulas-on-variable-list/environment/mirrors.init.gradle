@@ -1,0 +1,26 @@
+// Resolve every plugin and library from mirrors the image builders can reach, and only from them, so the warm
+// cache is complete for offline builds. Pass it on every Gradle call: ./gradlew -I /opt/bench/mirrors.init.gradle ...
+def mirrors = [
+    'https://maven.aliyun.com/repository/google',
+    'https://maven.aliyun.com/repository/public',
+    'https://maven.aliyun.com/repository/gradle-plugin',
+    'https://mirrors.cloud.tencent.com/nexus/repository/maven-public/',
+]
+def isMirror = { repo ->
+    repo instanceof MavenArtifactRepository && mirrors.any { repo.url.toString().startsWith(it.replaceAll('/$', '')) }
+}
+def useMirrors = { RepositoryHandler handler ->
+    mirrors.each { url -> handler.maven { it.url = url } }
+    handler.whenObjectAdded { repo ->
+        if (!isMirror(repo)) {
+            handler.remove(repo)
+        }
+    }
+}
+beforeSettings { settings ->
+    settings.pluginManagement.repositories { handler -> useMirrors(handler) }
+}
+allprojects { project ->
+    useMirrors(project.buildscript.repositories)
+    useMirrors(project.repositories)
+}

@@ -1,0 +1,18 @@
+// Verifier image warm-up only (passed with -I, never installed): AGP resolves the Unified Test Platform artifacts
+// of connected tests only when such a task runs on a device, which the image build has none of. This task resolves
+// those configurations so connected*AndroidTest works offline at grading.
+allprojects {
+    tasks.register('benchResolveUtp') {
+        doLast {
+            def names = project.configurations.names.findAll { it.contains('unified-test-platform') || it.toLowerCase().contains('utp') }
+            names.each { name ->
+                def conf = project.configurations.getByName(name)
+                if (conf.canBeResolved) {
+                    def files = conf.resolve()
+                    println "bench: resolved ${name} (${files.size()} files)"
+                }
+            }
+            if (project.path == ':app' && names.isEmpty()) throw new GradleException('no UTP configurations found')
+        }
+    }
+}

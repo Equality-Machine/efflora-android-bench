@@ -1,0 +1,11 @@
+{
+  "kind": "owncloud",
+  "apk_globs": [
+    "owncloudApp/build/outputs/apk/debug/*.apk"
+  ],
+  "screens": [
+    "security_unlocked",
+    "passcode_setup",
+    "pattern_setup"
+  ]
+}

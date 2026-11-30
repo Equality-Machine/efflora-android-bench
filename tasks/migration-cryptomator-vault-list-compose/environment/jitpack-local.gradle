@@ -1,0 +1,12 @@
+// The lite flavor's only jitpack.io module (com.github.cryptomator:subsampling-scale-image-view) comes from the copy in
+// /opt/bench-local/jitpack-m2 (jitpack.io is out of the platform's image builders' reach). Runs before the build kit's
+// zz-bench-mirrors.gradle; the project's exclusiveContent filter stays as it is.
+def benchJitpack = { repo ->
+    if (repo instanceof MavenArtifactRepository && repo.url.toString().replaceFirst('^https?://', '').startsWith('jitpack.io')) {
+        repo.url = 'file:///opt/bench-local/jitpack-m2/'
+    }
+}
+allprojects {
+    buildscript.repositories.all(benchJitpack)
+    repositories.all(benchJitpack)
+}

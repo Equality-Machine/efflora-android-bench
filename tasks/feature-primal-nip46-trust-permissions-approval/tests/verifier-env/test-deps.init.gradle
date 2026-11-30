@@ -1,0 +1,76 @@
+// Grading image only (kept in the warmed Gradle home's init.d): test dependencies for the hidden tests, aligned
+// with the versions the start already uses. The start's build files stay untouched.
+//  :app                     unit tests: Robolectric (start's own 4.14.1), androidx.test, Compose UI test, MockK,
+//                           coroutines-test (all from the start) plus Hilt testing and MockWebServer of the app's
+//                           OkHttp 5.1.0 (mockwebserver3, and the okhttp3.mockwebserver compat API); Android
+//                           resources visible to unit tests. Instrumented tests: androidx.test runner/rules/core/
+//                           ext, Espresso, UI Automator, Compose UI test, Hilt testing, MockWebServer.
+//                           -PbenchInstrumentationRunner=<class> swaps the instrumentation runner (e.g. for Hilt).
+//  account KMP modules      commonTest: JUnit 4, Kotest, coroutines-test; androidHostTest: Robolectric,
+//                           androidx.test, MockK, MockWebServer, Room testing; desktopTest: MockK, MockWebServer.
+def V = [
+  robolectric: '4.14.1', testCore: '1.6.1', testRunner: '1.6.2', testExt: '1.2.1', espresso: '3.6.1',
+  uiautomator: '2.3.0', dagger: '2.56.2', mockk: '1.14.2', coroutines: '1.10.2', okhttp: '5.1.0',
+  kotest: '5.9.1', junit: '4.13.2', room: '2.7.1', composeBom: '2025.10.00',
+]
+def KMP_MODULES = [':data:account:local', ':data:account:remote', ':data:account:repository', ':domain:account']
+
+allprojects { p ->
+  p.plugins.withId('com.android.application') {
+    if (p.path != ':app') return
+    p.android.testOptions.unitTests.includeAndroidResources = true
+    def runner = p.findProperty('benchInstrumentationRunner')
+    if (runner) p.android.defaultConfig.testInstrumentationRunner = runner.toString()
+    p.dependencies {
+      testImplementation "com.google.dagger:hilt-android-testing:${V.dagger}"
+      testImplementation "com.squareup.okhttp3:mockwebserver:${V.okhttp}"
+      testImplementation "com.squareup.okhttp3:mockwebserver3:${V.okhttp}"
+      testImplementation "androidx.test:core-ktx:${V.testCore}"
+      testImplementation "androidx.test:rules:${V.testCore}"
+      androidTestImplementation platform("androidx.compose:compose-bom:${V.composeBom}")
+      androidTestImplementation "androidx.compose.ui:ui-test-junit4"
+      androidTestImplementation "androidx.test:runner:${V.testRunner}"
+      androidTestImplementation "androidx.test:rules:${V.testCore}"
+      androidTestImplementation "androidx.test:core-ktx:${V.testCore}"
+      androidTestImplementation "androidx.test.ext:junit-ktx:${V.testExt}"
+      androidTestImplementation "androidx.test.espresso:espresso-core:${V.espresso}"
+      androidTestImplementation "androidx.test.uiautomator:uiautomator:${V.uiautomator}"
+      androidTestImplementation "com.google.dagger:hilt-android-testing:${V.dagger}"
+      androidTestImplementation "com.squareup.okhttp3:mockwebserver:${V.okhttp}"
+      androidTestImplementation "com.squareup.okhttp3:mockwebserver3:${V.okhttp}"
+      androidTestImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:${V.coroutines}"
+    }
+    p.plugins.withId('com.google.devtools.ksp') {
+      p.dependencies.add('kspTest', "com.google.dagger:hilt-android-compiler:${V.dagger}")
+      p.dependencies.add('kspAndroidTest', "com.google.dagger:hilt-android-compiler:${V.dagger}")
+    }
+  }
+  p.plugins.withId('org.jetbrains.kotlin.multiplatform') {
+    if (!(p.path in KMP_MODULES)) return
+    p.kotlin.sourceSets.configureEach { ss ->
+      if (ss.name == 'commonTest') {
+        ss.dependencies {
+          implementation "junit:junit:${V.junit}"
+          implementation "io.kotest:kotest-assertions-core:${V.kotest}"
+          implementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:${V.coroutines}"
+        }
+      } else if (ss.name == 'androidHostTest') {
+        ss.dependencies {
+          implementation "org.robolectric:robolectric:${V.robolectric}"
+          implementation "androidx.test:core-ktx:${V.testCore}"
+          implementation "androidx.test.ext:junit-ktx:${V.testExt}"
+          implementation "io.mockk:mockk:${V.mockk}"
+          implementation "com.squareup.okhttp3:mockwebserver:${V.okhttp}"
+          implementation "com.squareup.okhttp3:mockwebserver3:${V.okhttp}"
+          implementation "androidx.room:room-testing:${V.room}"
+        }
+      } else if (ss.name == 'desktopTest') {
+        ss.dependencies {
+          implementation "io.mockk:mockk:${V.mockk}"
+          implementation "com.squareup.okhttp3:mockwebserver:${V.okhttp}"
+          implementation "com.squareup.okhttp3:mockwebserver3:${V.okhttp}"
+        }
+      }
+    }
+  }
+}

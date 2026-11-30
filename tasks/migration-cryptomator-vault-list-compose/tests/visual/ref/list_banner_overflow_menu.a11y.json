@@ -1,0 +1,4 @@
+{"version": 1, "screen": "list_banner_overflow_menu", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "Settings", "desc": "", "res": "org.cryptomator.lite:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [597, 55, 1028, 113]}
+ ]}

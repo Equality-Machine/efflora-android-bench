@@ -1,0 +1,52 @@
+{
+  "format": "intentgen.start-tests",
+  "format_version": 1,
+  "version": 2,
+  "run": "l008-28eedb",
+  "commands": {
+    "unit_test": [
+      "./gradlew benchStartUnitTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=FullDebug --continue --offline --console=plain"
+    ],
+    "android_test": [
+      "./gradlew benchStartAndroidTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=FullDebug --continue --offline --console=plain -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000"
+    ],
+    "variants": [
+      "FullDebug"
+    ]
+  },
+  "passed": 44,
+  "failed": [],
+  "removed": [
+    {
+      "files": [
+        "androidApp/src/androidTest/kotlin/org/ooni/probe/screenshots/AutomateScreenshotsTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test ooniResults(org.ooni.probe.screenshots.AutomateScreenshotsTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedDebugAndroidTest#Test ooniResults(org.ooni.probe.screenshots.AutomateScreenshotsTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "androidApp/src/androidTest/kotlin/org/ooni/probe/uitesting/DashboardTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test news(org.ooni.probe.uitesting.DashboardTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedDebugAndroidTest#Test news(org.ooni.probe.uitesting.DashboardTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "androidApp/src/androidTest/kotlin/org/ooni/probe/uitesting/DescriptorsTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test installAndUpdate(org.ooni.probe.uitesting.DescriptorsTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedDebugAndroidTest#Test installAndUpdate(org.ooni.probe.uitesting.DescriptorsTest) failed",
+      "by": "program"
+    }
+  ],
+  "at": "2026-11-27T03:16:35Z"
+}

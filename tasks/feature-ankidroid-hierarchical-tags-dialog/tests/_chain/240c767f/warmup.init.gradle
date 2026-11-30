@@ -1,0 +1,14 @@
+// Image warm-up only: runs the start's unit tests once so that the Robolectric runtime jars are cached, and records
+// (does not enforce) the results.
+allprojects {
+  tasks.withType(Test).configureEach {
+    ignoreFailures = true
+    testLogging { events 'failed', 'skipped'; exceptionFormat 'full' }
+    systemProperty 'robolectric.dependency.repo.url', 'https://maven.aliyun.com/repository/public'
+  }
+}
+gradle.taskGraph.whenReady { graph ->
+  graph.allTasks.findAll { it instanceof Test }.each { task ->
+    task.maxParallelForks = 2
+  }
+}

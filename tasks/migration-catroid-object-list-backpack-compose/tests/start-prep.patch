@@ -1,0 +1,123 @@
+diff --git a/catroid/src/main/java/org/catrobat/catroid/camera/CameraLifecycleOwner.java b/catroid/src/main/java/org/catrobat/catroid/camera/CameraLifecycleOwner.java
+new file mode 100644
+index 0000000..b910aba
+--- /dev/null
++++ b/catroid/src/main/java/org/catrobat/catroid/camera/CameraLifecycleOwner.java
+@@ -0,0 +1,49 @@
++/*
++ * Catroid: An on-device visual programming system for Android devices
++ * Copyright (C) 2010-2025 The Catrobat Team
++ * (<http://developer.catrobat.org/credits>)
++ *
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU Affero General Public License as
++ * published by the Free Software Foundation, either version 3 of the
++ * License, or (at your option) any later version.
++ *
++ * An additional term exception under section 7 of the GNU Affero
++ * General Public License, version 3, is available at
++ * http://developer.catrobat.org/license_additional_term
++ *
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
++ * GNU Affero General Public License for more details.
++ *
++ * You should have received a copy of the GNU Affero General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++package org.catrobat.catroid.camera;
++
++import androidx.annotation.NonNull;
++import androidx.lifecycle.Lifecycle;
++import androidx.lifecycle.LifecycleOwner;
++import androidx.lifecycle.LifecycleRegistry;
++
++/**
++ * The lifecycle CameraManager binds the CameraX use cases to; CameraManager moves its state by hand.
++ * Written in Java so that getLifecycle() implements LifecycleOwner under every androidx.lifecycle version
++ * (from 2.6 on the interface is Kotlin and declares a property instead of a method).
++ */
++public final class CameraLifecycleOwner implements LifecycleOwner {
++	private final LifecycleRegistry registry = new LifecycleRegistry(this);
++
++	@NonNull
++	@Override
++	public Lifecycle getLifecycle() {
++		return registry;
++	}
++
++	@NonNull
++	public LifecycleRegistry getRegistry() {
++		return registry;
++	}
++}
+diff --git a/catroid/src/main/java/org/catrobat/catroid/camera/CameraManager.kt b/catroid/src/main/java/org/catrobat/catroid/camera/CameraManager.kt
+index 7620150..05580ea 100644
+--- a/catroid/src/main/java/org/catrobat/catroid/camera/CameraManager.kt
++++ b/catroid/src/main/java/org/catrobat/catroid/camera/CameraManager.kt
+@@ -35,8 +35,6 @@ import androidx.camera.core.Preview
+ import androidx.camera.core.UseCase
+ import androidx.camera.lifecycle.ProcessCameraProvider
+ import androidx.lifecycle.Lifecycle
+-import androidx.lifecycle.LifecycleOwner
+-import androidx.lifecycle.LifecycleRegistry
+ import org.catrobat.catroid.R
+ import org.catrobat.catroid.stage.StageActivity
+ import org.catrobat.catroid.utils.MobileServiceAvailability
+@@ -45,9 +43,10 @@ import java.util.concurrent.CountDownLatch
+ import java.util.concurrent.Executors
+ import org.koin.java.KoinJavaComponent.get
+ 
+-class CameraManager(private val stageActivity: StageActivity) : LifecycleOwner {
++class CameraManager(private val stageActivity: StageActivity) {
+     private val cameraProvider = ProcessCameraProvider.getInstance(stageActivity).get()
+-    private val lifecycle = LifecycleRegistry(this)
++    private val lifecycleOwner = CameraLifecycleOwner()
++    private val lifecycle = lifecycleOwner.registry
+     val previewView = PreviewView(stageActivity).apply {
+         visibility = View.INVISIBLE
+     }
+@@ -250,7 +249,7 @@ class CameraManager(private val stageActivity: StageActivity) : LifecycleOwner {
+         }
+         return try {
+             currentCamera = cameraProvider.bindToLifecycle(
+-                this,
++                lifecycleOwner,
+                 currentCameraSelector,
+                 useCase
+             )
+@@ -281,6 +280,4 @@ class CameraManager(private val stageActivity: StageActivity) : LifecycleOwner {
+         ToastUtil.showError(stageActivity, stageActivity.getString(R.string.camera_error_generic))
+         destroy()
+     }
+-
+-    override fun getLifecycle() = lifecycle
+ }
+diff --git a/catroid/src/main/java/org/catrobat/catroid/ui/NfcTagsActivity.kt b/catroid/src/main/java/org/catrobat/catroid/ui/NfcTagsActivity.kt
+index eac4672..e6794d3 100644
+--- a/catroid/src/main/java/org/catrobat/catroid/ui/NfcTagsActivity.kt
++++ b/catroid/src/main/java/org/catrobat/catroid/ui/NfcTagsActivity.kt
+@@ -42,7 +42,7 @@ class NfcTagsActivity : BaseActivity() {
+         supportActionBar?.title = getString(R.string.nfc_activity_title)
+     }
+ 
+-    override fun onNewIntent(intent: Intent?) {
++    override fun onNewIntent(intent: Intent) {
+         super.onNewIntent(intent)
+         val fragment = supportFragmentManager.findFragmentById(R.id.nfc_fragment_container)
+         if (fragment is NfcTagListFragment) {
+diff --git a/catroid/src/main/java/org/catrobat/catroid/utils/LiveDataExtensions.kt b/catroid/src/main/java/org/catrobat/catroid/utils/LiveDataExtensions.kt
+index 052bd10..0402766 100644
+--- a/catroid/src/main/java/org/catrobat/catroid/utils/LiveDataExtensions.kt
++++ b/catroid/src/main/java/org/catrobat/catroid/utils/LiveDataExtensions.kt
+@@ -68,7 +68,7 @@ fun <T> LiveData<T>.getOrAwaitValue(
+     var data: T? = null
+     val latch = CountDownLatch(1)
+     val observer = object : Observer<T> {
+-        override fun onChanged(o: T?) {
++        override fun onChanged(o: T) {
+             data = o
+             latch.countDown()
+             this@getOrAwaitValue.removeObserver(this)

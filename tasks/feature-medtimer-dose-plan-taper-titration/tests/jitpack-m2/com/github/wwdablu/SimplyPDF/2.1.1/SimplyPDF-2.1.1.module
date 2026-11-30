@@ -1,0 +1,87 @@
+{
+  "formatVersion" : "1.1",
+  "createdBy" : {
+    "gradle" : {
+      "version" : "8.2"
+    }
+  },
+  "component" : {
+    "group" : "com.github.wwdablu",
+    "module" : "SimplyPDF",
+    "version" : "2.1.1",
+    "attributes" : {
+      "org.gradle.status" : "release"
+    }
+  },
+  "variants" : [ {
+    "name" : "releaseApiElements-published",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.usage" : "java-api",
+      "org.jetbrains.kotlin.platform.type" : "androidJvm"
+    },
+    "dependencies" : [ {
+      "group" : "org.jetbrains.kotlin",
+      "module" : "kotlin-stdlib-jdk8",
+      "version" : {
+        "requires" : "1.8.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "SimplyPDF-2.1.1.aar",
+      "url" : "SimplyPDF-2.1.1.aar",
+      "size" : 85380,
+      "sha512" : "98069b1ca2844604caac3eee39692914fa055bfc7d1ffbcd32e1ed90217d708450ffe279fd01ee0660c4362ab6e2bff1cdf05b2185033471edbe7232bfb731e7",
+      "sha256" : "f834fa3a266dd96964f73a5ea3148eca200074cde218f97a3ba3aff069d39a5f",
+      "sha1" : "8a0cdf78b792dffe3b3b985f5adee425fb0334f7",
+      "md5" : "20928288d11f686d67fc2a8f232eada0"
+    } ]
+  }, {
+    "name" : "releaseRuntimeElements-published",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.usage" : "java-runtime",
+      "org.jetbrains.kotlin.platform.type" : "androidJvm"
+    },
+    "dependencies" : [ {
+      "group" : "androidx.core",
+      "module" : "core-ktx",
+      "version" : {
+        "requires" : "1.12.0"
+      }
+    }, {
+      "group" : "org.jetbrains.kotlinx",
+      "module" : "kotlinx-coroutines-android",
+      "version" : {
+        "requires" : "1.7.1"
+      }
+    }, {
+      "group" : "com.google.code.gson",
+      "module" : "gson",
+      "version" : {
+        "requires" : "2.10"
+      }
+    }, {
+      "group" : "com.github.bumptech.glide",
+      "module" : "glide",
+      "version" : {
+        "requires" : "4.12.0"
+      }
+    }, {
+      "group" : "org.jetbrains.kotlin",
+      "module" : "kotlin-stdlib-jdk8",
+      "version" : {
+        "requires" : "1.8.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "SimplyPDF-2.1.1.aar",
+      "url" : "SimplyPDF-2.1.1.aar",
+      "size" : 85380,
+      "sha512" : "98069b1ca2844604caac3eee39692914fa055bfc7d1ffbcd32e1ed90217d708450ffe279fd01ee0660c4362ab6e2bff1cdf05b2185033471edbe7232bfb731e7",
+      "sha256" : "f834fa3a266dd96964f73a5ea3148eca200074cde218f97a3ba3aff069d39a5f",
+      "sha1" : "8a0cdf78b792dffe3b3b985f5adee425fb0334f7",
+      "md5" : "20928288d11f686d67fc2a8f232eada0"
+    } ]
+  } ]
+}

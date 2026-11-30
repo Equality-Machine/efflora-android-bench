@@ -1,0 +1,52 @@
+{
+  "rules": [
+    {
+      "name": "bounded_paging3_range_loads",
+      "quote": "「The production lists must perform bounded range loads through the new paging mechanism, with correct keys, refresh and invalidation. Loading every conversation and slicing that collection in memory does not count as paging.」「Changing folders or filters must invalidate the previous paging generation: a late old load must not enter the new list.」",
+      "tests": [
+        "connectedPlayprodDebugAndroidTest#Test productionPaging3LoadsDefaultAndArchivedWithBoundedNativeRanges(org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest)",
+        "connectedPlayprodDebugAndroidTest#Test obsoleteNativeRangeCannotEnterReplacementFolderOrFilterGeneration(org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest)"
+      ],
+      "starts_failing": true
+    },
+    {
+      "name": "rows_in_order_across_pages",
+      "quote": "「Preserve pinned and ordinary conversation sections and their headers where enabled by the existing configuration, archive entries, filter footer rows, and the distinct empty states. At page boundaries, conversations and special rows must appear in the correct order without duplication or omission.」「Keep the existing click actions, typing and active conversation indicators, and archive navigation.」",
+      "tests": [
+        "connectedPlayprodDebugAndroidTest#Test actualDefaultAndArchivedRecyclerViewsTraverseNativePagesAndNavigate(org.thoughtcrime.securesms.bench.paging.ConversationPagingRecyclerViewContractTest)",
+        "connectedPlayprodDebugAndroidTest#Test validDefaultEmptyAndArchiveOnlyStatesRemainDistinct(org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest)"
+      ],
+      "starts_failing": true
+    },
+    {
+      "name": "refresh_keeps_membership_and_order",
+      "quote": "「Message insertion, pinning changes and archiving must refresh membership, section placement and order correctly.」「At page boundaries, conversations and special rows must appear in the correct order without duplication or omission.」",
+      "tests": [
+        "connectedPlayprodDebugAndroidTest#Test actualDefaultRecyclerViewRefreshWhileScrolledKeepsEveryConversation(org.thoughtcrime.securesms.bench.paging.ConversationPagingRecyclerViewContractTest)",
+        "connectedPlayprodDebugAndroidTest#Test nativeInsertPinAndArchiveRefreshMembershipSectionsAndOrder(org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest)"
+      ],
+      "starts_failing": true
+    },
+    {
+      "name": "selection_by_conversation_identity",
+      "quote": "「selection must be keyed by conversation identity, so changing the body, date or unread state of a selected conversation cannot create a second selection for the same conversation or prevent toggling it off. Keep that selection across page loads and refreshes during the current state owner's lifetime.」「Preserve folder filtering in the default list, unread filtering in the list scopes that currently support it, multiple selection and select all. Select all must include all matching selectable conversations, including those outside loaded pages」「Special rows must not become selectable conversations.」「Preserve the existing saved folder and filter restoration.」",
+      "tests": [
+        "connectedPlayprodDebugAndroidTest#Test selectedConversationIdentitySurvivesContentRefreshAndTogglesOff(org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest)",
+        "connectedPlayprodDebugAndroidTest#Test foldersUnreadEmptyStatesAndSelectAllIncludeUnloadedMatches(org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest)",
+        "connectedPlayprodDebugAndroidTest#Test savedFolderFilterAndSourceRestoreThroughRealAndroidParcel(org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest)"
+      ],
+      "starts_failing": true
+    }
+  ],
+  "project_tests": [
+    "testPlayProdDebugUnitTest#Test givenArchivedConversations_whenIGetTotalCount_thenIExpectOne(org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest)",
+    "testPlayProdDebugUnitTest#Test givenHasNoArchivedAndIsFiltered_whenIGetCursor_thenIExpectConversationFilterFooter(org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest)",
+    "testPlayProdDebugUnitTest#Test givenNoConversations_whenIGetTotalCount_thenIExpectZero(org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest)",
+    "testPlayProdDebugUnitTest#Test givenSinglePinnedAndArchivedConversations_whenIGetTotalCount_thenIExpectTwo(org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest)",
+    "testPlayProdDebugUnitTest#Test givenSinglePinnedAndSingleUnpinned_whenIGetTotalCount_thenIExpectTwo(org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest)",
+    "testPlayProdDebugUnitTest#Test givenSingleUnpinnedAndArchivedConversations_whenIGetTotalCount_thenIExpectTwo(org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest)"
+  ],
+  "migration_tests": [
+    "connectedPlayprodDebugAndroidTest#Test productionPaging3LoadsDefaultAndArchivedWithBoundedNativeRanges(org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest)"
+  ]
+}

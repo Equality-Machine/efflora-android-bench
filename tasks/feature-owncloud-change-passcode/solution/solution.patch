@@ -1,0 +1,488 @@
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PassCodeActivity.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PassCodeActivity.kt
+index cd7b06e..e9d061b 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PassCodeActivity.kt
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PassCodeActivity.kt
+@@ -49,6 +49,7 @@ import com.owncloud.android.interfaces.IEnableBiometrics
+ import com.owncloud.android.presentation.ui.settings.fragments.SettingsSecurityFragment.Companion.EXTRAS_LOCK_ENFORCED
+ import com.owncloud.android.presentation.viewmodels.security.BiometricViewModel
+ import com.owncloud.android.presentation.viewmodels.security.PassCodeViewModel
++import com.owncloud.android.presentation.viewmodels.security.PassCodeViewModel.ChangeStep
+ import com.owncloud.android.utils.DocumentProviderUtils.Companion.notifyDocumentProviderRoots
+ import com.owncloud.android.utils.PreferenceUtils
+ import org.koin.androidx.viewmodel.ext.android.viewModel
+@@ -95,7 +96,8 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+ 
+         setContentView(binding.root)
+ 
+-        numberOfPasscodeDigits = passCodeViewModel.getPassCode()?.length ?: passCodeViewModel.getNumberOfPassCodeDigits()
++        // Digits of the current step; the ViewModel keeps them across configuration changes
++        numberOfPasscodeDigits = passCodeViewModel.getNumberOfDigitsToEnter()
+         passCodeEditTexts = arrayOfNulls(numberOfPasscodeDigits)
+ 
+         // Allow or disallow touches with other visible windows
+@@ -153,6 +155,12 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+                 binding.explanation.visibility = View.INVISIBLE
+                 supportActionBar?.setDisplayHomeAsUpEnabled(true)
+             }
++            ACTION_CHANGE -> { // Change password
++                // verify the current pass code, then enter and confirm the new one
++                binding.explanation.visibility = View.INVISIBLE
++                supportActionBar?.setDisplayHomeAsUpEnabled(true)
++                showChangeStep()
++            }
+             else -> {
+                 throw IllegalArgumentException(R.string.illegal_argument_exception_message.toString() + " ")
+             }
+@@ -161,6 +169,20 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+         setTextListeners()
+     }
+ 
++    override fun onStart() {
++        super.onStart()
++        if (ACTION_CHANGE == intent.action) {
++            passCodeViewModel.onChangeScreenStarted()
++        }
++    }
++
++    override fun onStop() {
++        super.onStop()
++        if (ACTION_CHANGE == intent.action && !isChangingConfigurations && !isFinishing) {
++            passCodeViewModel.onChangeScreenStopped()
++        }
++    }
++
+     override fun onOptionsItemSelected(item: MenuItem): Boolean {
+         onBackPressed()
+         return true
+@@ -168,7 +190,7 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+ 
+     private fun inflatePasscodeTxtLine() {
+         val layout_code = findViewById<LinearLayout>(R.id.layout_code)
+-        val numberOfPasscodeDigits = (passCodeViewModel.getPassCode()?.length ?: passCodeViewModel.getNumberOfPassCodeDigits())
++        layout_code.removeAllViews()
+         for (i in 0 until numberOfPasscodeDigits) {
+             val txt = layoutInflater.inflate(R.layout.passcode_edit_text, layout_code, false) as EditText
+             layout_code.addView(txt)
+@@ -181,7 +203,6 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+      * Binds the appropriate listeners to the input boxes receiving each digit of the pass code.
+      */
+     private fun setTextListeners() {
+-        val numberOfPasscodeDigits = (passCodeViewModel.getPassCode()?.length ?: passCodeViewModel.getNumberOfPassCodeDigits())
+         for (i in 0 until numberOfPasscodeDigits) {
+             passCodeEditTexts[i]?.setOnClickListener { hideSoftKeyboard() }
+             passCodeEditTexts[i]?.onFocusChangeListener = OnFocusChangeListener { _: View, _: Boolean ->
+@@ -240,12 +261,23 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+                         else -> actionCreateError()
+                     }
+                 }
++                PasscodeAction.CHANGE -> {
++                    when (status.type) {
++                        PasscodeType.CONFIRM -> actionChangeConfirm()
++                        PasscodeType.ERROR -> actionChangeError()
++                        PasscodeType.MISMATCH -> actionChangeMismatch()
++                        else -> { // VERIFIED, NO_CONFIRM, EXPIRED: show the step the flow is in now
++                            binding.error.visibility = View.INVISIBLE
++                            showChangeStep()
++                        }
++                    }
++                }
+             }
+         }
+ 
+         passCodeViewModel.passcode.observe(this) { passcode ->
+             if (passcode.isNotEmpty()) {
+-                passCodeEditTexts[passcode.length - 1]?.apply {
++                passCodeEditTexts.getOrNull(passcode.length - 1)?.apply {
+                     text = Editable.Factory.getInstance().newEditable(passcode.last().toString())
+                     isEnabled = false
+                 }
+@@ -253,7 +285,7 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+ 
+             if (passcode.length < numberOfPasscodeDigits) {
+                 //Backspace
+-                passCodeEditTexts[passcode.length]?.apply {
++                passCodeEditTexts.getOrNull(passcode.length)?.apply {
+                     isEnabled = true
+                     setText("")
+                     requestFocus()
+@@ -331,6 +363,53 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+         )
+     }
+ 
++    private fun actionChangeConfirm() {
++        // the new pass code is saved: back to the security settings, nothing else changes
++        binding.error.visibility = View.INVISIBLE
++        setResult(RESULT_OK, resultIntent)
++        finish()
++    }
++
++    private fun actionChangeError() {
++        binding.error.setText(R.string.pass_code_wrong)
++        binding.error.visibility = View.VISIBLE
++        showChangeStep()
++        if (passCodeViewModel.getNumberOfAttempts() >= NUM_ATTEMPTS_WITHOUT_TIMER) {
++            lockScreen()
++        }
++    }
++
++    private fun actionChangeMismatch() {
++        binding.error.setText(R.string.pass_code_mismatch)
++        binding.error.visibility = View.VISIBLE
++        showChangeStep()
++    }
++
++    /**
++     * Shows the step of the change passcode flow the ViewModel is in: header and as many empty boxes as digits to enter.
++     */
++    private fun showChangeStep() {
++        val digits = passCodeViewModel.getNumberOfDigitsToEnter()
++        if (digits != numberOfPasscodeDigits) {
++            numberOfPasscodeDigits = digits
++            passCodeEditTexts = arrayOfNulls(numberOfPasscodeDigits)
++            inflatePasscodeTxtLine()
++            setTextListeners()
++        }
++        clearBoxes()
++        binding.header.text = when (passCodeViewModel.changeStep) {
++            ChangeStep.CURRENT -> getString(R.string.pass_code_enter_current_pass_code)
++            ChangeStep.NEW -> getString(R.string.pass_code_enter_new_pass_code, numberOfPasscodeDigits)
++            ChangeStep.CONFIRM -> getString(R.string.pass_code_reenter_new_pass_code)
++        }
++        // no input while the failed-attempt countdown runs
++        if (passCodeViewModel.getNumberOfAttempts() >= NUM_ATTEMPTS_WITHOUT_TIMER && passCodeViewModel.getTimeToUnlockLeft() > 0) {
++            for (editText: EditText? in passCodeEditTexts) {
++                editText?.isEnabled = false
++            }
++        }
++    }
++
+     private fun lockScreen() {
+         val timeToUnlock = passCodeViewModel.getTimeToUnlockLeft()
+         if (timeToUnlock > 0) {
+@@ -389,7 +468,8 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+         if (keyCode == KeyEvent.KEYCODE_BACK && event.repeatCount == 0) {
+             if ((ACTION_CREATE == intent.action &&
+                         intent.extras?.getBoolean(EXTRAS_LOCK_ENFORCED) != true) ||
+-                ACTION_REMOVE == intent.action
++                ACTION_REMOVE == intent.action ||
++                ACTION_CHANGE == intent.action // can be cancelled at every step, also when a lock is enforced
+             ) {
+                 finish()
+             } // else, do nothing, but report that the key was consumed to stay alive
+@@ -433,6 +513,9 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+             ACTION_CREATE -> {
+                 return PasscodeAction.CREATE
+             }
++            ACTION_CHANGE -> {
++                return PasscodeAction.CHANGE
++            }
+             else -> {
+                 return PasscodeAction.CHECK
+             }
+@@ -443,6 +526,7 @@ class PassCodeActivity : AppCompatActivity(), NumberKeyboardListener, IEnableBio
+         const val ACTION_CREATE = "ACTION_REQUEST_WITH_RESULT"
+         const val ACTION_REMOVE = "ACTION_CHECK_WITH_RESULT"
+         const val ACTION_CHECK = "ACTION_CHECK"
++        const val ACTION_CHANGE = "ACTION_CHANGE_WITH_RESULT"
+ 
+         // NOTE: PREFERENCE_SET_PASSCODE must have the same value as settings_security.xml-->android:key for passcode preference
+         const val PREFERENCE_SET_PASSCODE = "set_pincode"
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PasscodeAction.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PasscodeAction.kt
+index c1ddea2..50cf7e7 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PasscodeAction.kt
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PasscodeAction.kt
+@@ -3,5 +3,6 @@ package com.owncloud.android.presentation.ui.security.passcode
+ enum class PasscodeAction {
+     CHECK,
+     REMOVE,
+-    CREATE
++    CREATE,
++    CHANGE
+ }
+\ No newline at end of file
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PasscodeType.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PasscodeType.kt
+index 644e5dc..b47fad3 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PasscodeType.kt
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/passcode/PasscodeType.kt
+@@ -5,5 +5,8 @@ enum class PasscodeType {
+     ERROR,
+     MIGRATION,
+     CONFIRM,
+-    NO_CONFIRM
++    NO_CONFIRM,
++    VERIFIED,
++    MISMATCH,
++    EXPIRED
+ }
+\ No newline at end of file
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/settings/fragments/SettingsSecurityFragment.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/settings/fragments/SettingsSecurityFragment.kt
+index 670c2ae..2f346ad 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/settings/fragments/SettingsSecurityFragment.kt
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/settings/fragments/SettingsSecurityFragment.kt
+@@ -52,6 +52,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+ 
+     private var screenSecurity: PreferenceScreen? = null
+     private var prefPasscode: CheckBoxPreference? = null
++    private var prefChangePasscode: Preference? = null
+     private var prefPattern: CheckBoxPreference? = null
+     private var prefBiometric: CheckBoxPreference? = null
+     private var prefLockApplication: ListPreference? = null
+@@ -67,6 +68,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+ 
+                 // Allow to use biometric lock, lock delay and access from document provider since Passcode lock has been enabled
+                 enableBiometricAndLockApplication()
++                updateChangePasscodeVisibility()
+             }
+         }
+ 
+@@ -79,6 +81,17 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+                 // Do not allow to use biometric lock, lock delay nor access from document provider since Passcode lock has been disabled
+                 disableBiometric()
+                 prefLockApplication?.isEnabled = false
++                updateChangePasscodeVisibility()
++            }
++        }
++
++    private val changePasscodeLauncher =
++        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
++            if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
++            else {
++                // Only the passcode itself has changed: the lock stays on, biometric lock and lock delay are untouched
++                prefPasscode?.isChecked = true
++                updateChangePasscodeVisibility()
+             }
+         }
+ 
+@@ -111,6 +124,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+ 
+         screenSecurity = findPreference(SCREEN_SECURITY)
+         prefPasscode = findPreference(PassCodeActivity.PREFERENCE_SET_PASSCODE)
++        prefChangePasscode = findPreference(PREFERENCE_CHANGE_PASSCODE)
+         prefPattern = findPreference(PatternActivity.PREFERENCE_SET_PATTERN)
+         prefBiometric = findPreference(BiometricActivity.PREFERENCE_SET_BIOMETRIC)
+         prefLockApplication = findPreference<ListPreference>(PREFERENCE_LOCK_TIMEOUT)?.apply {
+@@ -133,6 +147,8 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+ 
+         prefPasscode?.isVisible = !securityViewModel.isSecurityEnforcedEnabled()
+         prefPattern?.isVisible = !securityViewModel.isSecurityEnforcedEnabled()
++        // Shown whenever a passcode is set, also when a lock is enforced and the switches above are hidden
++        updateChangePasscodeVisibility()
+ 
+         // Passcode lock
+         prefPasscode?.setOnPreferenceChangeListener { _: Preference?, newValue: Any ->
+@@ -151,6 +167,15 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+             false
+         }
+ 
++        // Change passcode
++        prefChangePasscode?.setOnPreferenceClickListener {
++            val intent = Intent(activity, PassCodeActivity::class.java).apply {
++                action = PassCodeActivity.ACTION_CHANGE
++            }
++            changePasscodeLauncher.launch(intent)
++            true
++        }
++
+         // Pattern lock
+         prefPattern?.setOnPreferenceChangeListener { _: Preference?, newValue: Any ->
+             if (securityViewModel.isPasscodeSet()) {
+@@ -226,6 +251,15 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+         }
+     }
+ 
++    override fun onResume() {
++        super.onResume()
++        updateChangePasscodeVisibility()
++    }
++
++    private fun updateChangePasscodeVisibility() {
++        prefChangePasscode?.isVisible = securityViewModel.isPasscodeSet()
++    }
++
+     private fun enableBiometricAndLockApplication() {
+         prefBiometric?.apply {
+             isEnabled = true
+@@ -244,6 +278,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+ 
+     companion object {
+         private const val SCREEN_SECURITY = "security_screen"
++        const val PREFERENCE_CHANGE_PASSCODE = "change_passcode"
+         const val PREFERENCE_LOCK_ACCESS_FROM_DOCUMENT_PROVIDER = "lock_access_from_document_provider"
+         const val PREFERENCE_TOUCHES_WITH_OTHER_VISIBLE_WINDOWS = "touches_with_other_visible_windows"
+         const val EXTRAS_LOCK_ENFORCED = "EXTRAS_LOCK_ENFORCED"
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/viewmodels/security/PassCodeViewModel.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/viewmodels/security/PassCodeViewModel.kt
+index fcee5d7..2d409dc 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/presentation/viewmodels/security/PassCodeViewModel.kt
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/viewmodels/security/PassCodeViewModel.kt
+@@ -29,8 +29,10 @@ import com.owncloud.android.R
+ import com.owncloud.android.data.preferences.datasources.SharedPreferencesProvider
+ import com.owncloud.android.domain.utils.Event
+ import com.owncloud.android.presentation.ui.security.BiometricActivity
++import com.owncloud.android.presentation.ui.security.LockTimeout
+ import com.owncloud.android.presentation.ui.security.PREFERENCE_LAST_UNLOCK_ATTEMPT_TIMESTAMP
+ import com.owncloud.android.presentation.ui.security.PREFERENCE_LAST_UNLOCK_TIMESTAMP
++import com.owncloud.android.presentation.ui.security.PREFERENCE_LOCK_TIMEOUT
+ import com.owncloud.android.presentation.ui.security.passcode.PasscodeAction
+ import com.owncloud.android.presentation.ui.security.passcode.PassCodeActivity
+ import com.owncloud.android.presentation.ui.security.passcode.Status
+@@ -69,10 +71,23 @@ class PassCodeViewModel(
+     private lateinit var firstPasscode: String
+     private var confirmingPassCode = false
+ 
++    /**
++     * Step of the change passcode flow ([PasscodeAction.CHANGE] only). Kept in the ViewModel so that it survives
++     * configuration changes.
++     */
++    var changeStep = ChangeStep.CURRENT
++        private set
++    private var changeScreenStoppedAt: Long? = null
++
+     init {
+         numberOfPasscodeDigits = (getPassCode()?.length ?: getNumberOfPassCodeDigits())
+     }
+ 
++    /**
++     * Number of digits the user has to enter in the current step.
++     */
++    fun getNumberOfDigitsToEnter() = numberOfPasscodeDigits
++
+     fun onNumberClicked(number: Int) {
+         if (passcodeString.length < numberOfPasscodeDigits && (getNumberOfAttempts() < 3 || getTimeToUnlockLeft() == 0.toLong())) {
+             passcodeString.append(number.toString())
+@@ -108,6 +123,9 @@ class PassCodeViewModel(
+             PasscodeAction.CREATE -> {
+                 actionCreatePasscode()
+             }
++            PasscodeAction.CHANGE -> {
++                actionChangePasscode()
++            }
+         }
+     }
+ 
+@@ -154,6 +172,80 @@ class PassCodeViewModel(
+         }
+     }
+ 
++    /**
++     * Change passcode: verify the current passcode (with its own length), then enter and confirm the new one (with the
++     * configured length). The stored passcode is only replaced once the new one has been confirmed.
++     */
++    private fun actionChangePasscode() {
++        when (changeStep) {
++            ChangeStep.CURRENT -> {
++                if (checkPassCodeIsValid(passcodeString.toString())) {
++                    resetNumberOfAttempts()
++                    moveToChangeStep(ChangeStep.NEW)
++                    _status.postValue(Status(PasscodeAction.CHANGE, PasscodeType.VERIFIED))
++                } else {
++                    // Same failed-attempt counter and lockout as the unlock screen
++                    increaseNumberOfAttempts()
++                    passcodeString = StringBuilder()
++                    _status.postValue(Status(PasscodeAction.CHANGE, PasscodeType.ERROR))
++                }
++            }
++            ChangeStep.NEW -> {
++                firstPasscode = passcodeString.toString()
++                moveToChangeStep(ChangeStep.CONFIRM)
++                _status.postValue(Status(PasscodeAction.CHANGE, PasscodeType.NO_CONFIRM))
++            }
++            ChangeStep.CONFIRM -> {
++                if (firstPasscode == passcodeString.toString()) {
++                    setPassCode()
++                    // A passcode with the configured length needs no further upgrade
++                    setMigrationRequired(false)
++                    passcodeString = StringBuilder()
++                    _status.postValue(Status(PasscodeAction.CHANGE, PasscodeType.CONFIRM))
++                } else {
++                    moveToChangeStep(ChangeStep.NEW)
++                    _status.postValue(Status(PasscodeAction.CHANGE, PasscodeType.MISMATCH))
++                }
++            }
++        }
++    }
++
++    private fun moveToChangeStep(step: ChangeStep) {
++        changeStep = step
++        passcodeString = StringBuilder()
++        _passcode.postValue("")
++        numberOfPasscodeDigits = if (step == ChangeStep.CURRENT) {
++            getPassCode()?.length ?: getNumberOfPassCodeDigits()
++        } else {
++            getNumberOfPassCodeDigits()
++        }
++    }
++
++    /**
++     * The change passcode screen went to the background (not a configuration change).
++     */
++    fun onChangeScreenStopped() {
++        changeScreenStoppedAt = SystemClock.elapsedRealtime()
++    }
++
++    /**
++     * The change passcode screen is visible again: a verification of the current passcode does not survive a stay in
++     * the background longer than the "Lock application" delay.
++     */
++    fun onChangeScreenStarted() {
++        val stoppedAt = changeScreenStoppedAt ?: return
++        changeScreenStoppedAt = null
++        if (changeStep != ChangeStep.CURRENT && SystemClock.elapsedRealtime() - stoppedAt > getLockTimeoutInMilliseconds()) {
++            moveToChangeStep(ChangeStep.CURRENT)
++            _status.postValue(Status(PasscodeAction.CHANGE, PasscodeType.EXPIRED))
++        }
++    }
++
++    private fun getLockTimeoutInMilliseconds(): Int {
++        val lockTimeout = preferencesProvider.getString(PREFERENCE_LOCK_TIMEOUT, LockTimeout.IMMEDIATELY.name)
++        return LockTimeout.values().firstOrNull { it.name == lockTimeout }?.toMilliseconds() ?: LockTimeout.IMMEDIATELY.toMilliseconds()
++    }
++
+     fun getPassCode() = preferencesProvider.getString(PassCodeActivity.PREFERENCE_PASSCODE, loadPinFromOldFormatIfPossible())
+ 
+     fun setPassCode() {
+@@ -257,4 +349,8 @@ class PassCodeViewModel(
+         confirmingPassCode = false
+         return firstPasscode == passcodeString.toString()
+     }
++
++    enum class ChangeStep {
++        CURRENT, NEW, CONFIRM
++    }
+ }
+diff --git a/owncloudApp/src/main/res/values/strings.xml b/owncloudApp/src/main/res/values/strings.xml
+index 6413d5d..6e1fb2e 100644
+--- a/owncloudApp/src/main/res/values/strings.xml
++++ b/owncloudApp/src/main/res/values/strings.xml
+@@ -42,6 +42,7 @@
+     <string name="prefs_accounts">Accounts</string>
+     <string name="prefs_manage_accounts">Manage accounts</string>
+     <string name="prefs_passcode">Passcode lock</string>
++    <string name="prefs_change_passcode">Change passcode</string>
+     <string name="prefs_biometric">Biometric lock</string>
+     <string name="prefs_biometric_summary">Enable passcode or pattern lock to enable this option</string>
+     <string name="prefs_lock_application">Lock application</string>
+@@ -262,6 +263,9 @@
+     <string name="pass_code_configure_your_pass_code_explanation">The passcode will be requested every time the app is started</string>
+     <string name="pass_code_reenter_your_pass_code">Please reenter your passcode</string>
+     <string name="pass_code_remove_your_pass_code">Remove your passcode</string>
++    <string name="pass_code_enter_current_pass_code">Enter your current passcode</string>
++    <string name="pass_code_enter_new_pass_code">Enter your new %1$d-digit passcode</string>
++    <string name="pass_code_reenter_new_pass_code">Please reenter your new passcode</string>
+     <string name="pass_code_mismatch">The passcodes are not the same</string>
+     <string name="pass_code_wrong">Incorrect passcode</string>
+     <string name="pass_code_error_set">An error occurred while setting the passcode lock</string>
+diff --git a/owncloudApp/src/main/res/xml/settings_security.xml b/owncloudApp/src/main/res/xml/settings_security.xml
+index 895441e..2185811 100644
+--- a/owncloudApp/src/main/res/xml/settings_security.xml
++++ b/owncloudApp/src/main/res/xml/settings_security.xml
+@@ -26,6 +26,10 @@
+         app:iconSpaceReserved="false"
+         app:key="set_pattern"
+         app:title="@string/prefs_pattern" />
++    <Preference
++        app:iconSpaceReserved="false"
++        app:key="change_passcode"
++        app:title="@string/prefs_change_passcode" />
+     <CheckBoxPreference
+         app:iconSpaceReserved="false"
+         app:key="set_biometric"

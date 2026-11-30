@@ -1,0 +1,14 @@
+// Unit tests run offline: the Robolectric runtime jars of the SDK levels the tests use (21, 22, 29 = default, 31)
+// are cached in /opt/bench/robolectric-deps. The root build script forks one test JVM per two CPUs (2 GB heap
+// each); at most two forks keep a full test run within the container's memory.
+allprojects {
+  tasks.withType(Test).configureEach {
+    systemProperty 'robolectric.offline', 'true'
+    systemProperty 'robolectric.dependency.dir', '/opt/bench/robolectric-deps'
+  }
+}
+gradle.taskGraph.whenReady { graph ->
+  graph.allTasks.findAll { it instanceof Test }.each { task ->
+    task.maxParallelForks = Math.min(task.maxParallelForks, 2)
+  }
+}

@@ -1,0 +1,2577 @@
+diff --git a/app/src/main/java/com/eddyizm/tempus/helper/recyclerview/NestedScrollableHost.kt b/app/src/main/java/com/eddyizm/tempus/helper/recyclerview/NestedScrollableHost.kt
+deleted file mode 100644
+index 72c4315060ebb03d9ebba32a59c17fa6a5fbab1c..0000000000000000000000000000000000000000
+--- a/app/src/main/java/com/eddyizm/tempus/helper/recyclerview/NestedScrollableHost.kt
++++ /dev/null
+@@ -1,88 +0,0 @@
+-package com.eddyizm.tempus.helper.recyclerview
+-
+-import android.content.Context
+-import android.util.AttributeSet
+-import android.view.MotionEvent
+-import android.view.View
+-import android.view.ViewConfiguration
+-import android.widget.FrameLayout
+-import androidx.viewpager2.widget.ViewPager2
+-import androidx.viewpager2.widget.ViewPager2.ORIENTATION_HORIZONTAL
+-import kotlin.math.absoluteValue
+-import kotlin.math.sign
+-
+-class NestedScrollableHost : FrameLayout {
+-    constructor(context: Context) : super(context)
+-    constructor(context: Context, attrs: AttributeSet?) : super(context, attrs)
+-
+-    private var touchSlop = 0
+-    private var initialX = 0f
+-    private var initialY = 0f
+-    private val parentViewPager: ViewPager2?
+-        get() {
+-            var v: View? = parent as? View
+-            while (v != null && v !is ViewPager2) {
+-                v = v.parent as? View
+-            }
+-            return v as? ViewPager2
+-        }
+-
+-    private val child: View? get() = if (childCount > 0) getChildAt(0) else null
+-
+-    init {
+-        touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+-    }
+-
+-    private fun canChildScroll(orientation: Int, delta: Float): Boolean {
+-        val direction = -delta.sign.toInt()
+-        return when (orientation) {
+-            0 -> child?.canScrollHorizontally(direction) ?: false
+-            1 -> child?.canScrollVertically(direction) ?: false
+-            else -> throw IllegalArgumentException()
+-        }
+-    }
+-
+-    override fun onInterceptTouchEvent(e: MotionEvent): Boolean {
+-        handleInterceptTouchEvent(e)
+-        return super.onInterceptTouchEvent(e)
+-    }
+-
+-    private fun handleInterceptTouchEvent(e: MotionEvent) {
+-        val orientation = parentViewPager?.orientation ?: return
+-
+-        // Early return if child can't scroll in same direction as parent
+-        if (!canChildScroll(orientation, -1f) && !canChildScroll(orientation, 1f)) {
+-            return
+-        }
+-
+-        if (e.action == MotionEvent.ACTION_DOWN) {
+-            initialX = e.x
+-            initialY = e.y
+-            parent.requestDisallowInterceptTouchEvent(true)
+-        } else if (e.action == MotionEvent.ACTION_MOVE) {
+-            val dx = e.x - initialX
+-            val dy = e.y - initialY
+-            val isVpHorizontal = orientation == ORIENTATION_HORIZONTAL
+-
+-            // assuming ViewPager2 touch-slop is 2x touch-slop of child
+-            val scaledDx = dx.absoluteValue * if (isVpHorizontal) .5f else 1f
+-            val scaledDy = dy.absoluteValue * if (isVpHorizontal) 1f else .5f
+-
+-            if (scaledDx > touchSlop || scaledDy > touchSlop) {
+-                if (isVpHorizontal == (scaledDy > scaledDx)) {
+-                    // Gesture is perpendicular, allow all parents to intercept
+-                    parent.requestDisallowInterceptTouchEvent(false)
+-                } else {
+-                    // Gesture is parallel, query child if movement in that direction is possible
+-                    if (canChildScroll(orientation, if (isVpHorizontal) dx else dy)) {
+-                        // Child can scroll, disallow all parents to intercept
+-                        parent.requestDisallowInterceptTouchEvent(true)
+-                    } else {
+-                        // Child cannot scroll, allow all parents to intercept
+-                        parent.requestDisallowInterceptTouchEvent(false)
+-                    }
+-                }
+-            }
+-        }
+-    }
+-}
+\ No newline at end of file
+diff --git a/app/src/main/java/com/eddyizm/tempus/ui/adapter/PlayerSongQueueAdapter.java b/app/src/main/java/com/eddyizm/tempus/ui/adapter/PlayerSongQueueAdapter.java
+deleted file mode 100644
+index 45500b0338a73a06c5e4357247bf2ef303c248c6..0000000000000000000000000000000000000000
+--- a/app/src/main/java/com/eddyizm/tempus/ui/adapter/PlayerSongQueueAdapter.java
++++ /dev/null
+@@ -1,278 +0,0 @@
+-package com.eddyizm.tempus.ui.adapter;
+-
+-import android.graphics.drawable.Drawable;
+-import android.os.Bundle;
+-import android.util.Log;
+-import android.view.LayoutInflater;
+-import android.view.View;
+-import android.view.ViewGroup;
+-
+-import androidx.annotation.NonNull;
+-import androidx.appcompat.content.res.AppCompatResources;
+-import androidx.media3.session.MediaBrowser;
+-import androidx.recyclerview.widget.RecyclerView;
+-
+-import com.bumptech.glide.RequestBuilder;
+-import com.eddyizm.tempus.R;
+-import com.eddyizm.tempus.databinding.ItemPlayerQueueSongBinding;
+-import com.eddyizm.tempus.glide.CustomGlideRequest;
+-import com.eddyizm.tempus.interfaces.ClickCallback;
+-import com.eddyizm.tempus.interfaces.MediaIndexCallback;
+-import com.eddyizm.tempus.service.DownloaderManager;
+-import com.eddyizm.tempus.service.MediaManager;
+-import com.eddyizm.tempus.subsonic.models.Child;
+-import com.eddyizm.tempus.util.DownloadUtil;
+-import com.eddyizm.tempus.util.Constants;
+-import com.eddyizm.tempus.util.ExternalAudioReader;
+-import com.eddyizm.tempus.util.MusicUtil;
+-import com.eddyizm.tempus.util.Preferences;
+-import com.eddyizm.tempus.util.FavoriteRegistry;
+-import com.google.common.util.concurrent.ListenableFuture;
+-import com.google.common.util.concurrent.MoreExecutors;
+-
+-import java.util.ArrayList;
+-import java.util.Collections;
+-import java.util.List;
+-import java.util.Map;
+-import java.util.Objects;
+-import java.util.concurrent.ConcurrentHashMap;
+-
+-public class PlayerSongQueueAdapter extends RecyclerView.Adapter<PlayerSongQueueAdapter.ViewHolder> {
+-    private static final String TAG = "PlayerSongQueueAdapter";
+-    private final ClickCallback click;
+-
+-    private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
+-    private List<Child> songs;
+-    private final Map<String, Boolean> downloadStatusCache = new ConcurrentHashMap<>();
+-    private String currentPlayingId;
+-    private boolean isPlaying;
+-    private List<Integer> currentPlayingPositions = Collections.emptyList();
+-
+-    public PlayerSongQueueAdapter(ClickCallback click) {
+-        this.click = click;
+-        this.songs = Collections.emptyList();
+-    }
+-
+-    @NonNull
+-    @Override
+-    public ViewHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+-        ItemPlayerQueueSongBinding view = ItemPlayerQueueSongBinding.inflate(LayoutInflater.from(parent.getContext()), parent, false);
+-        return new ViewHolder(view);
+-    }
+-
+-    @Override
+-    public void onBindViewHolder(ViewHolder holder, int position) {
+-        Child song = songs.get(holder.getLayoutPosition());
+-
+-        holder.item.queueSongTitleTextView.setText(song.getTitle());
+-        holder.item.queueSongSubtitleTextView.setText(
+-                holder.itemView.getContext().getString(
+-                        R.string.song_subtitle_formatter,
+-                        song.getArtist(),
+-                        MusicUtil.getReadableDurationString(song.getDuration(), false),
+-                        MusicUtil.getReadableAudioQualityString(song)
+-                )
+-        );
+-
+-        RequestBuilder<Drawable> thumbnail = CustomGlideRequest.Builder
+-                        .from(holder.itemView.getContext(), song.getCoverArtId(), CustomGlideRequest.ResourceType.Song)
+-                        .build()
+-                        .sizeMultiplier(0.1f);
+-
+-        CustomGlideRequest.Builder
+-                .from(holder.itemView.getContext(), song.getCoverArtId(), CustomGlideRequest.ResourceType.Song)
+-                .build()
+-                .thumbnail(thumbnail)
+-                .into(holder.item.queueSongCoverImageView);
+-        MediaManager.getCurrentIndex(mediaBrowserListenableFuture, new MediaIndexCallback() {
+-            @Override
+-            public void onRecovery(int index) {
+-                if (holder.getLayoutPosition() < index) {
+-                    holder.item.queueSongTitleTextView.setAlpha(0.2f);
+-                    holder.item.queueSongSubtitleTextView.setAlpha(0.2f);
+-                    holder.item.ratingIndicatorImageView.setAlpha(0.2f);
+-                } else {
+-                    holder.item.queueSongTitleTextView.setAlpha(1.0f);
+-                    holder.item.queueSongSubtitleTextView.setAlpha(1.0f);
+-                    holder.item.ratingIndicatorImageView.setAlpha(1.0f);
+-                }
+-            }
+-        });
+-
+-        boolean isDownloaded = false;
+-
+-        if (Preferences.getDownloadDirectoryUri() == null) {
+-            DownloaderManager downloaderManager = DownloadUtil.getDownloadTracker(holder.itemView.getContext());
+-            if (downloaderManager != null) {
+-                isDownloaded = downloaderManager.isDownloaded(song.getId());
+-            }
+-        } else {
+-            isDownloaded = ExternalAudioReader.getUri(song) != null;
+-        }
+-
+-        if (isDownloaded) {
+-            holder.item.downloadIndicatorIcon.setVisibility(View.VISIBLE);
+-        } else {
+-            holder.item.downloadIndicatorIcon.setVisibility(View.GONE);
+-        }
+-
+-        if (Preferences.showItemRating()) {
+-            boolean isStarred = FavoriteRegistry.resolve(FavoriteRegistry.Kind.SONG, song.getId(), song.getStarred() != null);
+-            holder.item.ratingIndicatorImageView.setVisibility(isStarred || song.getUserRating() != null ? View.VISIBLE : View.GONE);
+-
+-            holder.item.preferredIcon.setVisibility(isStarred ? View.VISIBLE : View.GONE);
+-            holder.item.ratingBarLayout.setVisibility(song.getUserRating() != null ? View.VISIBLE : View.GONE);
+-
+-            if (song.getUserRating() != null) {
+-                holder.item.oneStarIcon.setImageDrawable(AppCompatResources.getDrawable(holder.itemView.getContext(), song.getUserRating() >= 1 ? R.drawable.ic_star : R.drawable.ic_star_outlined));
+-                holder.item.twoStarIcon.setImageDrawable(AppCompatResources.getDrawable(holder.itemView.getContext(), song.getUserRating() >= 2 ? R.drawable.ic_star : R.drawable.ic_star_outlined));
+-                holder.item.threeStarIcon.setImageDrawable(AppCompatResources.getDrawable(holder.itemView.getContext(), song.getUserRating() >= 3 ? R.drawable.ic_star : R.drawable.ic_star_outlined));
+-                holder.item.fourStarIcon.setImageDrawable(AppCompatResources.getDrawable(holder.itemView.getContext(), song.getUserRating() >= 4 ? R.drawable.ic_star : R.drawable.ic_star_outlined));
+-                holder.item.fiveStarIcon.setImageDrawable(AppCompatResources.getDrawable(holder.itemView.getContext(), song.getUserRating() >= 5 ? R.drawable.ic_star : R.drawable.ic_star_outlined));
+-            }
+-        } else {
+-            holder.item.ratingIndicatorImageView.setVisibility(View.GONE);
+-        }
+-        holder.itemView.setOnClickListener(v -> {
+-            if (com.eddyizm.tempus.lan.LanRemoteSession.isActive()) {
+-                int pos = holder.getBindingAdapterPosition();
+-                if (pos == RecyclerView.NO_POSITION) return;
+-                com.eddyizm.tempus.lan.LanRemoteState state = com.eddyizm.tempus.lan.LanRemoteSession.current();
+-                if (pos == state.getIndex()) com.eddyizm.tempus.lan.LanRemoteSession.command(state.getPlayWhenReady() ? "pause" : "play");
+-                else com.eddyizm.tempus.lan.LanRemoteSession.routeEdit("select", pos, pos);
+-                return;
+-            }
+-            mediaBrowserListenableFuture.addListener(() -> {
+-                try {
+-                    MediaBrowser mediaBrowser = mediaBrowserListenableFuture.get();
+-                    int pos = holder.getBindingAdapterPosition();
+-                    Child s = songs.get(pos);
+-                    if (currentPlayingId != null && currentPlayingId.equals(s.getId())) {
+-                        if (isPlaying) {
+-                            mediaBrowser.pause();
+-                        } else {
+-                            mediaBrowser.play();
+-                        }
+-                    } else {
+-                        mediaBrowser.seekTo(pos, 0);
+-                        mediaBrowser.play();
+-                    }
+-                } catch (Exception e) {
+-                    Log.w(TAG, "Error obtaining MediaBrowser", e);
+-                }
+-            }, MoreExecutors.directExecutor());
+-
+-        });
+-        bindPlaybackState(holder, song);
+-    }
+-
+-    private void bindPlaybackState(@NonNull PlayerSongQueueAdapter.ViewHolder holder, @NonNull Child song) {
+-        boolean isCurrent = currentPlayingId != null && currentPlayingId.equals(song.getId());
+-
+-        if (isCurrent) {
+-            holder.item.playPauseIcon.setVisibility(View.VISIBLE);
+-            if (isPlaying) {
+-                holder.item.playPauseIcon.setImageResource(R.drawable.ic_pause);
+-            } else {
+-                holder.item.playPauseIcon.setImageResource(R.drawable.ic_play);
+-            }
+-            holder.item.coverArtOverlay.setVisibility(View.VISIBLE);
+-        } else {
+-            holder.item.playPauseIcon.setVisibility(View.INVISIBLE);
+-            holder.item.coverArtOverlay.setVisibility(View.INVISIBLE);
+-        }
+-    }
+-    
+-    public List<Child> getItems() {
+-        return this.songs;
+-    }
+-
+-    public void setItems(List<Child> songs) {
+-        this.songs = songs;
+-        notifyDataSetChanged();
+-    }
+-
+-    @Override
+-    public int getItemCount() {
+-        if (songs == null) {
+-            return 0;
+-        }
+-        return songs.size();
+-    }
+-
+-    @Override
+-    public long getItemId(int position) {
+-        return position;
+-    }
+-
+-    public void setMediaBrowserListenableFuture(ListenableFuture<MediaBrowser> mediaBrowserListenableFuture) {
+-        this.mediaBrowserListenableFuture = mediaBrowserListenableFuture;
+-    }
+-
+-    public void setPlaybackState(String mediaId, boolean playing) {
+-        String oldId = this.currentPlayingId;
+-        boolean oldPlaying = this.isPlaying;
+-        List<Integer> oldPositions = currentPlayingPositions;
+-
+-        this.currentPlayingId = mediaId;
+-        this.isPlaying = playing;
+-
+-        if (Objects.equals(oldId, mediaId) && oldPlaying == playing) {
+-            List<Integer> newPositionsCheck = mediaId != null ? findPositionsById(mediaId) : Collections.emptyList();
+-            if (oldPositions.equals(newPositionsCheck)) {
+-                return;
+-            }
+-        }
+-
+-        currentPlayingPositions = mediaId != null ? findPositionsById(mediaId) : Collections.emptyList();
+-
+-        for (int pos : oldPositions) {
+-            if (pos >= 0 && pos < songs.size()) {
+-                notifyItemChanged(pos, "payload_playback");
+-            }
+-        }
+-        for (int pos : currentPlayingPositions) {
+-            if (!oldPositions.contains(pos) && pos >= 0 && pos < songs.size()) {
+-                notifyItemChanged(pos, "payload_playback");
+-            }
+-        }
+-    }
+-
+-    private List<Integer> findPositionsById(String id) {
+-        if (id == null) return Collections.emptyList();
+-        List<Integer> positions = new ArrayList<>();
+-        for (int i = 0; i < songs.size(); i++) {
+-            if (id.equals(songs.get(i).getId())) {
+-                positions.add(i);
+-            }
+-        }
+-        return positions;
+-    }
+-
+-    public Child getItem(int id) {
+-        return songs.get(id);
+-    }
+-
+-    public class ViewHolder extends RecyclerView.ViewHolder {
+-        ItemPlayerQueueSongBinding item;
+-
+-        ViewHolder(ItemPlayerQueueSongBinding item) {
+-            super(item.getRoot());
+-
+-            this.item = item;
+-
+-            item.queueSongTitleTextView.setSelected(true);
+-            item.queueSongSubtitleTextView.setSelected(true);
+-
+-            itemView.setOnClickListener(v -> onClick());
+-        }
+-
+-        public void onClick() {
+-            Bundle bundle = new Bundle();
+-            bundle.putParcelableArrayList(Constants.TRACKS_OBJECT, new ArrayList<>(songs));
+-            bundle.putInt(Constants.ITEM_POSITION, getBindingAdapterPosition());
+-
+-            click.onMediaClick(bundle);
+-        }
+-    }
+-}
+diff --git a/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerBottomSheetFragment.java b/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerBottomSheetFragment.java
+index 22639a4b4a33985c808c777d1f5b311b5bef1de9..cf13514f36ad53568046a232731069e432c77e8d 100644
+--- a/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerBottomSheetFragment.java
++++ b/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerBottomSheetFragment.java
+@@ -23,7 +23,6 @@ import androidx.media3.common.util.UnstableApi;
+ import androidx.media3.session.MediaBrowser;
+ import androidx.media3.session.MediaController;
+ import androidx.media3.session.SessionToken;
+-import androidx.viewpager2.widget.ViewPager2;
+ 
+ import com.eddyizm.tempus.R;
+ import com.eddyizm.tempus.databinding.FragmentPlayerBottomSheetBinding;
+@@ -32,12 +31,14 @@ import com.eddyizm.tempus.service.MediaManager;
+ import com.eddyizm.tempus.service.MediaService;
+ import com.eddyizm.tempus.subsonic.models.PlayQueue;
+ import com.eddyizm.tempus.ui.activity.MainActivity;
+-import com.eddyizm.tempus.ui.fragment.pager.PlayerControllerVerticalPager;
++import com.eddyizm.tempus.ui.queue.PlayerQueuePanelKt;
++import com.eddyizm.tempus.ui.queue.PlayerQueueState;
+ import com.bumptech.glide.Glide;
+ import com.eddyizm.tempus.util.Constants;
+ import com.eddyizm.tempus.util.MusicUtil;
+ import com.eddyizm.tempus.util.RadioCoverArtDownloader;
+ import com.eddyizm.tempus.util.Preferences;
++import com.eddyizm.tempus.viewmodel.PlaybackViewModel;
+ import com.eddyizm.tempus.viewmodel.PlayerBottomSheetViewModel;
+ import com.google.android.material.elevation.SurfaceColors;
+ import com.google.common.util.concurrent.ListenableFuture;
+@@ -55,6 +56,8 @@ public class PlayerBottomSheetFragment extends Fragment {
+ 
+     private PlayerBottomSheetViewModel playerBottomSheetViewModel;
+     private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
++    private PlayerQueueState playerQueueState;
++    private boolean queueShown = false;
+ 
+     private Handler progressBarHandler;
+     private Runnable progressBarRunnable;
+@@ -68,7 +71,7 @@ public class PlayerBottomSheetFragment extends Fragment {
+         playerBottomSheetViewModel = new ViewModelProvider(requireActivity()).get(PlayerBottomSheetViewModel.class);
+ 
+         customizeBottomSheetAction();
+-        initViewPager();
++        initQueuePanel();
+         setHeaderBookmarksButton();
+         com.eddyizm.tempus.lan.LanRemoteSession.state().observe(getViewLifecycleOwner(), this::renderRemote);
+ 
+@@ -110,6 +113,8 @@ public class PlayerBottomSheetFragment extends Fragment {
+         remoteVisible = false;
+         remoteCover = null;
+         remoteMediaSignature = null;
++        queueShown = false;
++        playerQueueState = null;
+         bind = null;
+     }
+ 
+@@ -122,9 +127,41 @@ public class PlayerBottomSheetFragment extends Fragment {
+         bind.playerHeaderLayout.getRoot().setOnClickListener(view -> ((MainActivity) requireActivity()).expandBottomSheet());
+     }
+ 
+-    private void initViewPager() {
+-        bind.playerBodyLayout.playerBodyBottomSheetViewPager.setOrientation(ViewPager2.ORIENTATION_VERTICAL);
+-        bind.playerBodyLayout.playerBodyBottomSheetViewPager.setAdapter(new PlayerControllerVerticalPager(this));
++    private void initQueuePanel() {
++        queueShown = false;
++        playerQueueState = new PlayerQueueState(this, playerBottomSheetViewModel,
++                new ViewModelProvider(requireActivity()).get(PlaybackViewModel.class));
++        playerQueueState.attach(getViewLifecycleOwner());
++        PlayerQueuePanelKt.bindPlayerQueuePanel(bind.playerBodyLayout.playerBodyQueueView, playerQueueState);
++    }
++
++    @Nullable
++    private PlayerControllerFragment getPlayerControllerFragment() {
++        if (!isAdded()) return null;
++        Fragment fragment = getChildFragmentManager().findFragmentById(R.id.player_body_controller_container);
++        return fragment instanceof PlayerControllerFragment ? (PlayerControllerFragment) fragment : null;
++    }
++
++    /** Shows the queue panel in place of the player controls, or the controls again. */
++    private void setQueueShown(boolean shown) {
++        if (bind == null || playerQueueState == null) return;
++        queueShown = shown;
++        if (shown) playerQueueState.show();
++        else playerQueueState.dismiss();
++        bind.playerBodyLayout.playerBodyQueueView.setVisibility(shown ? View.VISIBLE : View.GONE);
++        View controls = bind.playerBodyLayout.playerBodyControllerContainer;
++        controls.setVisibility(shown ? View.INVISIBLE : View.VISIBLE);
++        controls.setImportantForAccessibility(shown
++                ? View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
++                : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
++        // While the queue is open its list owns vertical drags: the sheet does not move with them.
++        if (getActivity() instanceof MainActivity) {
++            ((MainActivity) getActivity()).setBottomSheetDraggableState(!shown);
++        }
++    }
++
++    public boolean isQueueShown() {
++        return queueShown;
+     }
+ 
+     private void initializeMediaBrowser() {
+@@ -386,40 +423,29 @@ public class PlayerBottomSheetFragment extends Fragment {
+ 
+     public void goBackToFirstPage() {
+         if (getContext() == null || !isAdded() || getView() == null) return;
+-        bind.playerBodyLayout.playerBodyBottomSheetViewPager.setCurrentItem(0, false);
++        setQueueShown(false);
+         goToControllerPage();
+     }
+ 
+     public void goToControllerPage() {
+         if (getContext() == null || !isAdded() || getView() == null) return;
+-        PlayerControllerVerticalPager playerControllerVerticalPager = (PlayerControllerVerticalPager) bind.playerBodyLayout.playerBodyBottomSheetViewPager.getAdapter();
+-        if (playerControllerVerticalPager != null) {
+-            PlayerControllerFragment playerControllerFragment = (PlayerControllerFragment) playerControllerVerticalPager.getRegisteredFragment(0);
+-            if (playerControllerFragment != null) {
+-                playerControllerFragment.goToControllerPage();
+-            }
++        PlayerControllerFragment playerControllerFragment = getPlayerControllerFragment();
++        if (playerControllerFragment != null && playerControllerFragment.getView() != null) {
++            playerControllerFragment.goToControllerPage();
+         }
+     }
+ 
+     public void goToLyricsPage() {
+         if (getContext() == null || !isAdded() || getView() == null) return;
+-        PlayerControllerVerticalPager playerControllerVerticalPager = (PlayerControllerVerticalPager) bind.playerBodyLayout.playerBodyBottomSheetViewPager.getAdapter();
+-        if (playerControllerVerticalPager != null) {
+-            PlayerControllerFragment playerControllerFragment = (PlayerControllerFragment) playerControllerVerticalPager.getRegisteredFragment(0);
+-            if (playerControllerFragment != null) {
+-                playerControllerFragment.goToLyricsPage();
+-            }
++        PlayerControllerFragment playerControllerFragment = getPlayerControllerFragment();
++        if (playerControllerFragment != null && playerControllerFragment.getView() != null) {
++            playerControllerFragment.goToLyricsPage();
+         }
+     }
+ 
+     public void goToQueuePage() {
+         if (getContext() == null || !isAdded() || getView() == null) return;
+-        bind.playerBodyLayout.playerBodyBottomSheetViewPager.setCurrentItem(1, true);
+-    }
+-
+-    public void setPlayerControllerVerticalPagerDraggableState(Boolean isDraggable) {
+-        ViewPager2 playerControllerVerticalPager = (ViewPager2) bind.playerBodyLayout.playerBodyBottomSheetViewPager;
+-        playerControllerVerticalPager.setUserInputEnabled(isDraggable);
++        setQueueShown(true);
+     }
+ 
+     private void defineProgressBarHandler(MediaBrowser mediaBrowser) {
+diff --git a/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerControllerFragment.java b/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerControllerFragment.java
+index e2551c7bcbe7c52c45d6067a99d2147bdbfdb8d0..ef146bdf9aab48d2e64b1052343507109e24996e 100644
+--- a/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerControllerFragment.java
++++ b/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerControllerFragment.java
+@@ -26,6 +26,7 @@ import android.widget.Toast;
+ import androidx.annotation.NonNull;
+ import androidx.appcompat.widget.PopupMenu;
+ import androidx.constraintlayout.widget.ConstraintLayout;
++import androidx.core.view.ViewCompat;
+ import androidx.fragment.app.Fragment;
+ import androidx.lifecycle.ViewModelProvider;
+ import androidx.media3.common.Format;
+@@ -825,6 +826,7 @@ public class PlayerControllerFragment extends Fragment {
+         playerMediaCoverViewPager.setOrientation(ViewPager2.ORIENTATION_HORIZONTAL);
+         playerMediaCoverViewPager.setAdapter(new PlayerControllerHorizontalPager(this));
+         playerMediaCoverViewPager.setUserInputEnabled(false);
++        setCoverPagerNestedScrollingEnabled(false);
+ 
+         playerMediaCoverViewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+             @Override
+@@ -833,28 +835,40 @@ public class PlayerControllerFragment extends Fragment {
+ 
+                 PlayerBottomSheetFragment playerBottomSheetFragment = (PlayerBottomSheetFragment) requireActivity()
+                         .getSupportFragmentManager().findFragmentByTag("PlayerBottomSheet");
++                // The sheet stays locked while the queue panel is open (its list owns vertical drags).
++                boolean sheetDraggable = playerBottomSheetFragment == null || !playerBottomSheetFragment.isQueueShown();
+ 
+                 if (position == 0) {
+-                    activity.setBottomSheetDraggableState(true);
++                    activity.setBottomSheetDraggableState(sheetDraggable);
+                     playerMediaCoverViewPager.setUserInputEnabled(false);
+-
+-                    if (playerBottomSheetFragment != null) {
+-                        playerBottomSheetFragment.setPlayerControllerVerticalPagerDraggableState(true);
+-                    }
++                    // On the cover, a vertical drag collapses the sheet as before.
++                    setCoverPagerNestedScrollingEnabled(false);
+                     updateLyricsButtonTint(false);
+                 } else if (position == 1) {
+-                    activity.setBottomSheetDraggableState(true);
++                    activity.setBottomSheetDraggableState(sheetDraggable);
+                     playerMediaCoverViewPager.setUserInputEnabled(true);
+-
+-                    if (playerBottomSheetFragment != null) {
+-                        playerBottomSheetFragment.setPlayerControllerVerticalPagerDraggableState(false);
+-                    }
++                    // On the lyrics, vertical drags belong to the lyrics, not to the sheet.
++                    setCoverPagerNestedScrollingEnabled(true);
+                     updateLyricsButtonTint(true);
+                 }
+             }
+         });
+     }
+ 
++    /**
++     * The player sheet's BottomSheetBehavior hands vertical drags inside its nested-scrolling child
++     * to that child. The cover/lyrics pager is the first such child of the controls page: it only
++     * claims drags while the lyrics are shown, so that on the cover a vertical drag moves the sheet.
++     */
++    private void setCoverPagerNestedScrollingEnabled(boolean enabled) {
++        if (playerMediaCoverViewPager == null || playerMediaCoverViewPager.getChildCount() == 0) return;
++        View pagerContent = playerMediaCoverViewPager.getChildAt(0);
++        if (ViewCompat.isNestedScrollingEnabled(pagerContent) != enabled) {
++            ViewCompat.setNestedScrollingEnabled(pagerContent, enabled);
++            playerMediaCoverViewPager.requestLayout();
++        }
++    }
++
+     private void updateLyricsButtonTint(boolean isLyricsActive) {
+         if (playerOpenLyricsButton == null)
+             return;
+@@ -1065,6 +1079,8 @@ public class PlayerControllerFragment extends Fragment {
+     private final ServiceConnection serviceConnection = new ServiceConnection() {
+         @Override
+         public void onServiceConnected(ComponentName name, IBinder service) {
++            // Only the equalizer binding answers with the local binder; ignore any other binder.
++            if (!(service instanceof MediaService.LocalBinder)) return;
+             mediaServiceBinder = (MediaService.LocalBinder) service;
+             isServiceBound = true;
+         }
+diff --git a/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerQueueFragment.java b/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerQueueFragment.java
+deleted file mode 100644
+index 41acb990ae6cee9a8abdda06174064671fdbb5e0..0000000000000000000000000000000000000000
+--- a/app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerQueueFragment.java
++++ /dev/null
+@@ -1,533 +0,0 @@
+-package com.eddyizm.tempus.ui.fragment;
+-
+-import android.content.ComponentName;
+-import android.os.Bundle;
+-import android.os.Handler;
+-import android.util.Log;
+-import android.view.LayoutInflater;
+-import android.view.View;
+-import android.view.ViewGroup;
+-import android.widget.Toast;
+-
+-import androidx.annotation.NonNull;
+-import androidx.core.view.ViewCompat;
+-import androidx.core.view.WindowInsetsCompat;
+-import androidx.fragment.app.Fragment;
+-import androidx.lifecycle.ViewModelProvider;
+-import androidx.lifecycle.Observer;
+-import androidx.media3.common.util.UnstableApi;
+-import androidx.media3.session.MediaBrowser;
+-import androidx.media3.common.MediaItem;
+-import androidx.media3.session.SessionToken;
+-import androidx.recyclerview.widget.ItemTouchHelper;
+-import androidx.recyclerview.widget.LinearLayoutManager;
+-import androidx.recyclerview.widget.RecyclerView;
+-
+-import com.eddyizm.tempus.R;
+-import com.eddyizm.tempus.databinding.InnerFragmentPlayerQueueBinding;
+-import com.eddyizm.tempus.interfaces.ClickCallback;
+-import com.eddyizm.tempus.service.DownloaderManager;
+-import com.eddyizm.tempus.service.MediaManager;
+-import com.eddyizm.tempus.service.MediaService;
+-import com.eddyizm.tempus.subsonic.models.Child;
+-import com.eddyizm.tempus.subsonic.models.PlayQueue;
+-import com.eddyizm.tempus.ui.adapter.PlayerSongQueueAdapter;
+-import com.eddyizm.tempus.ui.dialog.PlaylistChooserDialog;
+-import com.eddyizm.tempus.util.Constants;
+-import com.eddyizm.tempus.util.DownloadUtil;
+-import com.eddyizm.tempus.util.ExternalAudioReader;
+-import com.eddyizm.tempus.util.ExternalAudioWriter;
+-import com.eddyizm.tempus.util.MappingUtil;
+-import com.eddyizm.tempus.util.Preferences;
+-import com.eddyizm.tempus.viewmodel.PlaybackViewModel;
+-import com.eddyizm.tempus.viewmodel.PlayerBottomSheetViewModel;
+-import com.google.common.util.concurrent.ListenableFuture;
+-import com.google.common.util.concurrent.MoreExecutors;
+-
+-import java.util.ArrayList;
+-import java.util.Collections;
+-import java.util.List;
+-import java.util.stream.Collectors;
+-
+-@UnstableApi
+-public class PlayerQueueFragment extends Fragment implements ClickCallback {
+-    private static final String TAG = "PlayerQueueFragment";
+-
+-    private InnerFragmentPlayerQueueBinding bind;
+-
+-    private com.google.android.material.floatingactionbutton.FloatingActionButton fabMenuToggle;
+-    private com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton fabClearQueue;
+-    private com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton fabShuffleQueue;
+-
+-    private com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton fabSaveToPlaylist;
+-    private com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton fabDownloadAll;
+-    private com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton fabLoadQueue;
+-
+-    private boolean isMenuOpen = false;
+-    private final int ANIMATION_DURATION = 250; 
+-    private final float FAB_VERTICAL_SPACING_DP = 70f;
+-
+-    private PlayerBottomSheetViewModel playerBottomSheetViewModel;
+-    private PlaybackViewModel playbackViewModel;
+-    private ListenableFuture<MediaBrowser> mediaBrowserListenableFuture;
+-
+-    private PlayerSongQueueAdapter playerSongQueueAdapter;
+-    private List<Child> localQueue = new ArrayList<>();
+-
+-    @Override
+-    public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
+-        bind = InnerFragmentPlayerQueueBinding.inflate(inflater, container, false);
+-        View view = bind.getRoot();
+-
+-        playerBottomSheetViewModel = new ViewModelProvider(requireActivity()).get(PlayerBottomSheetViewModel.class);
+-        playbackViewModel = new ViewModelProvider(requireActivity()).get(PlaybackViewModel.class);
+-
+-        fabMenuToggle = bind.fabMenuToggle;
+-        fabClearQueue = bind.fabClearQueue;
+-        fabShuffleQueue = bind.fabShuffleQueue;
+-
+-        fabSaveToPlaylist = bind.fabSaveToPlaylist;
+-        fabDownloadAll = bind.fabDownloadAll;
+-        fabLoadQueue = bind.fabLoadQueue;
+-
+-        fabMenuToggle.setOnClickListener(v -> toggleFabMenu());
+-        fabClearQueue.setOnClickListener(v -> handleClearQueueClick());
+-        fabShuffleQueue.setOnClickListener(v -> handleShuffleQueueClick());
+-
+-        fabSaveToPlaylist.setOnClickListener(v -> handleSaveToPlaylistClick());
+-        fabDownloadAll.setOnClickListener(v -> handleDownloadAllClick());
+-        fabLoadQueue.setOnClickListener(v -> handleLoadQueueClick());
+-
+-        // Hide Load Queue FAB if sync is disabled
+-        if (!Preferences.isSyncronizationEnabled()) {
+-            fabLoadQueue.setVisibility(View.GONE);
+-        }
+-
+-        initQueueRecyclerView();
+-
+-        return view;
+-    }
+-
+-    @Override
+-    public void onStart() {
+-        super.onStart();
+-        initializeBrowser();
+-        MediaManager.registerPlaybackObserver(mediaBrowserListenableFuture, playbackViewModel);
+-        observePlayback();
+-    }
+-
+-    @Override
+-    public void onResume() {
+-        super.onResume();
+-        setMediaBrowserListenableFuture();
+-        updateNowPlayingItem();
+-        mediaBrowserListenableFuture.addListener(() -> {
+-            try {
+-                long position = com.eddyizm.tempus.lan.LanRemoteSession.isActive()
+-                        ? com.eddyizm.tempus.lan.LanRemoteSession.current().getIndex()
+-                        : mediaBrowserListenableFuture.get().getCurrentMediaItemIndex();
+-                requireActivity().runOnUiThread(() -> {
+-                    bind.playerQueueRecyclerView.scrollToPosition((int) position);
+-                });
+-            } catch (Exception e) {
+-                Log.e("PlayerQueueFragment", "Failed to get mediaBrowserListenableFuture in onResume", e);
+-            }
+-        }, MoreExecutors.directExecutor());
+-    }
+-
+-    @Override
+-    public void onStop() {
+-        releaseBrowser();
+-        super.onStop();
+-    }
+-
+-    @Override
+-    public void onDestroyView() {
+-        super.onDestroyView();
+-        bind = null;
+-    }
+-
+-    private void initializeBrowser() {
+-        mediaBrowserListenableFuture = new MediaBrowser.Builder(requireContext(), new SessionToken(requireContext(), new ComponentName(requireContext(), MediaService.class))).buildAsync();
+-    }
+-
+-    private void releaseBrowser() {
+-        MediaBrowser.releaseFuture(mediaBrowserListenableFuture);
+-    }
+-
+-    private void setMediaBrowserListenableFuture() {
+-        playerSongQueueAdapter.setMediaBrowserListenableFuture(mediaBrowserListenableFuture);
+-    }
+-
+-    private void initQueueRecyclerView() {
+-        bind.playerQueueRecyclerView.setLayoutManager(new LinearLayoutManager(requireContext()));
+-        bind.playerQueueRecyclerView.setHasFixedSize(true);
+-
+-        // #883: the queue list draws to the bottom of the screen under the navigation bar (the
+-        // player sheet never gets a bottom inset). Pad the list by the bottom system bar inset,
+-        // read from the decor view, and let items scroll past it so the last row clears the bar.
+-        bind.playerQueueRecyclerView.setClipToPadding(false);
+-        bind.playerQueueRecyclerView.post(() -> {
+-            if (bind == null) return;
+-            WindowInsetsCompat rootInsets = ViewCompat.getRootWindowInsets(
+-                    requireActivity().getWindow().getDecorView());
+-            int navBottom = rootInsets == null ? 0
+-                    : rootInsets.getInsets(WindowInsetsCompat.Type.systemBars()).bottom;
+-            bind.playerQueueRecyclerView.setPadding(
+-                    bind.playerQueueRecyclerView.getPaddingLeft(),
+-                    bind.playerQueueRecyclerView.getPaddingTop(),
+-                    bind.playerQueueRecyclerView.getPaddingRight(),
+-                    navBottom);
+-        });
+-
+-        playerSongQueueAdapter = new PlayerSongQueueAdapter(this);
+-        bind.playerQueueRecyclerView.setAdapter(playerSongQueueAdapter);
+-        reapplyPlayback();
+-
+-        playerBottomSheetViewModel.getQueueSong().observe(getViewLifecycleOwner(), queue -> {
+-            if (queue != null) {
+-                localQueue = queue.stream().map(item -> (Child) item).collect(Collectors.toList());
+-                if (!com.eddyizm.tempus.lan.LanRemoteSession.isActive()) playerSongQueueAdapter.setItems(new ArrayList<>(localQueue));
+-                reapplyPlayback();
+-            }
+-        });
+-        com.eddyizm.tempus.lan.LanRemoteSession.queueState().observe(getViewLifecycleOwner(), queue -> {
+-            if (com.eddyizm.tempus.lan.LanRemoteSession.isActive()) {
+-                playerSongQueueAdapter.setItems(new ArrayList<>(queue));
+-                reapplyPlayback();
+-            }
+-        });
+-        com.eddyizm.tempus.lan.LanRemoteSession.state().observe(getViewLifecycleOwner(), state -> {
+-            if (!state.getActive()) playerSongQueueAdapter.setItems(new ArrayList<>(localQueue));
+-            reapplyPlayback();
+-        });
+-
+-        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP | ItemTouchHelper.DOWN, ItemTouchHelper.LEFT) {
+-            int originalPosition = -1;
+-            int fromPosition = -1;
+-            int toPosition = -1;
+-
+-            @Override
+-            public boolean onMove(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder, @NonNull RecyclerView.ViewHolder target) {
+-                if (originalPosition == -1) {
+-                    originalPosition = viewHolder.getBindingAdapterPosition();
+-                }
+-
+-                fromPosition = viewHolder.getBindingAdapterPosition();
+-                toPosition = target.getBindingAdapterPosition();
+-                Collections.swap(playerSongQueueAdapter.getItems(), fromPosition, toPosition);
+-                recyclerView.getAdapter().notifyItemMoved(fromPosition, toPosition);
+-
+-                return false;
+-            }
+-
+-            @Override
+-            public void clearView(@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder viewHolder) {
+-                super.clearView(recyclerView, viewHolder);
+-
+-                if (originalPosition != -1 && fromPosition != -1 && toPosition != -1) {
+-                    MediaManager.swap(mediaBrowserListenableFuture, playerSongQueueAdapter.getItems(), originalPosition, toPosition);
+-                }
+-
+-                originalPosition = -1;
+-                fromPosition = -1;
+-                toPosition = -1;
+-            }
+-
+-            @Override
+-            public void onSwiped(@NonNull RecyclerView.ViewHolder viewHolder, int direction) {
+-                MediaManager.remove(mediaBrowserListenableFuture, playerSongQueueAdapter.getItems(), viewHolder.getBindingAdapterPosition());
+-                viewHolder.getBindingAdapter().notifyDataSetChanged();
+-            }
+-        }).attachToRecyclerView(bind.playerQueueRecyclerView);
+-    }
+-
+-    private void updateNowPlayingItem() {
+-        playerSongQueueAdapter.notifyDataSetChanged();
+-    }
+-
+-    @Override
+-    public void onMediaClick(Bundle bundle) {
+-        MediaManager.startQueue(mediaBrowserListenableFuture, bundle.getParcelableArrayList(Constants.TRACKS_OBJECT), bundle.getInt(Constants.ITEM_POSITION));
+-    }
+-
+-    private void observePlayback() {
+-        playbackViewModel.getCurrentSongId().observe(getViewLifecycleOwner(), id -> {
+-            if (com.eddyizm.tempus.lan.LanRemoteSession.isActive()) { reapplyPlayback(); return; }
+-            if (playerSongQueueAdapter != null) {
+-                Boolean playing = playbackViewModel.getIsPlaying().getValue();
+-                playerSongQueueAdapter.setPlaybackState(id, playing != null && playing);
+-            }
+-        });
+-        playbackViewModel.getIsPlaying().observe(getViewLifecycleOwner(), playing -> {
+-            if (com.eddyizm.tempus.lan.LanRemoteSession.isActive()) { reapplyPlayback(); return; }
+-            if (playerSongQueueAdapter != null) {
+-                String id = playbackViewModel.getCurrentSongId().getValue();
+-                playerSongQueueAdapter.setPlaybackState(id, playing != null && playing);
+-            }
+-        });
+-    }
+-
+-    private void reapplyPlayback() {
+-        if (playerSongQueueAdapter != null) {
+-            if (com.eddyizm.tempus.lan.LanRemoteSession.isActive()) {
+-                com.eddyizm.tempus.lan.LanRemoteState state = com.eddyizm.tempus.lan.LanRemoteSession.current();
+-                List<Child> queue = com.eddyizm.tempus.lan.LanRemoteSession.queueItems();
+-                String id = state.getIndex() >= 0 && state.getIndex() < queue.size() ? queue.get(state.getIndex()).getId() : null;
+-                playerSongQueueAdapter.setPlaybackState(id, state.getPlaying());
+-                return;
+-            }
+-            String id = playbackViewModel.getCurrentSongId().getValue();
+-            Boolean playing = playbackViewModel.getIsPlaying().getValue();
+-            playerSongQueueAdapter.setPlaybackState(id, playing != null && playing);
+-        }
+-    }
+-
+-    /**
+-     * Toggles the visibility and animates all six secondary FABs.
+-     */
+-    private void toggleFabMenu() {
+-        if (isMenuOpen) {
+-            // CLOSE MENU (Reverse order for visual effect)
+-            if (Preferences.isSyncronizationEnabled()) {
+-                closeFab(fabLoadQueue, 4);
+-            }
+-            closeFab(fabSaveToPlaylist, 3); 
+-            closeFab(fabClearQueue, 2);
+-            closeFab(fabDownloadAll, 1);
+-            closeFab(fabShuffleQueue, 0);
+-            
+-            fabMenuToggle.animate().rotation(0f).setDuration(ANIMATION_DURATION).start();
+-        } else {
+-            // OPEN MENU (lowest index at bottom)
+-            openFab(fabShuffleQueue, 0);
+-            openFab(fabDownloadAll, 1);
+-            openFab(fabClearQueue, 2);
+-            openFab(fabSaveToPlaylist, 3);
+-            if (Preferences.isSyncronizationEnabled()) {
+-                openFab(fabLoadQueue, 4);
+-            }
+-            fabMenuToggle.animate().rotation(45f).setDuration(ANIMATION_DURATION).start();
+-        }
+-        isMenuOpen = !isMenuOpen;
+-    }
+-
+-    private void openFab(View fab, int index) {
+-        final float displacement = getResources().getDisplayMetrics().density * (FAB_VERTICAL_SPACING_DP * (index + 1));
+-        
+-        fab.setVisibility(View.VISIBLE);
+-        fab.setAlpha(0f);
+-        fab.setTranslationY(displacement); // Start at the hidden (closed) position
+-        
+-        fab.animate()
+-        .translationY(0f)
+-        .alpha(1f)
+-        .setDuration(ANIMATION_DURATION)
+-        .start();
+-    }
+-
+-    private void closeFab(View fab, int index) {
+-        final float displacement = getResources().getDisplayMetrics().density * (FAB_VERTICAL_SPACING_DP * (index + 1));
+-
+-        fab.animate()
+-        .translationY(displacement)
+-        .alpha(0f)
+-        .setDuration(ANIMATION_DURATION)
+-        .withEndAction(() -> fab.setVisibility(View.GONE))
+-        .start();
+-    }
+-
+-    private void handleShuffleQueueClick() {
+-        Log.d(TAG, "Shuffle Queue Clicked!");
+-
+-        mediaBrowserListenableFuture.addListener(() -> {
+-            try {
+-                MediaBrowser mediaBrowser = mediaBrowserListenableFuture.get();
+-                int startPosition = (com.eddyizm.tempus.lan.LanRemoteSession.isActive()
+-                        ? com.eddyizm.tempus.lan.LanRemoteSession.current().getIndex() : mediaBrowser.getCurrentMediaItemIndex()) + 1;
+-                int endPosition = playerSongQueueAdapter.getItems().size() - 1;
+-
+-                if (startPosition < endPosition) {
+-                    ArrayList<Integer> pool = new ArrayList<>();
+-
+-                    for (int i = startPosition; i <= endPosition; i++) {
+-                        pool.add(i);
+-                    }
+-
+-                    while (pool.size() >= 2) {
+-                        int fromPosition = (int) (Math.random() * (pool.size()));
+-                        int positionA = pool.get(fromPosition);
+-                        pool.remove(fromPosition);
+-
+-                        int toPosition = (int) (Math.random() * (pool.size()));
+-                        int positionB = pool.get(toPosition);
+-                        pool.remove(toPosition);
+-
+-                        Collections.swap(playerSongQueueAdapter.getItems(), positionA, positionB);
+-                        bind.playerQueueRecyclerView.getAdapter().notifyItemMoved(positionA, positionB);
+-                    }
+-
+-                    MediaManager.shuffle(mediaBrowserListenableFuture, playerSongQueueAdapter.getItems(), startPosition, endPosition);
+-                }
+-
+-            } catch (Exception e) {
+-                Log.e(TAG, "Error shuffling queue", e);
+-            }
+-
+-            toggleFabMenu();
+-        }, MoreExecutors.directExecutor());
+-    }
+-
+-    private void handleClearQueueClick() {
+-        Log.d(TAG, "Clear Queue Clicked!");
+-
+-        mediaBrowserListenableFuture.addListener(() -> {
+-            try {
+-                MediaBrowser mediaBrowser = mediaBrowserListenableFuture.get();
+-                int startPosition = (com.eddyizm.tempus.lan.LanRemoteSession.isActive()
+-                        ? com.eddyizm.tempus.lan.LanRemoteSession.current().getIndex() : mediaBrowser.getCurrentMediaItemIndex()) + 1;
+-                int endPosition = playerSongQueueAdapter.getItems().size();
+-
+-                MediaManager.removeRange(mediaBrowserListenableFuture, playerSongQueueAdapter.getItems(), startPosition, endPosition);
+-                bind.playerQueueRecyclerView.getAdapter().notifyItemRangeRemoved(startPosition, endPosition - startPosition);
+-
+-            } catch (Exception e) {
+-                Log.e(TAG, "Error clearing queue", e);
+-            }
+-
+-            toggleFabMenu();
+-        }, MoreExecutors.directExecutor());
+-    }
+-
+-    private void handleSaveToPlaylistClick() {
+-        Log.d(TAG, "Save to Playlist Clicked!");
+-
+-        List<Child> queueSongs = playerSongQueueAdapter.getItems();
+-
+-        if (queueSongs == null || queueSongs.isEmpty()) {
+-            Toast.makeText(requireContext(), "Queue is empty", Toast.LENGTH_SHORT).show();
+-            toggleFabMenu();
+-            return;
+-        }
+-
+-        Bundle bundle = new Bundle();
+-        bundle.putParcelableArrayList(Constants.TRACKS_OBJECT, new ArrayList<>(queueSongs));
+-
+-        PlaylistChooserDialog dialog = new PlaylistChooserDialog();
+-        dialog.setArguments(bundle);
+-        dialog.show(requireActivity().getSupportFragmentManager(), null);
+-
+-        toggleFabMenu();
+-    }
+-
+-    private void handleDownloadAllClick() {
+-        Log.d(TAG, "Download All Clicked!");
+-
+-        List<Child> queueSongs = playerSongQueueAdapter.getItems();
+-
+-        if (queueSongs == null || queueSongs.isEmpty()) {
+-            Toast.makeText(requireContext(), "Queue is empty", Toast.LENGTH_SHORT).show();
+-            toggleFabMenu();
+-            return;
+-        }
+-
+-        int downloadCount = 0;
+-        
+-        if (Preferences.getDownloadDirectoryUri() == null) {
+-            List<MediaItem> mediaItemsToDownload = MappingUtil.mapMediaItems(queueSongs);
+-            List<com.eddyizm.tempus.model.Download> downloadModels = new ArrayList<>();
+-
+-            for (Child child : queueSongs) {
+-                com.eddyizm.tempus.model.Download downloadModel =
+-                        new com.eddyizm.tempus.model.Download(child);
+-                downloadModel.setArtist(child.getArtist());
+-                downloadModel.setAlbum(child.getAlbum());
+-                downloadModel.setCoverArtId(child.getCoverArtId());
+-                downloadModels.add(downloadModel);
+-            }
+-
+-            DownloaderManager downloaderManager = DownloadUtil.getDownloadTracker(requireContext());
+-
+-            if (downloaderManager != null) {
+-                downloaderManager.download(mediaItemsToDownload, downloadModels);
+-                downloadCount = queueSongs.size();
+-                Toast.makeText(requireContext(), 
+-                    getResources().getQuantityString(R.plurals.songs_download_started, downloadCount, downloadCount), 
+-                    Toast.LENGTH_SHORT).show();
+-                    
+-                new Handler().postDelayed(() -> {
+-                    if (playerSongQueueAdapter != null) {
+-                        playerSongQueueAdapter.notifyDataSetChanged();
+-                    }
+-                }, 1000);
+-            } else {
+-                Log.e(TAG, "DownloaderManager not initialized. Check DownloadUtil.");
+-                Toast.makeText(requireContext(), "Download service unavailable.", Toast.LENGTH_SHORT).show();
+-            }
+-        } else {
+-            for (Child song : queueSongs) {
+-                if (ExternalAudioReader.getUri(song) == null) {
+-                    ExternalAudioWriter.downloadToUserDirectory(requireContext(), song);
+-                    downloadCount++;
+-                }
+-            }
+-            
+-            if (downloadCount > 0) {
+-                Toast.makeText(requireContext(),
+-                    getResources().getQuantityString(R.plurals.songs_download_started, downloadCount, downloadCount),
+-                    Toast.LENGTH_SHORT).show();
+-                    
+-                new Handler().postDelayed(() -> {
+-                    if (playerSongQueueAdapter != null) {
+-                        playerSongQueueAdapter.notifyDataSetChanged();
+-                    }
+-                }, 2000);
+-            } else {
+-                Toast.makeText(requireContext(), "All songs already downloaded", Toast.LENGTH_SHORT).show();
+-            }
+-        }
+-        
+-        toggleFabMenu();
+-    }
+-
+-    private void handleLoadQueueClick() {
+-        Log.d(TAG, "Load Queue Clicked!");
+-        if (!Preferences.isSyncronizationEnabled()) {
+-            toggleFabMenu();
+-            return;
+-        }
+-
+-        PlayerBottomSheetViewModel playerBottomSheetViewModel = new ViewModelProvider(requireActivity()).get(PlayerBottomSheetViewModel.class);
+-        
+-        playerBottomSheetViewModel.getPlayQueue().observe(getViewLifecycleOwner(), new Observer<PlayQueue>() {
+-            @Override
+-            public void onChanged(PlayQueue playQueue) {
+-                playerBottomSheetViewModel.getPlayQueue().removeObserver(this);
+-                
+-                if (playQueue != null && playQueue.getEntries() != null && !playQueue.getEntries().isEmpty()) {
+-                    int currentIndex = 0;
+-                    for (int i = 0; i < playQueue.getEntries().size(); i++) {
+-                        if (playQueue.getEntries().get(i).getId().equals(playQueue.getCurrent())) {
+-                            currentIndex = i;
+-                            break;
+-                        }
+-                    }
+-                    
+-                    MediaManager.startQueue(mediaBrowserListenableFuture, playQueue.getEntries(), currentIndex);
+-                    
+-                    Toast.makeText(requireContext(), "Queue loaded", Toast.LENGTH_SHORT).show();
+-                } else {
+-                    Toast.makeText(requireContext(), "No saved queue found", Toast.LENGTH_SHORT).show();
+-                }
+-                
+-                toggleFabMenu();
+-            }
+-        });
+-
+-        new Handler().postDelayed(() -> {
+-            if (isMenuOpen) {
+-                toggleFabMenu();
+-            }
+-        }, 1000);
+-    }
+-}
+diff --git a/app/src/main/java/com/eddyizm/tempus/ui/fragment/pager/PlayerControllerVerticalPager.java b/app/src/main/java/com/eddyizm/tempus/ui/fragment/pager/PlayerControllerVerticalPager.java
+deleted file mode 100644
+index fd537823ea5c285249c9e61c39dafba012dd1d0e..0000000000000000000000000000000000000000
+--- a/app/src/main/java/com/eddyizm/tempus/ui/fragment/pager/PlayerControllerVerticalPager.java
++++ /dev/null
+@@ -1,51 +0,0 @@
+-package com.eddyizm.tempus.ui.fragment.pager;
+-
+-import androidx.annotation.NonNull;
+-import androidx.annotation.OptIn;
+-import androidx.fragment.app.Fragment;
+-import androidx.media3.common.util.UnstableApi;
+-import androidx.viewpager2.adapter.FragmentStateAdapter;
+-
+-import com.eddyizm.tempus.ui.fragment.PlayerControllerFragment;
+-import com.eddyizm.tempus.ui.fragment.PlayerQueueFragment;
+-
+-import java.util.HashMap;
+-
+-@OptIn(markerClass = UnstableApi.class)
+-public class PlayerControllerVerticalPager extends FragmentStateAdapter {
+-    private final HashMap<Integer, Fragment> maps;
+-
+-    public PlayerControllerVerticalPager(@NonNull Fragment fragment) {
+-        super(fragment);
+-
+-        this.maps = new HashMap<>();
+-    }
+-
+-    @NonNull
+-    @Override
+-    public Fragment createFragment(int position) {
+-        switch (position) {
+-            case 0:
+-                Fragment playerControllerFragment = new PlayerControllerFragment();
+-                maps.put(position, playerControllerFragment);
+-                return playerControllerFragment;
+-            case 1:
+-                Fragment playerQueueFragment = new PlayerQueueFragment();
+-                maps.put(position, playerQueueFragment);
+-                return playerQueueFragment;
+-        }
+-
+-        Fragment playerControllerFragment = new PlayerControllerFragment();
+-        maps.put(position, playerControllerFragment);
+-        return playerControllerFragment;
+-    }
+-
+-    @Override
+-    public int getItemCount() {
+-        return 2;
+-    }
+-
+-    public Fragment getRegisteredFragment(int position) {
+-        return maps.get(position);
+-    }
+-}
+\ No newline at end of file
+diff --git a/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueueActionMenu.kt b/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueueActionMenu.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..479c318d9567f77dc525480d9755f5e00ecb1419
+--- /dev/null
++++ b/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueueActionMenu.kt
+@@ -0,0 +1,140 @@
++package com.eddyizm.tempus.ui.queue
++
++import androidx.annotation.DrawableRes
++import androidx.annotation.StringRes
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.sizeIn
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material3.FloatingActionButton
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.rotate
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.role
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.unit.dp
++import com.eddyizm.tempus.R
++import com.eddyizm.tempus.util.Preferences
++
++/**
++ * The round menu button at the bottom end of the queue and, when open, the queue actions above it
++ * (top to bottom: save to playlist, clean, download all, load queue when sync is on, shuffle).
++ */
++@Composable
++internal fun PlayerQueueActionMenu(state: PlayerQueueState, modifier: Modifier = Modifier) {
++    val actionContainer = themeColor(com.google.android.material.R.attr.colorPrimaryContainer)
++    val actionContent = themeColor(com.google.android.material.R.attr.colorOnPrimaryContainer)
++
++    Column(modifier = modifier, horizontalAlignment = Alignment.End) {
++        if (state.menuOpen) {
++            QueueAction(
++                label = R.string.player_queue_save_to_playlist,
++                icon = android.R.drawable.ic_menu_edit,
++                containerColor = actionContainer,
++                contentColor = actionContent,
++                onClick = state::saveToPlaylist,
++            )
++            QueueAction(
++                label = R.string.player_queue_clean_all_button,
++                icon = android.R.drawable.ic_menu_delete,
++                containerColor = actionContainer,
++                contentColor = actionContent,
++                onClick = state::clean,
++            )
++            QueueAction(
++                label = R.string.menu_download_all_button,
++                icon = android.R.drawable.stat_sys_download_done,
++                containerColor = actionContainer,
++                contentColor = actionContent,
++                onClick = state::downloadAll,
++            )
++            if (Preferences.isSyncronizationEnabled()) {
++                QueueAction(
++                    label = R.string.player_queue_load_queue,
++                    icon = android.R.drawable.ic_menu_revert,
++                    containerColor = actionContainer,
++                    contentColor = actionContent,
++                    onClick = state::loadQueue,
++                )
++            }
++            QueueAction(
++                label = R.string.content_description_shuffle_button,
++                icon = R.drawable.ic_shuffle,
++                containerColor = actionContainer,
++                contentColor = actionContent,
++                onClick = state::shuffle,
++            )
++        }
++
++        // The menu button as the queue showed it: Material 3 primary FAB colors (the same container
++        // and content colors as the actions), large rounded corners, and the whole button turned
++        // by 45 degrees while the menu is open.
++        FloatingActionButton(
++            onClick = state::toggleMenu,
++            modifier = Modifier.rotate(if (state.menuOpen) 45f else 0f),
++            shape = RoundedCornerShape(16.dp),
++            containerColor = actionContainer,
++            contentColor = actionContent,
++        ) {
++            DrawableImage(
++                id = R.drawable.ic_add,
++                contentDescription = stringResource(R.string.player_queue_toggle_action_menu),
++                tint = actionContent,
++                modifier = Modifier.size(24.dp),
++            )
++        }
++    }
++}
++
++@Composable
++private fun QueueAction(
++    @StringRes label: Int,
++    @DrawableRes icon: Int,
++    containerColor: Color,
++    contentColor: Color,
++    onClick: () -> Unit,
++) {
++    // Built from a Surface rather than material3's ExtendedFloatingActionButton, which hides its
++    // label from the merged accessibility node: here the label is the button's text.
++    Surface(
++        onClick = onClick,
++        modifier = Modifier
++            .padding(bottom = 8.dp)
++            .semantics { role = Role.Button },
++        shape = RoundedCornerShape(16.dp),
++        color = containerColor,
++        contentColor = contentColor,
++        shadowElevation = 6.dp,
++    ) {
++        Row(
++            modifier = Modifier
++                .sizeIn(minWidth = 80.dp, minHeight = 56.dp)
++                .padding(start = 16.dp, end = 20.dp),
++            verticalAlignment = Alignment.CenterVertically,
++        ) {
++            DrawableImage(
++                id = icon,
++                contentDescription = null,
++                tint = contentColor,
++                modifier = Modifier.size(24.dp),
++            )
++            Spacer(modifier = Modifier.width(12.dp))
++            Text(
++                text = stringResource(label),
++                color = contentColor,
++                style = MaterialTheme.typography.labelLarge,
++            )
++        }
++    }
++}
+diff --git a/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueuePanel.kt b/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueuePanel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..8eeb31218898e7d4f81ae993948345ed66c624da
+--- /dev/null
++++ b/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueuePanel.kt
+@@ -0,0 +1,187 @@
++package com.eddyizm.tempus.ui.queue
++
++import android.view.View
++import androidx.annotation.AttrRes
++import androidx.compose.foundation.background
++import androidx.compose.foundation.gestures.scrollBy
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.navigationBars
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.LazyListState
++import androidx.compose.foundation.lazy.itemsIndexed
++import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.material3.SwipeToDismissBox
++import androidx.compose.material3.SwipeToDismissBoxValue
++import androidx.compose.material3.rememberSwipeToDismissBoxState
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberCoroutineScope
++import androidx.compose.runtime.setValue
++import androidx.compose.runtime.snapshotFlow
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.platform.ComposeView
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.platform.LocalView
++import androidx.compose.ui.platform.ViewCompositionStrategy
++import androidx.compose.ui.unit.dp
++import androidx.core.view.ViewCompat
++import androidx.core.view.WindowInsetsCompat
++import com.google.android.material.color.MaterialColors
++import kotlinx.coroutines.flow.filterNotNull
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.launch
++import sh.calvin.reorderable.ReorderableItem
++import sh.calvin.reorderable.rememberReorderableLazyListState
++
++/** Hosts the queue panel in the player sheet's [ComposeView]; it is composed while it is shown. */
++fun bindPlayerQueuePanel(view: ComposeView, state: PlayerQueueState) {
++    view.setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
++    view.setContent {
++        if (state.shown) PlayerQueuePanel(state)
++    }
++}
++
++/** The play queue: reorderable, swipe-to-remove rows and the action menu. */
++@Composable
++fun PlayerQueuePanel(state: PlayerQueueState, modifier: Modifier = Modifier) {
++    val listState = rememberLazyListState()
++    val reorderState = rememberReorderableLazyListState(listState) { from, to ->
++        state.moveWhileDragging(from.index, to.index)
++    }
++
++    LaunchedEffect(Unit) { scrollToCurrent(state, listState) }
++
++    val bottomInset = navigationBarBottomPx()
++    val bottomPadding = with(LocalDensity.current) { bottomInset.toDp() }
++    val currentIndex = state.currentIndex
++    val isPlaying = state.isPlaying
++    val downloadRefresh = state.downloadRefresh
++
++    Box(
++        modifier = modifier
++            .fillMaxSize()
++            .background(surfaceColor())
++    ) {
++        LazyColumn(
++            state = listState,
++            modifier = Modifier.fillMaxSize(),
++            contentPadding = PaddingValues(top = 8.dp, bottom = bottomPadding),
++        ) {
++            itemsIndexed(state.entries, key = { _, entry -> entry.key }) { index, entry ->
++                ReorderableItem(reorderState, key = entry.key) { _ ->
++                    val itemScope = this
++                    val scope = rememberCoroutineScope()
++                    val dismissState = rememberSwipeToDismissBoxState()
++                    val key = entry.key
++                    // Stable across recompositions of the row (SwipeToDismissBox restarts its
++                    // dismiss effect when this callback changes while the row is still dismissed).
++                    val onDismiss: (SwipeToDismissBoxValue) -> Unit = remember(key, dismissState, scope) {
++                        { direction ->
++                            if (direction == SwipeToDismissBoxValue.EndToStart) {
++                                val position = state.indexOfKey(key)
++                                if (state.canRemove(position)) state.remove(position)
++                            }
++                            // A refused removal keeps the row: bring it back to its place.
++                            if (state.indexOfKey(key) >= 0) {
++                                scope.launch { dismissState.reset() }
++                            }
++                        }
++                    }
++                    SwipeToDismissBox(
++                        state = dismissState,
++                        backgroundContent = {},
++                        enableDismissFromStartToEnd = false,
++                        enableDismissFromEndToStart = true,
++                        onDismiss = onDismiss,
++                    ) {
++                        PlayerQueueRow(
++                            song = entry.song,
++                            isCurrent = index == currentIndex,
++                            isPlaying = isPlaying,
++                            dimmed = currentIndex >= 0 && index < currentIndex,
++                            downloadRefresh = downloadRefresh,
++                            onClick = { state.onRowClick(state.indexOfKey(entry.key)) },
++                            modifier = with(itemScope) {
++                                Modifier.longPressDraggableHandle(
++                                    onDragStarted = { state.onDragStarted(entry.key) },
++                                    onDragStopped = { state.onDragStopped(entry.key) },
++                                )
++                            },
++                        )
++                    }
++                }
++            }
++        }
++
++        PlayerQueueActionMenu(
++            state = state,
++            modifier = Modifier
++                .align(Alignment.BottomEnd)
++                .padding(16.dp),
++        )
++    }
++}
++
++/**
++ * Brings the current track's row into view the way a list scrolled to a position does: nothing
++ * moves if it is already visible, otherwise it lands at the edge it was beyond.
++ */
++private suspend fun scrollToCurrent(state: PlayerQueueState, listState: LazyListState) {
++    val index = snapshotFlow { state.currentIndex.takeIf { it in state.entries.indices } }
++        .filterNotNull()
++        .first()
++    val layout = snapshotFlow { listState.layoutInfo }
++        .first { it.totalItemsCount > index && it.viewportSize.height > 0 }
++
++    val start = layout.viewportStartOffset + layout.beforeContentPadding
++    val end = layout.viewportEndOffset - layout.afterContentPadding
++    val visible = layout.visibleItemsInfo.firstOrNull { it.index == index }
++    if (visible != null && visible.offset >= start && visible.offset + visible.size <= end) return
++
++    val firstVisible = layout.visibleItemsInfo.firstOrNull()?.index ?: 0
++    listState.scrollToItem(index)
++    if (index > firstVisible) {
++        val size = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }?.size ?: 0
++        val distance = (end - start - size).coerceAtLeast(0)
++        if (distance > 0) listState.scrollBy(-distance.toFloat())
++    }
++}
++
++/** The bottom system bar inset of the window (the player sheet itself never receives it). */
++@Composable
++private fun navigationBarBottomPx(): Int {
++    val view = LocalView.current
++    val density = LocalDensity.current
++    var rootInset by remember { mutableIntStateOf(0) }
++    DisposableEffect(view) {
++        val update = {
++            val insets = ViewCompat.getRootWindowInsets(view)
++            rootInset = insets?.getInsets(WindowInsetsCompat.Type.systemBars())?.bottom ?: 0
++        }
++        val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> update() }
++        update()
++        view.addOnLayoutChangeListener(listener)
++        onDispose { view.removeOnLayoutChangeListener(listener) }
++    }
++    return maxOf(rootInset, WindowInsets.navigationBars.getBottom(density))
++}
++
++@Composable
++internal fun themeColor(@AttrRes attr: Int): Color {
++    val context = LocalContext.current
++    return remember(context, attr) { Color(MaterialColors.getColor(context, attr, 0)) }
++}
++
++@Composable
++internal fun surfaceColor(): Color = themeColor(com.google.android.material.R.attr.colorSurface)
+diff --git a/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueueRow.kt b/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueueRow.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ba483dc6a25ebf2c1558c38f63bafaa4264615c
+--- /dev/null
++++ b/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueueRow.kt
+@@ -0,0 +1,296 @@
++package com.eddyizm.tempus.ui.queue
++
++import android.content.Context
++import android.graphics.drawable.Drawable
++import androidx.annotation.DrawableRes
++import androidx.compose.foundation.Canvas
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.alpha
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
++import androidx.compose.ui.graphics.nativeCanvas
++import androidx.compose.ui.graphics.toArgb
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.LocalDensity
++import androidx.compose.ui.res.colorResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.role
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.semantics.stateDescription
++import androidx.compose.ui.text.TextStyle
++import androidx.compose.ui.text.font.Font
++import androidx.compose.ui.text.font.FontFamily
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.appcompat.content.res.AppCompatResources
++import androidx.core.graphics.drawable.DrawableCompat
++import com.bumptech.glide.Glide
++import com.bumptech.glide.request.target.CustomTarget
++import com.bumptech.glide.request.transition.Transition
++import com.eddyizm.tempus.R
++import com.eddyizm.tempus.glide.CustomGlideRequest
++import com.eddyizm.tempus.subsonic.models.Child
++import com.eddyizm.tempus.util.DownloadUtil
++import com.eddyizm.tempus.util.ExternalAudioReader
++import com.eddyizm.tempus.util.FavoriteRegistry
++import com.eddyizm.tempus.util.MusicUtil
++import com.eddyizm.tempus.util.Preferences
++import kotlin.math.roundToInt
++
++private const val DIMMED_ALPHA = 0.2f
++
++private val InterFamily = FontFamily(
++    Font(R.font.inter_regular, FontWeight.Normal),
++    Font(R.font.inter_medium, FontWeight.Medium),
++)
++
++/**
++ * One row of the play queue: cover (with the play/pause indicator on the current track), title,
++ * subtitle, rating, downloaded badge and drag handle.
++ */
++@Composable
++internal fun PlayerQueueRow(
++    song: Child,
++    isCurrent: Boolean,
++    isPlaying: Boolean,
++    dimmed: Boolean,
++    downloadRefresh: Int,
++    onClick: () -> Unit,
++    modifier: Modifier = Modifier,
++) {
++    val context = LocalContext.current
++    val subtitle = stringResource(
++        R.string.song_subtitle_formatter,
++        song.artist.toString(),
++        MusicUtil.getReadableDurationString(song.duration, false),
++        MusicUtil.getReadableAudioQualityString(song)
++    )
++    val downloaded = remember(song, downloadRefresh) { isDownloaded(context, song) }
++    val showRating = Preferences.showItemRating()
++    val starred = showRating && FavoriteRegistry.resolve(FavoriteRegistry.Kind.SONG, song.id, song.starred != null)
++    val rating = if (showRating) song.userRating else null
++
++    val state = when {
++        isCurrent -> stringResource(if (isPlaying) R.string.player_queue_state_playing else R.string.player_queue_state_paused)
++        dimmed -> stringResource(R.string.player_queue_state_played)
++        else -> null
++    }
++    val contentAlpha = if (dimmed) DIMMED_ALPHA else 1f
++
++    Row(
++        modifier = modifier
++            .fillMaxWidth()
++            .background(surfaceColor())
++            .clickable(onClick = onClick)
++            .semantics { if (state != null) stateDescription = state }
++            .padding(horizontal = 16.dp, vertical = 3.dp),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        Box(
++            modifier = Modifier
++                .padding(2.dp)
++                .size(52.dp)
++        ) {
++            QueueCover(coverArtId = song.coverArtId, modifier = Modifier.fillMaxSize())
++            if (isCurrent) {
++                Box(
++                    modifier = Modifier
++                        .fillMaxSize()
++                        .background(Color(0x80000000))
++                )
++                DrawableImage(
++                    id = if (isPlaying) R.drawable.ic_pause else R.drawable.ic_play,
++                    contentDescription = null,
++                    modifier = Modifier
++                        .align(Alignment.Center)
++                        .size(28.dp)
++                )
++            }
++        }
++
++        Column(
++            modifier = Modifier
++                .weight(1f)
++                .alpha(contentAlpha)
++        ) {
++            Text(
++                text = song.title.orEmpty(),
++                style = TextStyle(
++                    fontFamily = InterFamily,
++                    fontWeight = FontWeight.Medium,
++                    fontSize = 14.sp,
++                    color = colorResource(R.color.titleTextColor),
++                ),
++                maxLines = 1,
++                softWrap = false,
++                overflow = TextOverflow.Ellipsis,
++                modifier = Modifier.padding(start = 12.dp, top = 10.dp, end = 12.dp),
++            )
++            Text(
++                text = subtitle,
++                style = TextStyle(
++                    fontFamily = InterFamily,
++                    fontWeight = FontWeight.Normal,
++                    fontSize = 12.sp,
++                    color = colorResource(R.color.subtitleTextColor),
++                ),
++                maxLines = 1,
++                softWrap = false,
++                overflow = TextOverflow.Ellipsis,
++                modifier = Modifier.padding(start = 12.dp, end = 4.dp),
++            )
++        }
++
++        if (starred || rating != null) {
++            Column(
++                modifier = Modifier
++                    .padding(horizontal = 12.dp)
++                    .width(42.dp)
++                    .padding(vertical = 8.dp)
++                    .alpha(contentAlpha),
++                horizontalAlignment = Alignment.CenterHorizontally,
++            ) {
++                if (starred) {
++                    DrawableImage(
++                        id = R.drawable.ic_favorite,
++                        contentDescription = stringResource(R.string.player_queue_favorite_description),
++                        modifier = Modifier.size(18.dp),
++                    )
++                }
++                if (rating != null) {
++                    val ratingDescription = stringResource(R.string.player_queue_rating_description, rating)
++                    Row(modifier = Modifier.semantics { contentDescription = ratingDescription }) {
++                        for (star in 1..5) {
++                            DrawableImage(
++                                id = if (rating >= star) R.drawable.ic_star else R.drawable.ic_star_outlined,
++                                contentDescription = null,
++                                modifier = Modifier.size(8.dp),
++                            )
++                        }
++                    }
++                }
++            }
++        }
++
++        if (downloaded) {
++            DrawableImage(
++                id = R.drawable.ic_download,
++                contentDescription = stringResource(R.string.player_queue_downloaded_description),
++                modifier = Modifier
++                    .padding(end = 8.dp)
++                    .size(20.dp),
++            )
++        }
++
++        DrawableImage(
++            id = R.drawable.ic_drag_handle,
++            contentDescription = null,
++            modifier = Modifier.size(20.dp),
++        )
++    }
++}
++
++private fun isDownloaded(context: Context, song: Child): Boolean {
++    return if (Preferences.getDownloadDirectoryUri() == null) {
++        DownloadUtil.getDownloadTracker(context)?.isDownloaded(song.id) == true
++    } else {
++        ExternalAudioReader.getUri(song) != null
++    }
++}
++
++/** The track's cover, loaded through the app's own Glide request (placeholders, rounded corners). */
++@Composable
++private fun QueueCover(coverArtId: String?, modifier: Modifier = Modifier) {
++    val context = LocalContext.current
++    val sizePx = with(LocalDensity.current) { 52.dp.roundToPx() }
++    var drawable by remember(coverArtId) { mutableStateOf<Drawable?>(null) }
++
++    DisposableEffect(coverArtId, sizePx) {
++        val target = object : CustomTarget<Drawable>(sizePx, sizePx) {
++            override fun onLoadStarted(placeholder: Drawable?) {
++                drawable = placeholder
++            }
++
++            override fun onResourceReady(resource: Drawable, transition: Transition<in Drawable>?) {
++                drawable = resource
++            }
++
++            override fun onLoadFailed(errorDrawable: Drawable?) {
++                drawable = errorDrawable
++            }
++
++            override fun onLoadCleared(placeholder: Drawable?) {
++                drawable = placeholder
++            }
++        }
++        // Keep the request manager of the load: when the composition is disposed because the
++        // activity is being destroyed, Glide.with(activity) would refuse to be called again.
++        val requestManager = Glide.with(context)
++        CustomGlideRequest.Builder
++            .from(context, coverArtId, CustomGlideRequest.ResourceType.Song)
++            .build()
++            .into(target)
++
++        onDispose {
++            runCatching { requestManager.clear(target) }
++        }
++    }
++
++    DrawableCanvas(drawable = drawable, modifier = modifier)
++}
++
++/** Draws a drawable resource (vector or bitmap, app or framework) like an ImageView would. */
++@Composable
++internal fun DrawableImage(
++    @DrawableRes id: Int,
++    contentDescription: String?,
++    modifier: Modifier = Modifier,
++    tint: Color? = null,
++) {
++    val context = LocalContext.current
++    val drawable = remember(context, id, tint) {
++        AppCompatResources.getDrawable(context, id)?.mutate()?.also { drawable ->
++            if (tint != null) DrawableCompat.setTint(drawable, tint.toArgb())
++        }
++    }
++    val described = if (contentDescription != null) {
++        Modifier.semantics {
++            this.contentDescription = contentDescription
++            role = Role.Image
++        }
++    } else {
++        Modifier
++    }
++    DrawableCanvas(drawable = drawable, modifier = modifier.then(described))
++}
++
++@Composable
++private fun DrawableCanvas(drawable: Drawable?, modifier: Modifier) {
++    Canvas(modifier = modifier) {
++        val current = drawable ?: return@Canvas
++        current.setBounds(0, 0, size.width.roundToInt(), size.height.roundToInt())
++        drawIntoCanvas { canvas -> current.draw(canvas.nativeCanvas) }
++    }
++}
+diff --git a/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueueState.kt b/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueueState.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3b175e76b2cff49f2fe1b32a0884c77338bc225a
+--- /dev/null
++++ b/app/src/main/java/com/eddyizm/tempus/ui/queue/PlayerQueueState.kt
+@@ -0,0 +1,411 @@
++package com.eddyizm.tempus.ui.queue
++
++import android.content.ComponentName
++import android.os.Bundle
++import android.os.Handler
++import android.os.Looper
++import android.util.Log
++import android.widget.Toast
++import androidx.annotation.OptIn
++import androidx.annotation.StringRes
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableIntStateOf
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import androidx.core.content.ContextCompat
++import androidx.fragment.app.Fragment
++import androidx.lifecycle.DefaultLifecycleObserver
++import androidx.lifecycle.LifecycleOwner
++import androidx.lifecycle.Observer
++import androidx.media3.common.Player
++import androidx.media3.common.util.UnstableApi
++import androidx.media3.session.MediaBrowser
++import androidx.media3.session.SessionToken
++import com.eddyizm.tempus.R
++import com.eddyizm.tempus.lan.LanRemoteSession
++import com.eddyizm.tempus.model.Download
++import com.eddyizm.tempus.service.MediaManager
++import com.eddyizm.tempus.service.MediaService
++import com.eddyizm.tempus.subsonic.models.Child
++import com.eddyizm.tempus.subsonic.models.PlayQueue
++import com.eddyizm.tempus.ui.dialog.PlaylistChooserDialog
++import com.eddyizm.tempus.util.Constants
++import com.eddyizm.tempus.util.DownloadUtil
++import com.eddyizm.tempus.util.ExternalAudioReader
++import com.eddyizm.tempus.util.ExternalAudioWriter
++import com.eddyizm.tempus.util.MappingUtil
++import com.eddyizm.tempus.util.Preferences
++import com.eddyizm.tempus.viewmodel.PlaybackViewModel
++import com.eddyizm.tempus.viewmodel.PlayerBottomSheetViewModel
++import com.google.common.util.concurrent.ListenableFuture
++
++/**
++ * State of the play queue panel of the player sheet.
++ *
++ * Bridges the local player (a [MediaBrowser] of the app's [MediaService]), the saved queue
++ * ([PlayerBottomSheetViewModel.getQueueSong]), the shared playing flag of [PlaybackViewModel] and a
++ * LAN remote session ([LanRemoteSession]) into Compose state, and runs the panel's edits and actions
++ * through the app's existing [MediaManager] paths.
++ */
++@OptIn(UnstableApi::class)
++class PlayerQueueState(
++    private val fragment: Fragment,
++    private val playerBottomSheetViewModel: PlayerBottomSheetViewModel,
++    private val playbackViewModel: PlaybackViewModel,
++) : DefaultLifecycleObserver {
++
++    /** One row of the panel. [key] is unique in the list, also when a track is listed twice. */
++    class Entry(val key: String, val song: Child)
++
++    /** Whether the panel is shown in place of the player controls. */
++    var shown by mutableStateOf(false)
++        private set
++
++    /** Whether the action menu is open. */
++    var menuOpen by mutableStateOf(false)
++
++    /** The rows shown: the local queue, or the receiver's queue during a LAN remote session. */
++    var entries by mutableStateOf<List<Entry>>(emptyList())
++        private set
++
++    /** Bumped to make the rows read their downloaded state again. */
++    var downloadRefresh by mutableIntStateOf(0)
++        private set
++
++    private var localIndex by mutableIntStateOf(-1)
++    private var localPlaying by mutableStateOf(false)
++    private var remote by mutableStateOf(LanRemoteSession.current())
++
++    /** Position of the current track in [entries] (the receiver's during a LAN session), or -1. */
++    val currentIndex: Int
++        get() = if (remote.active) remote.index else localIndex
++
++    /** Whether the current track counts as playing (ready and set to play, or the receiver's state). */
++    val isPlaying: Boolean
++        get() = if (remote.active) remote.playing else localPlaying
++
++    private var localQueue: List<Child> = emptyList()
++    private var browserFuture: ListenableFuture<MediaBrowser>? = null
++    private var browser: MediaBrowser? = null
++    private val handler = Handler(Looper.getMainLooper())
++    private val refreshDownloads = Runnable { downloadRefresh++ }
++
++    private val playerListener = object : Player.Listener {
++        override fun onEvents(player: Player, events: Player.Events) {
++            if (events.containsAny(
++                    Player.EVENT_MEDIA_ITEM_TRANSITION,
++                    Player.EVENT_TIMELINE_CHANGED,
++                    Player.EVENT_POSITION_DISCONTINUITY
++                )
++            ) {
++                updateLocalIndex(player)
++            }
++        }
++    }
++
++    /** Follows the queues and the playback state while [owner] (the sheet's view) lives. */
++    fun attach(owner: LifecycleOwner) {
++        owner.lifecycle.addObserver(this)
++
++        playerBottomSheetViewModel.getQueueSong().observe(owner) { queue ->
++            if (queue != null) {
++                localQueue = queue.map { it as Child }
++                if (!LanRemoteSession.isActive()) setRows(localQueue)
++            }
++        }
++        LanRemoteSession.queueState().observe(owner) { queue ->
++            // Every publication counts: a refused remote edit republishes the loaded queue to undo
++            // the change shown in advance.
++            if (LanRemoteSession.isActive()) setRows(queue)
++        }
++        LanRemoteSession.state().observe(owner) { state ->
++            val wasActive = remote.active
++            remote = state
++            if (wasActive && !state.active) setRows(localQueue)
++            else if (!wasActive && state.active) setRows(LanRemoteSession.queueItems())
++        }
++        playbackViewModel.getIsPlaying().observe(owner) { playing -> localPlaying = playing == true }
++    }
++
++    override fun onStart(owner: LifecycleOwner) {
++        val context = fragment.requireContext()
++        val future = MediaBrowser.Builder(
++            context,
++            SessionToken(context, ComponentName(context, MediaService::class.java))
++        ).buildAsync()
++        browserFuture = future
++        MediaManager.registerPlaybackObserver(future, playbackViewModel)
++        future.addListener({
++            if (browserFuture !== future) return@addListener
++            try {
++                val connected = future.get()
++                browser = connected
++                connected.addListener(playerListener)
++                updateLocalIndex(connected)
++            } catch (e: Exception) {
++                Log.w(TAG, "Failed to connect to the media service", e)
++            }
++        }, ContextCompat.getMainExecutor(context))
++    }
++
++    override fun onStop(owner: LifecycleOwner) {
++        browser?.removeListener(playerListener)
++        browser = null
++        browserFuture?.let { MediaBrowser.releaseFuture(it) }
++        browserFuture = null
++    }
++
++    override fun onDestroy(owner: LifecycleOwner) {
++        handler.removeCallbacks(refreshDownloads)
++        owner.lifecycle.removeObserver(this)
++    }
++
++    fun show() {
++        shown = true
++    }
++
++    fun dismiss() {
++        shown = false
++        menuOpen = false
++    }
++
++    private fun setRows(songs: List<Child>) {
++        val seen = HashMap<String, Int>()
++        entries = songs.map { song ->
++            val occurrence = (seen[song.id] ?: 0) + 1
++            seen[song.id] = occurrence
++            Entry("${song.id}#$occurrence", song)
++        }
++    }
++
++    private fun updateLocalIndex(player: Player) {
++        localIndex = if (player.mediaItemCount > 0) player.currentMediaItemIndex else -1
++    }
++
++    private fun songs(list: List<Entry> = entries): ArrayList<Child> = ArrayList(list.map { it.song })
++
++    // Rows
++
++    /** The current row toggles play/pause; any other row jumps to its position and plays. */
++    fun onRowClick(position: Int) {
++        val state = remote
++        if (state.active) {
++            if (position == state.index) LanRemoteSession.command(if (state.playWhenReady) "pause" else "play")
++            else LanRemoteSession.routeEdit("select", position, position)
++            return
++        }
++        val player = browser ?: return
++        if (position == localIndex) {
++            if (localPlaying) player.pause() else player.play()
++        } else {
++            player.seekTo(position, 0)
++            player.play()
++        }
++    }
++
++    /** Moves a row while it is dragged; nothing is committed until [commitMove]. */
++    fun moveWhileDragging(from: Int, to: Int) {
++        if (from == to || from !in entries.indices || to !in entries.indices) return
++        entries = entries.toMutableList().apply { add(to, removeAt(from)) }
++    }
++
++    fun indexOfKey(key: String): Int = entries.indexOfFirst { it.key == key }
++
++    private var dragStart = -1
++
++    fun onDragStarted(key: String) {
++        dragStart = indexOfKey(key)
++    }
++
++    /** Commits a finished drag once, from the row's original position to its final position. */
++    fun onDragStopped(key: String) {
++        val from = dragStart
++        val to = indexOfKey(key)
++        dragStart = -1
++        if (from < 0 || to < 0 || from == to) return
++        MediaManager.swap(browserFuture, songs(), from, to)
++        afterRemoteEdit()
++    }
++
++    /**
++     * During a LAN session a refused edit republishes the loaded receiver queue, which undoes the
++     * change shown in advance. An edit that could not even be sent (receiver not connected) leaves
++     * nothing to wait for: show the loaded receiver queue again right away.
++     */
++    private fun afterRemoteEdit() {
++        if (LanRemoteSession.isActive() && !LanRemoteSession.current().connected) {
++            setRows(LanRemoteSession.queueItems())
++        }
++    }
++
++    /** The current track and the last remaining track cannot be swiped away. */
++    fun canRemove(position: Int): Boolean =
++        entries.size > 1 && position in entries.indices && position != currentIndex
++
++    fun remove(position: Int) {
++        if (!canRemove(position)) return
++        val before = songs()
++        if (LanRemoteSession.isActive()) {
++            // The receiver's queue stays as loaded until the receiver publishes the edited one
++            // (a refused edit leaves it unchanged).
++            MediaManager.remove(browserFuture, before, position)
++            return
++        }
++        entries = entries.toMutableList().apply { removeAt(position) }
++        MediaManager.remove(browserFuture, before, position)
++    }
++
++    // Action menu
++
++    fun toggleMenu() {
++        menuOpen = !menuOpen
++    }
++
++    private fun withCurrentIndex(action: (Int) -> Unit) {
++        if (remote.active) {
++            action(remote.index)
++            return
++        }
++        val future = browserFuture ?: return
++        future.addListener({
++            try {
++                action(future.get().currentMediaItemIndex)
++            } catch (e: Exception) {
++                Log.e(TAG, "Error reading the current queue position", e)
++            }
++        }, ContextCompat.getMainExecutor(fragment.requireContext()))
++    }
++
++    /** Shuffles the tracks after the current one. */
++    fun shuffle() {
++        menuOpen = false
++        withCurrentIndex { current ->
++            val start = current + 1
++            val end = entries.size - 1
++            if (start < end) {
++                val shuffled = entries.subList(0, start) + entries.subList(start, end + 1).shuffled()
++                entries = shuffled
++                MediaManager.shuffle(browserFuture, songs(shuffled), start, end)
++                afterRemoteEdit()
++            }
++        }
++    }
++
++    /** Removes every track after the current one. */
++    fun clean() {
++        menuOpen = false
++        withCurrentIndex { current ->
++            val start = current + 1
++            val end = entries.size
++            if (start in 0 until end) {
++                val before = songs()
++                entries = entries.subList(0, start).toList()
++                MediaManager.removeRange(browserFuture, before, start, end)
++                afterRemoteEdit()
++            }
++        }
++    }
++
++    fun saveToPlaylist() {
++        menuOpen = false
++        val songs = songs()
++        if (songs.isEmpty()) {
++            toast(R.string.player_queue_empty)
++            return
++        }
++        val bundle = Bundle()
++        bundle.putParcelableArrayList(Constants.TRACKS_OBJECT, songs)
++        val dialog = PlaylistChooserDialog()
++        dialog.arguments = bundle
++        dialog.show(fragment.requireActivity().supportFragmentManager, null)
++    }
++
++    fun downloadAll() {
++        menuOpen = false
++        val context = fragment.context ?: return
++        val songs = songs()
++        if (songs.isEmpty()) {
++            toast(R.string.player_queue_empty)
++            return
++        }
++
++        if (Preferences.getDownloadDirectoryUri() == null) {
++            val mediaItems = MappingUtil.mapMediaItems(songs)
++            val downloads = songs.map { child ->
++                Download(child).apply {
++                    artist = child.artist
++                    album = child.album
++                    coverArtId = child.coverArtId
++                }
++            }
++            val downloaderManager = DownloadUtil.getDownloadTracker(context)
++            if (downloaderManager != null) {
++                downloaderManager.download(mediaItems, downloads)
++                toastDownloading(songs.size)
++                refreshDownloadsLater(1000)
++            } else {
++                Log.e(TAG, "DownloaderManager not initialized. Check DownloadUtil.")
++                toast(R.string.player_queue_download_service_unavailable)
++            }
++        } else {
++            var count = 0
++            for (song in songs) {
++                if (ExternalAudioReader.getUri(song) == null) {
++                    ExternalAudioWriter.downloadToUserDirectory(context, song)
++                    count++
++                }
++            }
++            if (count > 0) {
++                toastDownloading(count)
++                refreshDownloadsLater(2000)
++            } else {
++                toast(R.string.player_queue_all_songs_downloaded)
++            }
++        }
++    }
++
++    /** Fetches the queue saved on the server and starts it at the server's current track. */
++    fun loadQueue() {
++        menuOpen = false
++        if (!Preferences.isSyncronizationEnabled()) return
++        val owner = fragment.viewLifecycleOwnerLiveData.value ?: return
++        val playQueue = playerBottomSheetViewModel.getPlayQueue()
++        playQueue.observe(owner, object : Observer<PlayQueue?> {
++            override fun onChanged(value: PlayQueue?) {
++                playQueue.removeObserver(this)
++                val entries = value?.entries
++                val current = value?.current
++                if (!entries.isNullOrEmpty()) {
++                    val index = entries.indexOfFirst { it.id == current }.coerceAtLeast(0)
++                    MediaManager.startQueue(browserFuture, entries, index)
++                    toast(R.string.player_queue_loaded)
++                } else {
++                    toast(R.string.player_queue_no_saved_queue)
++                }
++            }
++        })
++    }
++
++    private fun refreshDownloadsLater(delayMs: Long) {
++        handler.removeCallbacks(refreshDownloads)
++        handler.postDelayed(refreshDownloads, delayMs)
++    }
++
++    private fun toastDownloading(count: Int) {
++        val context = fragment.context ?: return
++        Toast.makeText(
++            context,
++            context.resources.getQuantityString(R.plurals.songs_download_started, count, count),
++            Toast.LENGTH_SHORT
++        ).show()
++    }
++
++    private fun toast(@StringRes message: Int) {
++        val context = fragment.context ?: return
++        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
++    }
++
++    private companion object {
++        const val TAG = "PlayerQueueState"
++    }
++}
+diff --git a/app/src/main/res/layout/inner_fragment_player_queue.xml b/app/src/main/res/layout/inner_fragment_player_queue.xml
+deleted file mode 100644
+index a1e453e5aa6a735e3c772a0c1fb0b2ee02c7e515..0000000000000000000000000000000000000000
+--- a/app/src/main/res/layout/inner_fragment_player_queue.xml
++++ /dev/null
+@@ -1,87 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<androidx.coordinatorlayout.widget.CoordinatorLayout
+-    xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    xmlns:tools="http://schemas.android.com/tools"
+-    android:layout_width="match_parent"
+-    android:layout_height="match_parent">
+-
+-    <com.eddyizm.tempus.helper.recyclerview.NestedScrollableHost
+-        android:layout_width="match_parent"
+-        android:layout_height="match_parent">
+-
+-        <androidx.recyclerview.widget.RecyclerView
+-            android:id="@+id/player_queue_recycler_view"
+-            android:layout_width="match_parent"
+-            android:layout_height="match_parent"
+-            android:paddingTop="8dp"
+-            app:layout_behavior="@string/appbar_scrolling_view_behavior" />
+-
+-    </com.eddyizm.tempus.helper.recyclerview.NestedScrollableHost>
+-
+-    <LinearLayout
+-        android:id="@+id/fab_menu_container"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:orientation="vertical"
+-        android:gravity="end"
+-        android:layout_gravity="bottom|end"
+-        android:layout_margin="16dp"
+-        app:layout_behavior="com.google.android.material.behavior.HideBottomViewOnScrollBehavior">
+-
+-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+-            android:id="@+id/fab_save_to_playlist"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_marginBottom="8dp"
+-            android:visibility="gone"
+-            android:text="@string/player_queue_save_to_playlist"
+-            app:icon="@android:drawable/ic_menu_edit" />
+-
+-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+-            android:id="@+id/fab_clear_queue"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_marginBottom="8dp"
+-            android:visibility="gone"
+-            android:text="@string/player_queue_clean_all_button"
+-            app:icon="@android:drawable/ic_menu_delete" />
+-
+-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+-            android:id="@+id/fab_download_all"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_marginBottom="8dp"
+-            android:visibility="gone"
+-            android:text="@string/menu_download_all_button"
+-            app:icon="@android:drawable/stat_sys_download_done" />
+-
+-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+-            android:id="@+id/fab_load_queue"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_marginBottom="8dp"
+-            android:visibility="gone"
+-            android:text="@string/player_queue_load_queue"
+-            app:icon="@android:drawable/ic_menu_revert" />
+-
+-        <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
+-            android:id="@+id/fab_shuffle_queue"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:layout_marginBottom="8dp"
+-            android:visibility="gone"
+-            android:text="@string/content_description_shuffle_button"
+-            app:icon="@drawable/ic_shuffle" />
+-
+-        <com.google.android.material.floatingactionbutton.FloatingActionButton
+-            android:id="@+id/fab_menu_toggle"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:contentDescription="Toggle FAB Action menu"
+-            tools:ignore="HardcodedText"
+-            app:srcCompat="@drawable/ic_add" />
+-
+-    </LinearLayout>
+-
+-</androidx.coordinatorlayout.widget.CoordinatorLayout>
+\ No newline at end of file
+diff --git a/app/src/main/res/layout/item_player_queue_song.xml b/app/src/main/res/layout/item_player_queue_song.xml
+deleted file mode 100644
+index ea8763fe6419275cbf2afc1bbfac9859ae4374de..0000000000000000000000000000000000000000
+--- a/app/src/main/res/layout/item_player_queue_song.xml
++++ /dev/null
+@@ -1,163 +0,0 @@
+-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    xmlns:tools="http://schemas.android.com/tools"
+-    android:layout_width="match_parent"
+-    android:layout_height="wrap_content"
+-    android:clipChildren="false"
+-    android:foreground="?attr/selectableItemBackground"
+-    android:orientation="horizontal"
+-    android:paddingHorizontal="16dp"
+-    android:paddingTop="3dp"
+-    android:paddingBottom="3dp">
+-
+-    <ImageView
+-        android:id="@+id/queue_song_cover_image_view"
+-        android:layout_width="52dp"
+-        android:layout_height="52dp"
+-        android:layout_gravity="center"
+-        android:layout_margin="2dp"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <View
+-        android:id="@+id/cover_art_overlay"
+-        android:layout_width="52dp"
+-        android:layout_height="52dp"
+-        android:layout_marginStart="2dp"
+-        android:background="#80000000"
+-        android:visibility="gone"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <ImageView
+-        android:id="@+id/play_pause_icon"
+-        android:layout_width="28dp"
+-        android:layout_height="28dp"
+-        android:layout_gravity="center"
+-        android:layout_margin="14dp"
+-        app:layout_constraintBottom_toBottomOf="parent"
+-        app:layout_constraintStart_toStartOf="parent"
+-        app:layout_constraintTop_toTopOf="parent" />
+-
+-    <TextView
+-        android:id="@+id/queue_song_title_text_view"
+-        style="@style/LabelMedium"
+-        android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        android:ellipsize="marquee"
+-        android:paddingStart="12dp"
+-        android:paddingTop="10dp"
+-        android:paddingEnd="12dp"
+-        android:singleLine="true"
+-        android:text="@string/label_placeholder"
+-        app:layout_constraintEnd_toStartOf="@+id/rating_indicator_image_view"
+-        app:layout_constraintStart_toEndOf="@+id/queue_song_cover_image_view"
+-        app:layout_constraintTop_toTopOf="@id/queue_song_cover_image_view"
+-        app:layout_constraintBottom_toTopOf="@id/queue_song_subtitle_text_view"
+-        app:layout_constraintVertical_chainStyle="packed"/>
+-
+-    <TextView
+-        android:id="@+id/queue_song_subtitle_text_view"
+-        style="@style/LabelSmall"
+-        android:layout_width="0dp"
+-        android:layout_height="wrap_content"
+-        android:ellipsize="marquee"
+-        android:paddingStart="12dp"
+-        android:paddingEnd="4dp"
+-        android:singleLine="true"
+-        android:text="@string/label_placeholder"
+-        app:layout_constrainedWidth="true"
+-        app:layout_constraintEnd_toEndOf="@+id/queue_song_title_text_view"
+-        app:layout_constraintStart_toEndOf="@+id/queue_song_cover_image_view"
+-        app:layout_constraintTop_toBottomOf="@+id/queue_song_title_text_view"
+-        app:layout_constraintBottom_toBottomOf="@+id/queue_song_cover_image_view"/>
+-
+-    <androidx.constraintlayout.widget.ConstraintLayout
+-        android:id="@+id/rating_indicator_image_view"
+-        android:layout_width="42dp"
+-        android:layout_height="wrap_content"
+-        android:paddingVertical="8dp"
+-        android:layout_marginHorizontal="12dp"
+-        app:layout_constraintBottom_toBottomOf="@+id/queue_song_cover_image_view"
+-        app:layout_constraintEnd_toStartOf="@+id/download_indicator_icon"
+-        app:layout_constraintStart_toEndOf="@+id/queue_song_title_text_view"
+-        app:layout_constraintTop_toTopOf="@+id/queue_song_cover_image_view">
+-
+-        <ImageView
+-            android:id="@+id/preferred_icon"
+-            android:layout_width="18dp"
+-            android:layout_height="18dp"
+-            android:background="@drawable/ic_favorite"
+-            android:visibility="gone"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toTopOf="parent"
+-            tools:visibility="visible" />
+-
+-        <LinearLayout
+-            android:id="@+id/rating_bar_layout"
+-            android:layout_width="wrap_content"
+-            android:layout_height="wrap_content"
+-            android:orientation="horizontal"
+-            app:layout_constraintBottom_toBottomOf="parent"
+-            app:layout_constraintEnd_toEndOf="parent"
+-            app:layout_constraintStart_toStartOf="parent"
+-            app:layout_constraintTop_toBottomOf="@id/preferred_icon">
+-
+-            <ImageView
+-                android:id="@+id/one_star_icon"
+-                android:layout_width="8dp"
+-                android:layout_height="8dp"
+-                tools:src="@drawable/ic_star" />
+-
+-            <ImageView
+-                android:id="@+id/two_star_icon"
+-                android:layout_width="8dp"
+-                android:layout_height="8dp"
+-                tools:src="@drawable/ic_star" />
+-
+-            <ImageView
+-                android:id="@+id/three_star_icon"
+-                android:layout_width="8dp"
+-                android:layout_height="8dp"
+-                tools:src="@drawable/ic_star" />
+-
+-            <ImageView
+-                android:id="@+id/four_star_icon"
+-                android:layout_width="8dp"
+-                android:layout_height="8dp"
+-                tools:src="@drawable/ic_star" />
+-
+-            <ImageView
+-                android:id="@+id/five_star_icon"
+-                android:layout_width="8dp"
+-                android:layout_height="8dp"
+-                tools:src="@drawable/ic_star" />
+-
+-        </LinearLayout>
+-    </androidx.constraintlayout.widget.ConstraintLayout>
+-
+-    <ImageView
+-        android:id="@+id/download_indicator_icon"
+-        android:layout_width="20dp"
+-        android:layout_height="20dp"
+-        android:layout_marginEnd="8dp"
+-        android:visibility="gone"
+-        android:src="@drawable/ic_download"
+-        app:layout_constraintBottom_toBottomOf="@+id/queue_song_cover_image_view"
+-        app:layout_constraintEnd_toStartOf="@+id/queue_song_holder_image"
+-        app:layout_constraintTop_toTopOf="@+id/queue_song_cover_image_view"
+-        tools:visibility="visible" />
+-
+-    <ImageView
+-        android:id="@+id/queue_song_holder_image"
+-        android:layout_width="wrap_content"
+-        android:layout_height="wrap_content"
+-        android:gravity="center_vertical"
+-        android:src="@drawable/ic_drag_handle"
+-        app:layout_constraintBottom_toBottomOf="@+id/queue_song_cover_image_view"
+-        app:layout_constraintEnd_toEndOf="parent"
+-        app:layout_constraintTop_toTopOf="@+id/queue_song_cover_image_view" />
+-</androidx.constraintlayout.widget.ConstraintLayout>
+\ No newline at end of file
+diff --git a/app/src/main/res/layout/player_body_bottom_sheet.xml b/app/src/main/res/layout/player_body_bottom_sheet.xml
+index 5f7e0d53d741a0df3f79b2e907dff50c6f59c143..5b2ebe43938afbb1b13f6c537e055c4905f8ffae 100644
+--- a/app/src/main/res/layout/player_body_bottom_sheet.xml
++++ b/app/src/main/res/layout/player_body_bottom_sheet.xml
+@@ -1,6 +1,18 @@
+ <?xml version="1.0" encoding="utf-8"?>
+-<androidx.viewpager2.widget.ViewPager2 xmlns:android="http://schemas.android.com/apk/res/android"
+-    android:id="@+id/player_body_bottom_sheet_view_pager"
++<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+     android:layout_width="match_parent"
+     android:layout_height="match_parent"
+-    android:background="?attr/colorSurface" />
+\ No newline at end of file
++    android:background="?attr/colorSurface">
++
++    <androidx.fragment.app.FragmentContainerView
++        android:id="@+id/player_body_controller_container"
++        android:name="com.eddyizm.tempus.ui.fragment.PlayerControllerFragment"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent" />
++
++    <androidx.compose.ui.platform.ComposeView
++        android:id="@+id/player_body_queue_view"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:visibility="gone" />
++</FrameLayout>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index f8ace42e5df2795560c63068dcdc6d45f9e2b2f6..bbeb284a42e96c4a95a06efe8605eec76c5d7f3c 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -313,6 +313,18 @@
+     <string name="player_queue_save_queue_success">Saved play queue</string>
+     <string name="player_queue_save_to_playlist">Save Queue to Playlist</string>
+     <string name="player_queue_load_queue">Load Queue</string>
++    <string name="player_queue_empty">Queue is empty</string>
++    <string name="player_queue_loaded">Queue loaded</string>
++    <string name="player_queue_no_saved_queue">No saved queue found</string>
++    <string name="player_queue_all_songs_downloaded">All songs already downloaded</string>
++    <string name="player_queue_download_service_unavailable">Download service unavailable.</string>
++    <string name="player_queue_toggle_action_menu">Toggle FAB Action menu</string>
++    <string name="player_queue_state_playing">Playing</string>
++    <string name="player_queue_state_paused">Paused</string>
++    <string name="player_queue_state_played">Played</string>
++    <string name="player_queue_downloaded_description">Downloaded</string>
++    <string name="player_queue_favorite_description">Favorite</string>
++    <string name="player_queue_rating_description">%1$d of 5 stars</string>
+     <string name="player_lyrics_download_content_description">Download lyrics for offline playback</string>
+     <string name="player_lyrics_downloaded_content_description">Lyrics downloaded for offline playback</string>
+     <string name="player_lyrics_download_success">Lyrics saved for offline playback.</string>

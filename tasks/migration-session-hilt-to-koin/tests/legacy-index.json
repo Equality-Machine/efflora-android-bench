@@ -1,0 +1,277 @@
+{
+ "api": [
+  {
+   "kind": "symbol",
+   "label": "symbol \\bdagger\\.|\\bhiltViewModel\\b|HiltViewModelExtensions|withCreationCallback|HiltWorkerFactory|EntryPoints",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "\\bdagger\\.|\\bhiltViewModel\\b|HiltViewModelExtensions|withCreationCallback|HiltWorkerFactory|EntryPoints"
+  },
+  {
+   "kind": "annotation",
+   "label": "annotation @(HiltAndroidApp|AndroidEntryPoint|HiltViewModel|HiltWorker|AssistedInject|AssistedFactory|Assisted|InstallIn|EntryPoint|Provides|Binds|IntoSet)\\b",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "@(HiltAndroidApp|AndroidEntryPoint|HiltViewModel|HiltWorker|AssistedInject|AssistedFactory|Assisted|InstallIn|EntryPoint|Provides|Binds|IntoSet)\\b"
+  },
+  {
+   "kind": "dependency",
+   "label": "dependency com\\.google\\.dagger|androidx\\.hilt|hilt-android|hilt-compiler|plugins\\.hilt|libs\\.hilt|libs\\.dagger|libs\\.androidx\\.hilt",
+   "paths": [
+    "app/build.gradle.kts",
+    "build.gradle.kts",
+    "gradle/libs.versions.toml"
+   ],
+   "regex": "com\\.google\\.dagger|androidx\\.hilt|hilt-android|hilt-compiler|plugins\\.hilt|libs\\.hilt|libs\\.dagger|libs\\.androidx\\.hilt"
+  }
+ ],
+ "classes": [
+  {
+   "hashes": [
+    "380da9371169fb3c",
+    "5ebe171599df7ba6",
+    "6d61f77780dd652c",
+    "8b68ce2c8ec0bf24",
+    "987b166b8e15eebc",
+    "bd6967c2bfc12e35"
+   ],
+   "kind": "source",
+   "name": "CommunityModule",
+   "path": "app/src/main/java/org/session/libsession/messaging/open_groups/CommunityModule.kt"
+  },
+  {
+   "hashes": [
+    "2e76f65e9191f54f",
+    "44ebe126d247cb53",
+    "6b2ea615f52ecfe0",
+    "7e3df5243d3e56e7"
+   ],
+   "kind": "source",
+   "name": "NetworkModule",
+   "path": "app/src/main/java/org/session/libsession/network/NetworkModule.kt"
+  },
+  {
+   "hashes": [
+    "041cdb188c40eef1",
+    "0e08d7bc732c79cc",
+    "1a4a30bb38bcefc7",
+    "1c50647b6f6e851a",
+    "1cc93bdd11d74fe8",
+    "1e10d0a031828406",
+    "3f2595866abe841d",
+    "48e2bf90d16ac45a",
+    "53e1a018b0041fbe",
+    "5b9516d874c06ecc",
+    "66b44c05cb2b0291",
+    "6f1a97ed1642080c",
+    "7bd9031b62ce0d4f",
+    "7d49b5f1c0fa7e6c",
+    "7f8907655c429832",
+    "8249e441c46a902d",
+    "8ffb87873e867019",
+    "961782a7f3ee0e70",
+    "9d5d30f11a1e8d29",
+    "a0000a1e660b635f",
+    "a6689b5f1e6de4fa",
+    "b3601e85c4a8ce28",
+    "b9a91e6a53190fa3",
+    "c02714579da4ec81",
+    "cd1cface5830590f",
+    "cda9ae43b32ce8ec",
+    "d1a5caa301ef2ba1",
+    "f2c5bcea5c82bd8a",
+    "f4b876330f10d05b"
+   ],
+   "kind": "source",
+   "name": "APIModuleBinding",
+   "path": "app/src/main/java/org/thoughtcrime/securesms/api/ApiModule.kt"
+  },
+  {
+   "hashes": [
+    "0b265d6089e05977",
+    "0f208d8371904ad0",
+    "16b87ca115bbdb24",
+    "26707872fe37677d",
+    "2f05025af3912ecb",
+    "37133e9bb141fc39",
+    "3c8063c62a6cd3e8",
+    "4290adb863a619eb",
+    "620a56750debbdbe",
+    "72c9c013ae98a91f",
+    "77cb5fd84a8d9181",
+    "81e39ea950939123",
+    "8e724157eaa81373",
+    "9df40a27e6d7d424",
+    "9f65d465368e97cb",
+    "c83b92d4940b6945"
+   ],
+   "kind": "source",
+   "name": "AppModule",
+   "path": "app/src/main/java/org/thoughtcrime/securesms/dependencies/AppModule.kt"
+  },
+  {
+   "hashes": [
+    "17c0e135a7c4a3b8",
+    "1b1ff235eefc4a6a",
+    "248ca1ef1d158d61",
+    "6151828cd36439aa",
+    "b975b7c1f30bb5bb",
+    "d0a6df51a31909a4"
+   ],
+   "kind": "source",
+   "name": "DatabaseBindings",
+   "path": "app/src/main/java/org/thoughtcrime/securesms/dependencies/DatabaseBindings.kt"
+  },
+  {
+   "hashes": [
+    "0bb24f9e44e10e43",
+    "170f40ab21fabc28",
+    "22ce6bbd7342ebc1",
+    "32c2145e36a2b3b7",
+    "331e0e57897411cd",
+    "37a69fbf988423d7",
+    "713d0001e87c400c",
+    "71c8428da9cef3b3",
+    "7ee7f80c2d4df554",
+    "80c107e00662c570",
+    "c85dd180d7a98844",
+    "d67d83965b087538",
+    "e82166d08c5354e2",
+    "f3ecd6738bdf55fb",
+    "fa4bf74a6c86add2",
+    "fdf964234915bbb1"
+   ],
+   "kind": "source",
+   "name": "DatabaseComponent",
+   "path": "app/src/main/java/org/thoughtcrime/securesms/dependencies/DatabaseComponent.kt"
+  },
+  {
+   "hashes": [
+    "036519df14f2fd35",
+    "0514e205b31b5f7d",
+    "3ad6a4bb0f108f16",
+    "587b20fb374d3b95",
+    "5e0aaeeb3b449d09",
+    "64fe9a85cdfeb4bd",
+    "6781bbf76bfcba75",
+    "7959652165dab492",
+    "8be9c095241cf1a7",
+    "8c74794c78d9c23a",
+    "8c86751e6f184b7c",
+    "982e32bbe007359a",
+    "9e5e94499d4529ec",
+    "b70d3e3b4ee7cd6e",
+    "c7eac4800f8320b7",
+    "dfb010d9788bb2d2",
+    "f64b1ccbfb5666dd",
+    "fe63d53c7fcd7e3b"
+   ],
+   "kind": "source",
+   "name": "DatabaseModule",
+   "path": "app/src/main/java/org/thoughtcrime/securesms/dependencies/DatabaseModule.kt"
+  },
+  {
+   "hashes": [
+    "2f3d7ee8f97f4c3d",
+    "35008f281fb8a494",
+    "3636400b44d1ff21",
+    "906f8565ecdea0c3"
+   ],
+   "kind": "source",
+   "name": "ManagerScope",
+   "path": "app/src/main/java/org/thoughtcrime/securesms/dependencies/ManagerScope.kt"
+  },
+  {
+   "hashes": [
+    "1515040bd64b05a6",
+    "53bd3e1320dd570b",
+    "a030cc87bf622587"
+   ],
+   "kind": "source",
+   "name": "NetworkModule",
+   "path": "app/src/main/java/org/thoughtcrime/securesms/dependencies/NetworkModule.kt"
+  },
+  {
+   "hashes": [
+    "1f1fb811254616c6",
+    "3e0147a77c1b778c",
+    "70aa1441e3538195",
+    "85ef48dd997c4cfc",
+    "ae17240ff18088dc",
+    "ce31ca0eaec5a35e",
+    "dbffc0b55657d9fd"
+   ],
+   "kind": "source",
+   "name": "NotificationModule",
+   "path": "app/src/main/java/org/thoughtcrime/securesms/notifications/NotificationModule.kt"
+  },
+  {
+   "hashes": [
+    "0f4f4aa2b945f8e7",
+    "a5df71ee3b3840ad",
+    "bd32cc83b4d10d94",
+    "ca89b386f7e8003f",
+    "e0bcb10e52d07a9a"
+   ],
+   "kind": "source",
+   "name": "PreferencesModule",
+   "path": "app/src/main/java/org/thoughtcrime/securesms/preferences/PreferencesModule.kt"
+  },
+  {
+   "hashes": [
+    "313204672a7a3805",
+    "85bf7b31f1e6cebb",
+    "956a2b8bba1fe320",
+    "ddfeebce2fcb3029"
+   ],
+   "kind": "source",
+   "name": "GooglePlayReviewsModule",
+   "path": "app/src/play/kotlin/org/thoughtcrime/securesms/reviews/GooglePlayReviewsModule.kt"
+  }
+ ],
+ "dropped": [
+  {
+   "kind": "import",
+   "label": "import ^\\s*import\\s+(dagger|javax\\.inject|androidx\\.hilt)\\.",
+   "paths": [
+    "app/src"
+   ],
+   "why": "finds nothing on the start"
+  },
+  {
+   "kind": "android_view",
+   "label": "an AndroidView that wraps an old layout, binding or RecyclerView",
+   "paths": [],
+   "why": "the reference still has it: ['app/src/main/java/org/thoughtcrime/securesms/conversation/v2/MessageDetailActivity.kt:212']"
+  }
+ ],
+ "format": "intentgen.legacy-index",
+ "format_version": 1,
+ "left_out": [
+  {
+   "in": "app/src/main/java/org/thoughtcrime/securesms/conversation/ConversationModule.kt",
+   "kept": 0.55,
+   "path": "app/src/main/java/org/thoughtcrime/securesms/coil/CoilModule.kt"
+  }
+ ],
+ "reference_max": 0.25,
+ "scope": [
+  "app/src/main",
+  "app/src/play",
+  "app/src/fdroid",
+  "app/src/website",
+  "app/src/huawei",
+  "app/src/firebaseCommon",
+  "app/src/nonPlayCommon",
+  "app/src/debug",
+  "app/src/nonDebug",
+  "app/src/test",
+  "app/build.gradle.kts",
+  "build.gradle.kts",
+  "gradle/libs.versions.toml"
+ ],
+ "threshold": 0.5,
+ "too_small": 115
+}

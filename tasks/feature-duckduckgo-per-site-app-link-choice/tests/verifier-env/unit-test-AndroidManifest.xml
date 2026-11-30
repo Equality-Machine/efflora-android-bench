@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Verifier's image only: the app's unit-test manifest once Android resources are on the unit-test classpath. The
+     merged unit-test manifest pulls in the same libraries as the app, so it repeats the app manifest's override of
+     their higher minSdk (see app/src/main/AndroidManifest.xml). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-sdk tools:overrideLibrary="androidx.pdf,androidx.pdf.document.service,androidx.pdf.viewer.fragment" />
+
+</manifest>

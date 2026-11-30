@@ -1,0 +1,109 @@
+{
+  "format": "intentgen.start-tests",
+  "format_version": 1,
+  "version": 1,
+  "run": "l006-d8f53e",
+  "commands": {
+    "unit_test": [
+      "./gradlew benchStartUnitTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=FossDebug,Debug --continue --offline --console=plain"
+    ],
+    "android_test": [
+      "./gradlew benchStartAndroidTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=FossDebug,Debug --continue --offline --console=plain -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000"
+    ],
+    "variants": [
+      "FossDebug",
+      "Debug"
+    ]
+  },
+  "passed": 571,
+  "failed": [],
+  "removed": [
+    {
+      "files": [
+        "app/src/androidTest/java/com/futsch1/medtimer/ManualDoseTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test manualDoseUsesSelectedOverviewDate(com.futsch1.medtimer.ManualDoseTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedDebugAndroidTest#Test manualDoseUsesSelectedOverviewDate(com.futsch1.medtimer.ManualDoseTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "app/src/androidTest/java/com/futsch1/medtimer/MedicineHandlingTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test medicineMoveTest(com.futsch1.medtimer.MedicineHandlingTest)",
+        "connectedDebugAndroidTest#Test skippedActionIsUnavailableForRestrictedReminders(com.futsch1.medtimer.MedicineHandlingTest)"
+      ],
+      "why": "taken out by the operator (stop-loss rule 3, supervisor 11-15): 1 of its tests failed in the L1 platform acceptance of v1 while the same package passed them on L0, L2 and in the local grading (flaky on the platform emulator); the whole class is removed, not fixed",
+      "by": "operator"
+    },
+    {
+      "files": [
+        "app/src/androidTest/java/com/futsch1/medtimer/MedicineStockTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test allTaken(com.futsch1.medtimer.MedicineStockTest)",
+        "connectedDebugAndroidTest#Test dailyStockReminderCanBePaused(com.futsch1.medtimer.MedicineStockTest)",
+        "connectedDebugAndroidTest#Test expirationDateTest(com.futsch1.medtimer.MedicineStockTest)",
+        "connectedDebugAndroidTest#Test hiddenMedicineNameInStockReminder(com.futsch1.medtimer.MedicineStockTest)",
+        "connectedDebugAndroidTest#Test invalidReminderInputTest(com.futsch1.medtimer.MedicineStockTest)",
+        "connectedDebugAndroidTest#Test medicineStockTest(com.futsch1.medtimer.MedicineStockTest)",
+        "connectedDebugAndroidTest#Test stockAmountsAndRunOutEstimates(com.futsch1.medtimer.MedicineStockTest)",
+        "connectedDebugAndroidTest#Test stockFollowsEventChangesTest(com.futsch1.medtimer.MedicineStockTest)",
+        "connectedDebugAndroidTest#Test tappingOutOfStockNotificationOpensOverviewOnItsDay(com.futsch1.medtimer.MedicineStockTest)",
+        "connectedDebugAndroidTest#Test undoStockOnDeleteTest(com.futsch1.medtimer.MedicineStockTest)"
+      ],
+      "why": "taken out by the operator (stop-loss rule 3, supervisor 11-15): 5 of its tests failed in the L1 platform acceptance of v1 while the same package passed them on L0, L2 and in the local grading (flaky on the platform emulator); the whole class is removed, not fixed",
+      "by": "operator"
+    },
+    {
+      "files": [
+        "app/src/androidTest/java/com/futsch1/medtimer/NotificationTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test actionOnDismissedNotification(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test alarmTest(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test automaticallyTakenTest(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test bigButtons(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test customSnooze(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test hiddenMedicineName(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test noSkippedButton(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test notificationTest(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test repeatingReminders(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test sameTimeReminders(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test scheduleReminderTest(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test setSnoozeDuration(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test takingCombinedRemindersFromOverviewRemovesNotification(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test tappingNotificationOpensOverviewOnReminderDay(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test tappingNotificationRevealsReminderHiddenByFilterAndScroll(com.futsch1.medtimer.NotificationTest)",
+        "connectedDebugAndroidTest#Test variableAmountBigButton(com.futsch1.medtimer.NotificationTest)"
+      ],
+      "why": "taken out by the operator (stop-loss rule 3, supervisor 11-15): 10 of its tests failed in the L1 platform acceptance of v1 while the same package passed them on L0, L2 and in the local grading (flaky on the platform emulator); the whole class is removed, not fixed",
+      "by": "operator"
+    },
+    {
+      "files": [
+        "app/src/androidTest/java/com/futsch1/medtimer/ReminderTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test activeIntervalReminderTest(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test activeReminderTest(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test cyclicReminderTest(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test deleteLinkedReminderTest(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test deleteReminderTest(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test editReminderTest(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test editingTakenTimeReschedulesContinuousIntervalReminder(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test intervalReminderTest(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test lastAmountStaysAboveKeyboard(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test reminderTypeTest(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test reschedule(com.futsch1.medtimer.ReminderTest)",
+        "connectedDebugAndroidTest#Test weekendMode(com.futsch1.medtimer.ReminderTest)"
+      ],
+      "why": "taken out by the operator (stop-loss rule 3, supervisor 11-15): it uses the constant TEST_MED of the removed NotificationTest.kt, so the androidTest sources no longer compile with it (local v2 image build); the whole class is removed, not fixed",
+      "by": "operator"
+    }
+  ],
+  "at": "2026-11-13T18:51:50Z"
+}

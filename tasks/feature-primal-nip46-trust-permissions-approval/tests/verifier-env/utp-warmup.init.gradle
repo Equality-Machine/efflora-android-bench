@@ -1,0 +1,11 @@
+// Image build only: the instrumented-test runner (UTP) resolves its own configurations when connected tests run,
+// and the image is built without a device; resolve them up front so connected tests work offline.
+allprojects { p ->
+  p.tasks.register('benchResolveTestPlatform') {
+    doLast {
+      p.configurations.findAll { it.name.startsWith('_internal-unified-test-platform') && it.canBeResolved }.each { c ->
+        println "resolved ${c.name}: ${c.resolve().size()} files"
+      }
+    }
+  }
+}

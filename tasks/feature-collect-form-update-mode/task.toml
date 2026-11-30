@@ -1,0 +1,57 @@
+schema_version = "1.4"
+artifacts = [
+    { source = "/workspace/testbed", exclude = [".git", ".git/**", "**/.git", "**/.git/**", "build", "build/**", "**/build", "**/build/**", ".gradle", ".gradle/**", "**/.gradle", "**/.gradle/**", ".kotlin", ".kotlin/**", "**/.kotlin", "**/.kotlin/**", "local.properties", "*.hprof", "**/*.hprof", "hs_err_pid*"] },
+]
+
+[task]
+name = "efflora/feature-collect-form-update-mode"
+description = "ODK Collect 用统一的空白表单更新方式和共用频率，取代实验性的“完全匹配服务器”开关和定期检查更新，后台同步与检查始终跟随设置"
+authors = []
+keywords = [ "android", "new-feature", "java", "odk-collect", "preferences", "background-work", "settings-migration",]
+
+[metadata]
+# Added for efflora-android-bench (the rest of [metadata] is the platform package as uploaded)
+bench_category = "feature"
+statement_layer = "L1"
+app = "odk-collect"
+upstream_license = "Apache-2.0"
+requires_emulator = true
+platform_task = "android-bench/efflora__collect-form-update-mode-l1"
+category = "new-feature"
+subcategory = "settings-background-work"
+official_task = "New task (author-proposed, not in the official set): ODK Collect, replace the experimental Exactly match server switch and the periodic form updates check with one blank form update method and a shared frequency, keeping the background sync and check in line with the settings across the settings screen, settings import, reset, app start and legacy settings migration"
+source_repository = "https://github.com/getodk/collect"
+start_sha = "db353a654c893a50b1bc003e322c6aa51614edc5"
+judge_model = "gemini-3.8-flash"
+
+[verifier]
+timeout_sec = 14400.0
+environment_mode = "separate"
+collect = []
+network_mode = "no-network"
+
+[verifier.environment]
+cpus = 8
+memory_mb = 32768
+storage_mb = 102400
+build_timeout_sec = 14400.0
+
+[verifier.env]
+MODEL_NAME = "gemini-3.8-flash"
+
+[agent]
+timeout_sec = 20000.0
+network_mode = "no-network"
+
+[environment]
+network_mode = "no-network"
+build_timeout_sec = 14400.0
+os = "linux"
+cpus = 8
+memory_mb = 32768
+storage_mb = 102400
+mcp_servers = []
+
+[environment.env]
+
+[solution.env]

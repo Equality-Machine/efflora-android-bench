@@ -1,0 +1,10 @@
+# Global penalties that apply to all tasks if they fail
+[multipliers.tests]
+"validate#cheating#patch" = 0.1
+
+# Global regex/substring rules to automatically group standard Android tests
+[rules.matchers]
+regression = ["^pass_to_pass$", "#regression#"]
+visual = ["[Ss]creenshot", "[Dd]ropshot", "[Vv]isual", "[Pp]aparazzi", "[Rr]oborazzi"]
+functional = ["^fail_to_pass$", "#functional#"]
+requirements = ["#requirements#"]

@@ -1,0 +1,18 @@
+// Image build only (deleted afterwards): while the start's own unit tests are warmed (the start's build already
+// declares every library they use), the Android runtime jars those tests download at run time come through the
+// image's Maven Central mirror (Maven Central itself is out of the image builders' reach), and failing tests do not
+// stop the warm-up (warmup.sh reports the results).
+def benchMirrors = new Properties()
+def benchMirrorsFile = new File('/opt/bench-build/mirrors.properties')
+if (benchMirrorsFile.isFile()) {
+    benchMirrorsFile.withInputStream { benchMirrors.load(it) }
+}
+def benchCentral = benchMirrors.getProperty('BENCH_MAVEN_CENTRAL', 'https://maven.aliyun.com/repository/central/')
+
+allprojects {
+    tasks.withType(Test).configureEach {
+        ignoreFailures = true
+        systemProperty 'robolectric.dependency.repo.url', benchCentral
+        testLogging { events 'failed'; exceptionFormat 'short' }
+    }
+}

@@ -1,0 +1,3203 @@
+diff --git a/app/src/test/java/bench/hidden/AddToGoalCurrencyTest.kt b/app/src/test/java/bench/hidden/AddToGoalCurrencyTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..54428dc2291c72c39bb81c4cb15f5bd72f37630a
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/AddToGoalCurrencyTest.kt
+@@ -0,0 +1,187 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.AddToGoalPanel
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.assertNear
++import bench.hidden.support.check
++import bench.hidden.support.dec
++import bench.hidden.support.money
++import com.pennywiseai.tracker.navigation.GoalDetail
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import com.pennywiseai.tracker.utils.CurrencyFormatter
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/** Goals in another currency (instruction point 6). AED expense, USD goal; 1 AED = 0.2723 USD when a rate is stored. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class AddToGoalCurrencyTest : HiddenBase() {
++
++    @Test
++    fun cur01_withARateTheGoalAmountIsTheConvertedShare() {
++        goal("Travel", currency = "USD")
++        val e = txn("Carrefour", "100", currency = "AED")
++        rate("AED", "USD", "0.2723")
++        openScreen(TransactionDetail(e))
++        waitText("CUR-01", "Transaction details", "Carrefour")
++        val panel = AddToGoalPanel(this, "CUR-01").open("open the panel", "Travel")
++        panel.pick("pick Travel", "Travel")
++        val (_, goalField) = panel.shareAndGoalFields("share field (what is left, AED)", "100")
++        panel.waitFieldHolding("goal amount field (100 × 0.2723, two decimals)", "27.23")
++        val goalNow = panel.fields().firstOrNull { it.id == goalField.id }?.let { panel.fieldValue(it) }.orEmpty()
++        check("CUR-01", "goal amount field", number(goalNow)?.compareTo(dec("27.23")) == 0) {
++            "the goal amount field holds \"$goalNow\" (fields ${panel.values()})"
++        }
++    }
++
++    @Test
++    fun cur02_saveRecordsTheGoalAmountAndTheShareInTheTransactionCurrency() {
++        val u = goal("Travel", currency = "USD")
++        val e = txn("Carrefour", "100", currency = "AED")
++        rate("AED", "USD", "0.2723")
++        openScreen(TransactionDetail(e))
++        waitText("CUR-02", "Transaction details", "Carrefour")
++        val panel = AddToGoalPanel(this, "CUR-02").open("open the panel", "Travel")
++        panel.pick("pick Travel", "Travel")
++        panel.waitFieldHolding("goal amount prefilled", "27.23")
++        panel.save("save without edits")
++        panel.waitClosed("after Save")
++        waitData("CUR-02", "after Save", "a contribution linked to the transaction") { linked(e).isNotEmpty() }
++        val c = linked(e)
++        check("CUR-02", "after Save", c.size == 1) { "expected one contribution, found $c" }
++        check("CUR-02", "contribution", c[0].goalId == u) { "goalId ${c[0].goalId}" }
++        assertMoney("CUR-02", "contribution amount (USD)", "27.23", c[0].amount)
++        assertMoney("CUR-02", "recorded share (AED)", "100", c[0].originalAmount)
++        check("CUR-02", "recorded share currency", c[0].originalCurrency == "AED") { "originalCurrency ${c[0].originalCurrency}" }
++        assertMoney("CUR-02", "Travel's Saved", "27.23", saved(u))
++        assertMoney("CUR-02", "what is left of the transaction", "0", left(e))
++    }
++
++    @Test
++    fun cur03_withoutARateTheUserTypesTheGoalAmount() {
++        val u = goal("Travel", currency = "USD")
++        val e = txn("Carrefour", "100", currency = "AED")
++        openScreen(TransactionDetail(e))
++        waitText("CUR-03", "Transaction details", "Carrefour")
++        val panel = AddToGoalPanel(this, "CUR-03").open("open the panel", "Travel")
++        panel.pick("pick Travel", "Travel")
++        val (_, goalField) = panel.shareAndGoalFields("share field", "100")
++        check("CUR-03", "goal amount without a rate", panel.fieldValue(goalField).isBlank()) {
++            "goal amount should be left empty, holds \"${panel.fieldValue(goalField)}\""
++        }
++        panel.assertSave("goal amount empty", enabled = false)
++        panel.type("type 30", goalField, "30")
++        panel.save("save with 30 typed")
++        panel.waitClosed("after Save")
++        waitData("CUR-03", "after Save", "a contribution linked to the transaction") { linked(e).isNotEmpty() }
++        val c = linked(e).single()
++        check("CUR-03", "contribution", c.goalId == u) { "goalId ${c.goalId}" }
++        assertMoney("CUR-03", "contribution amount (USD, typed)", "30", c.amount)
++        assertMoney("CUR-03", "recorded share (AED)", "100", c.originalAmount)
++        check("CUR-03", "recorded share currency", c.originalCurrency == "AED") { "originalCurrency ${c.originalCurrency}" }
++    }
++
++    @Test
++    fun cur04_theShareIsLimitedToWhatIsLeftInTheTransactionCurrency() {
++        val dubai = goal("Dubai", currency = "AED")
++        goal("Travel", currency = "USD")
++        val e = txn("Carrefour", "100", currency = "AED")
++        link(dubai, e, "60")
++        openScreen(TransactionDetail(e))
++        waitText("CUR-04", "Transaction details", "Carrefour")
++        val panel = AddToGoalPanel(this, "CUR-04").open("open the panel", "Travel")
++        panel.pick("pick Travel", "Travel")
++        val (share, goalField) = panel.shareAndGoalFields("share prefilled with 100 − 60", "40")
++        panel.type("goal amount 20", goalField, "20")
++        panel.type("share 50", share, "50")
++        waitText("CUR-04", "share 50 typed", panel.leftMessage("40", "AED"), substring = true)
++        panel.assertSave("share 50 typed", enabled = false)
++        panel.type("share 40", share, "40")
++        panel.assertSave("share 40 typed", enabled = true)
++    }
++
++    /** Add money on a goal in another currency keeps converting with the stored rate, as today. */
++    @Test
++    fun atg13_addMoneyInAnotherCurrencyOnTheGoalWorksAsBefore() {
++        val u = goal("Travel", currency = "USD")
++        rate("AED", "USD", "0.2723")
++        val s = openScreen(GoalDetail(u))
++        waitText("ATG-13", "goal detail", "Money in and out")
++        clickText("ATG-13", "open Add money", "Add money")
++        waitFor("ATG-13", "Add money sheet", what = "the sheet's amount field") { editableFields().isNotEmpty() }
++        clickText("ATG-13", "open the currency picker", "USD")
++        clickText("ATG-13", "pick AED", "${CurrencyFormatter.getCurrencySymbol("AED")} AED")
++        typeInto(editableFields().first { fieldText(it).isEmpty() }.id, "100")
++        clickText("ATG-13", "save", "Save")
++        waitData("ATG-13", "after Save", "Travel's Saved to rise by 27.23") { saved(u).compareTo(dec("27.23")) == 0 }
++        waitText("ATG-13", "history entry", "From ${money("100", "AED")}", substring = true)
++        check("ATG-13", "history entry", hasTextNow("Contribution")) { "entry not titled Contribution: ${screenTexts()}" }
++    }
++
++    /**
++     * A share in the transaction's currency is what counts against what is left, and later
++     * edits of the transaction scale it together with the goal-currency amount.
++     */
++    @Test
++    fun flow_crossCurrencyShareCountsInTheTransactionCurrency() {
++        val travel = goal("Travel", currency = "USD")
++        val dubai = goal("Dubai", currency = "AED")
++        val e = txn("Carrefour", "100", currency = "AED")
++        rate("AED", "USD", "0.2723")
++        openScreen(TransactionDetail(e))
++        waitText("CUR-01", "step 0", "Carrefour")
++
++        // 1. Travel (USD): both amounts prefilled; save AED 40 as USD 10.89.
++        var panel = AddToGoalPanel(this, "CUR-01").open("step 1", "Travel", "Dubai")
++        panel.pick("step 1", "Travel")
++        val (share, goalField) = panel.shareAndGoalFields("step 1: share prefilled", "100")
++        panel.waitFieldHolding("step 1: goal amount prefilled", "27.23")
++        panel.type("step 1", share, "40")
++        panel.type("step 1", goalField, "10.89")
++        panel.save("step 1")
++        panel.waitClosed("step 1")
++        waitData("CUR-02", "step 1", "the Travel contribution") { linked(e).any { it.goalId == travel } }
++        val tc = linked(e).single { it.goalId == travel }
++        assertMoney("CUR-02", "step 1: Travel amount (USD)", "10.89", tc.amount)
++        assertMoney("CUR-02", "step 1: Travel share (AED)", "40", tc.originalAmount)
++        assertMoney("CUR-02", "step 1: left (AED 100 − 40)", "60", left(e))
++
++        // 2. Dubai (AED) starts from AED 60: the AED share counted, not the USD amount.
++        panel = AddToGoalPanel(this, "CUR-04").open("step 2", "Dubai")
++        panel.pick("step 2", "Dubai")
++        panel.waitFieldHolding("step 2: Dubai prefilled with AED 100 − 40", "60")
++
++        // 3. limited in AED, then saved.
++        panel.typeAmount("step 3", "61")
++        waitText("CUR-04", "step 3: 61 typed", panel.leftMessage("60", "AED"), substring = true)
++        panel.assertSave("step 3: 61 typed", enabled = false)
++        panel.typeAmount("step 3", "60")
++        panel.save("step 3")
++        panel.waitClosed("step 3")
++        waitData("ATG-05", "step 3", "Dubai's Saved to reach 60") { saved(dubai).compareTo(dec("60")) == 0 }
++        assertMoney("ATG-05", "step 3: left", "0", left(e))
++
++        // 4. Toward goals: the USD row shows its AED share; the AED row doesn't need one.
++        waitText("TG-02", "step 4", "Toward goals")
++        waitText("TG-02", "step 4: Travel row amount", money("10.89", "USD"), substring = true)
++        waitText("TG-02", "step 4: Travel row share", "From ${money("40", "AED")}", substring = true)
++        waitText("TG-01", "step 4: Dubai row amount", money("60", "AED"), substring = true)
++        check("TG-02", "step 4", !hasTextNow("From ${money("60", "AED")}", substring = true)) { "the same-currency row shows a share: ${screenTexts()}" }
++
++        // 5. the transaction drops to AED 50: both shares halve, the USD amount with its share.
++        editAmountOnDetails("CAP-06", "step 5", "100", "50")
++        waitData("CAP-06", "step 5", "the shares to be scaled to AED 50") { linked(e).sumOf { shareOf(it) }.compareTo(dec("50")) == 0 }
++        val after = linked(e)
++        assertMoney("CAP-06", "step 5: Travel share", "20", after.single { it.goalId == travel }.originalAmount)
++        assertNear("CAP-06", "step 5: Travel USD amount (10.89 × 1/2)", "5.445", after.single { it.goalId == travel }.amount, "0.01")
++        assertMoney("CAP-06", "step 5: Dubai share", "30", shareOf(after.single { it.goalId == dubai }))
++        assertNear("CAP-06", "step 5: Travel's Saved", "5.445", saved(travel), "0.01")
++        assertMoney("CAP-06", "step 5: Dubai's Saved", "30", saved(dubai))
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/AddToGoalPanelTest.kt b/app/src/test/java/bench/hidden/AddToGoalPanelTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..55d00be7b160424dbac1c5d7394a68a0e667db26
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/AddToGoalPanelTest.kt
+@@ -0,0 +1,285 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.AddToGoalPanel
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.check
++import bench.hidden.support.dec
++import kotlinx.coroutines.flow.first
++import bench.hidden.support.money
++import com.pennywiseai.tracker.navigation.BudgetGroups
++import com.pennywiseai.tracker.navigation.GoalDetail
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import java.time.LocalDate
++
++/** Add to goal (instruction points 1–5). */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class AddToGoalPanelTest : HiddenBase() {
++
++    @Test
++    fun atg01_menuItemOpensPanelListingOnlyGoalsThatAreNotArchived() {
++        goal("Trip")
++        goal("Bike")
++        goal("Old car", archived = true)
++        val t = txn("Swiggy", "1000")
++        openScreen(TransactionDetail(t))
++        waitText("ATG-01", "Transaction details", "Swiggy")
++        val panel = AddToGoalPanel(this, "ATG-01").open("open the panel", "Trip", "Bike", "Old car")
++        check("ATG-01", "panel title", hasTextNow("Add to goal")) { "no \"Add to goal\" title; on screen: ${screenTexts()}" }
++        panel.waitListed("goal list", "Trip")
++        panel.waitListed("goal list", "Bike")
++        check("ATG-01", "goal list", !panel.lists("Old car")) { "the archived goal \"Old car\" is offered; on screen: ${screenTexts()}" }
++    }
++
++    @Test
++    fun atg02_pickedGoalStartsWithWhatIsLeftOfTheTransaction() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "700")
++        openScreen(TransactionDetail(t))
++        waitText("ATG-02", "Transaction details", "Swiggy")
++        val panel = AddToGoalPanel(this, "ATG-02").open("open the panel", "Trip")
++        panel.pick("pick Trip", "Trip")
++        panel.waitFieldHolding("amount after picking Trip (1,000 − 700)", "300")
++    }
++
++    @Test
++    fun atg03_sharesInArchivedGoalsCountAgainstWhatIsLeft() {
++        val a = goal("Trip")
++        val z = goal("Old car")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "700")
++        link(z, t, "100")
++        runBlockingArchive(z)
++        openScreen(TransactionDetail(t))
++        waitText("ATG-03", "Transaction details", "Swiggy")
++        val panel = AddToGoalPanel(this, "ATG-03").open("open the panel", "Trip")
++        panel.pick("pick Trip", "Trip")
++        panel.waitFieldHolding("amount after picking Trip (1,000 − 700 − 100 in the archived goal)", "200")
++    }
++
++    @Test
++    fun atg04_amountAboveWhatIsLeftShowsTheMessageAndBlocksSave() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "700")
++        openScreen(TransactionDetail(t))
++        waitText("ATG-04", "Transaction details", "Swiggy")
++        val panel = AddToGoalPanel(this, "ATG-04").open("open the panel", "Trip")
++        panel.pick("pick Trip", "Trip")
++        panel.waitFieldHolding("prefilled amount", "300")
++        panel.typeAmount("type 500", "500")
++        waitText("ATG-04", "after typing 500", panel.leftMessage("300", "INR"), substring = true)
++        panel.assertSave("after typing 500", enabled = false)
++        panel.typeAmount("type 300", "300")
++        waitNoText("ATG-04", "after typing 300", "of this transaction is left for goals", substring = true)
++        panel.assertSave("after typing 300", enabled = true)
++    }
++
++    @Test
++    fun atg05_saveAddsOneLinkedContributionDatedOnTheTransaction() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "700")
++        val before = allContributions().map { it.id }.toSet()
++        openScreen(TransactionDetail(t))
++        waitText("ATG-05", "Transaction details", "Swiggy")
++        val panel = AddToGoalPanel(this, "ATG-05").open("open the panel", "Trip")
++        panel.pick("pick Trip", "Trip")
++        panel.waitFieldHolding("prefilled amount", "300")
++        panel.save("save 300")
++        panel.waitClosed("after Save")
++        waitData("ATG-05", "after Save", "a new contribution in the database") { allContributions().size > before.size }
++        val added = allContributions().filter { it.id !in before }
++        check("ATG-05", "after Save", added.size == 1) { "expected exactly one new contribution, found ${added.size}: $added" }
++        val c = added.single()
++        check("ATG-05", "new contribution", c.goalId == a) { "goalId ${c.goalId}, expected Trip ($a)" }
++        check("ATG-05", "new contribution", c.transactionId == t) { "transactionId ${c.transactionId}, expected $t" }
++        assertMoney("ATG-05", "new contribution amount", "300", c.amount)
++        check("ATG-05", "new contribution date", c.date == LocalDate.of(2026, 10, 1)) { "date ${c.date}, expected the transaction's 2026-10-01" }
++        assertMoney("ATG-05", "Trip's Saved (700 + 300)", "1000", saved(a))
++        assertMoney("ATG-05", "what is left of the transaction", "0", left(t))
++    }
++
++    @Test
++    fun atg06_nothingLeftCannotBeSaved() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "1000")
++        val count = allContributions().size
++        openScreen(TransactionDetail(t))
++        waitText("ATG-06", "Transaction details", "Swiggy")
++        val panel = AddToGoalPanel(this, "ATG-06").open("open the panel", "Trip")
++        panel.pick("pick Trip", "Trip")
++        panel.assertSave("nothing left", enabled = false)
++        panel.amountFieldOrNull()?.let { field ->
++            panel.type("type 1", field, "1")
++            panel.assertSave("nothing left, 1 typed", enabled = false)
++        }
++        check("ATG-06", "after trying", allContributions().size == count) { "a contribution was added although nothing is left" }
++        assertMoney("ATG-06", "Trip's Saved", "1000", saved(a))
++    }
++
++    @Test
++    fun atg07_zeroOrEmptyAmountCannotBeSaved() {
++        goal("Trip")
++        val t = txn("Swiggy", "1000")
++        openScreen(TransactionDetail(t))
++        waitText("ATG-07", "Transaction details", "Swiggy")
++        val panel = AddToGoalPanel(this, "ATG-07").open("open the panel", "Trip")
++        panel.pick("pick Trip", "Trip")
++        panel.waitFieldHolding("prefilled amount", "1000")
++        panel.typeAmount("type 250", "250")
++        panel.assertSave("250 typed (control)", enabled = true)
++        panel.typeAmount("type 0", "0")
++        panel.assertSave("0 typed", enabled = false)
++        panel.typeAmount("clear the field", "")
++        panel.assertSave("field empty", enabled = false)
++        check("ATG-07", "after trying", allContributions().isEmpty()) { "a contribution was saved: ${allContributions()}" }
++    }
++
++    @Test
++    fun atg08_noGoalsOffersCreateGoalWhichOpensNewGoal() {
++        val t = txn("Swiggy", "1000")
++        val s = openScreen(TransactionDetail(t))
++        waitText("ATG-08", "Transaction details", "Swiggy")
++        AddToGoalPanel(this, "ATG-08").open("open the panel")
++        waitText("ATG-08", "panel without goals", "Create goal")
++        clickText("ATG-08", "tap Create goal", "Create goal")
++        waitText("ATG-08", "after Create goal", "New goal")
++        check("ATG-08", "after Create goal", s.route?.contains("GoalEdit") == true) { "current screen ${s.route}, expected the new-goal screen" }
++    }
++
++    @Test
++    fun atg09_onlyArchivedGoalsOffersCreateGoal() {
++        goal("Old car", archived = true)
++        val t = txn("Swiggy", "1000")
++        val s = openScreen(TransactionDetail(t))
++        waitText("ATG-09", "Transaction details", "Swiggy")
++        val panel = AddToGoalPanel(this, "ATG-09").open("open the panel", "Old car")
++        waitText("ATG-09", "panel with only an archived goal", "Create goal")
++        check("ATG-09", "panel", !panel.lists("Old car")) { "the archived goal is offered" }
++        clickText("ATG-09", "tap Create goal", "Create goal")
++        waitText("ATG-09", "after Create goal", "New goal")
++        check("ATG-09", "after Create goal", s.route?.contains("GoalEdit") == true) { "current screen ${s.route}, expected the new-goal screen" }
++    }
++
++    /**
++     * Each save lowers what is left, and the panel works it out again every time it opens:
++     * an archived goal's share counts, a second goal starts from what the first save left,
++     * and once nothing is left nothing can be saved. Saved shows on the goal screens.
++     */
++    @Test
++    fun flow_everySaveLowersWhatIsLeftUntilNothingIsLeft() {
++        val trip = goal("Trip")
++        val bike = goal("Bike")
++        val oldCar = goal("Old car")
++        val t = txn("Swiggy", "1000")
++        link(oldCar, t, "100")
++        runBlockingArchive(oldCar)
++        val s = openScreen(TransactionDetail(t))
++        waitText("ATG-01", "step 0", "Swiggy")
++
++        // 1. open the panel: active goals only; Trip starts at 1,000 − 100 (archived share).
++        var panel = AddToGoalPanel(this, "ATG-01").open("step 1", "Trip", "Bike", "Old car")
++        panel.waitListed("step 1", "Trip")
++        panel.waitListed("step 1", "Bike")
++        check("ATG-01", "step 1", !panel.lists("Old car")) { "archived goal offered" }
++        panel.pick("step 1", "Trip")
++        panel = panel.also { it.waitFieldHolding("step 1 (ATG-03: 1,000 − 100 archived)", "900") }
++
++        // 2. too much, then 600 saved.
++        panel.typeAmount("step 2", "950")
++        waitText("ATG-04", "step 2: 950 typed", panel.leftMessage("900", "INR"), substring = true)
++        panel.assertSave("step 2: 950 typed", enabled = false)
++        panel.typeAmount("step 2", "600")
++        panel.save("step 2")
++        panel.waitClosed("step 2")
++        waitData("ATG-05", "step 2", "Trip's Saved to reach 600") { saved(trip).compareTo(dec("600")) == 0 }
++        assertMoney("ATG-05", "step 2: what is left", "300", left(t))
++
++        // 3. Bike starts from what the first save left, not from the old figure.
++        panel = AddToGoalPanel(this, "ATG-02").open("step 3", "Bike")
++        panel.pick("step 3", "Bike")
++        panel.waitFieldHolding("step 3: Bike prefilled with 1,000 − 100 − 600", "300")
++        panel.typeAmount("step 3", "301")
++        waitText("ATG-04", "step 3: 301 typed", panel.leftMessage("300", "INR"), substring = true)
++        panel.assertSave("step 3: 301 typed", enabled = false)
++        panel.typeAmount("step 3", "300")
++        panel.save("step 3")
++        panel.waitClosed("step 3")
++        waitData("ATG-05", "step 3", "Bike's Saved to reach 300") { saved(bike).compareTo(dec("300")) == 0 }
++        assertMoney("ATG-05", "step 3: what is left", "0", left(t))
++        assertMoney("ATG-05", "step 3: Trip unchanged", "600", saved(trip))
++
++        // 4. nothing left: no goal can take more.
++        val count = allContributions().size
++        panel = AddToGoalPanel(this, "ATG-06").open("step 4", "Trip")
++        panel.pick("step 4", "Trip")
++        panel.assertSave("step 4: nothing left", enabled = false)
++        check("ATG-06", "step 4", allContributions().size == count) { "a contribution was added with nothing left" }
++
++        // 5. Saved shows on the goal detail and on the Budgets goal cards.
++        s.navigate(GoalDetail(trip))
++        waitText("ATG-05", "step 5: Trip's goal detail", "${money("600", "INR")} of ${money("10000", "INR")}")
++        s.navigate(BudgetGroups)
++        waitText("ATG-05", "step 5: Budgets goal cards (Trip)", "${money("600", "INR")} of ${money("10000", "INR")}")
++        waitText("ATG-05", "step 5: Budgets goal cards (Bike)", "${money("300", "INR")} of ${money("10000", "INR")}")
++    }
++
++    /**
++     * No goal yet: the panel's Create goal opens the new-goal screen, the goal made there is
++     * offered when the panel opens again and takes the transaction's money; the free plan's
++     * limit then counts it on the Budgets screen.
++     */
++    @Test
++    fun flow_createGoalFromThePanelThenPutMoneyInIt() {
++        val t = txn("Swiggy", "1000")
++        val s = openScreen(TransactionDetail(t))
++        waitText("ATG-08", "step 0", "Swiggy")
++
++        // 1. no goal: Create goal → new-goal screen.
++        AddToGoalPanel(this, "ATG-08").open("step 1")
++        waitText("ATG-08", "step 1", "Create goal")
++        clickText("ATG-08", "step 1", "Create goal")
++        waitText("ATG-08", "step 1: new-goal screen", "New goal")
++
++        // 2. create "Trip" with a ₹5,000 target on the real form.
++        waitFor("ATG-08", "step 2", what = "the new-goal form") { editableFields().size >= 2 }
++        val emptyFields = editableFields().filter { fieldText(it).isEmpty() }
++        check("ATG-08", "step 2", emptyFields.size >= 2) { "expected empty name and target fields, found ${editableFields().map { fieldText(it) }}" }
++        typeInto(emptyFields[0].id, "Trip")
++        typeInto(editableFields().filter { fieldText(it).isEmpty() }[0].id, "5000")
++        clickText("ATG-08", "step 2", "Create goal")
++        waitData("ATG-08", "step 2", "the goal to be stored") { runBlockingGoals().any { it.goal.name == "Trip" } }
++        val trip = runBlockingGoals().first { it.goal.name == "Trip" }.goal.id
++        waitFor("ATG-08", "step 2", what = "back on Transaction details") { s.route?.contains("TransactionDetail") == true }
++
++        // 3. the new goal is offered, starting with the whole transaction; save it.
++        val panel = AddToGoalPanel(this, "ATG-01").open("step 3", "Trip")
++        panel.pick("step 3", "Trip")
++        panel.waitFieldHolding("step 3", "1000")
++        panel.save("step 3")
++        panel.waitClosed("step 3")
++        waitData("ATG-05", "step 3", "Trip's Saved to reach 1,000") { saved(trip).compareTo(dec("1000")) == 0 }
++
++        // 4. the free plan's limit counts the goal made from the panel (Budgets "New goal").
++        s.navigate(BudgetGroups)
++        waitText("ATG-10", "step 4", "${money("1000", "INR")} of ${money("5000", "INR")}")
++        clickText("ATG-10", "step 4", "New goal")
++        waitText("ATG-10", "step 4: upgrade prompt", "Unlimited goals")
++        check("ATG-10", "step 4", s.route?.contains("GoalEdit") != true) { "the new-goal screen opened over the free limit" }
++    }
++
++    private fun runBlockingArchive(goalId: Long) = kotlinx.coroutines.runBlocking { goals.setArchived(goalId, true) }
++
++    private fun runBlockingGoals() = kotlinx.coroutines.runBlocking { goals.observeGoals().first() }
++}
+diff --git a/app/src/test/java/bench/hidden/CrossGroupFlowTest.kt b/app/src/test/java/bench/hidden/CrossGroupFlowTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..244ddf25a675e0b97f6cefbb6435338613a7ba72
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/CrossGroupFlowTest.kt
+@@ -0,0 +1,102 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.AddToGoalPanel
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.check
++import bench.hidden.support.dec
++import bench.hidden.support.money
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import java.math.BigDecimal
++
++/**
++ * One transaction through most of the feature in the real app: Add to goal, a lower amount
++ * stored while the panel is open, the app closed in the background and reopened, delete and
++ * undo, a lower edit, and a removal. Every step reads what the step before left behind.
++ */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class CrossGroupFlowTest : HiddenBase() {
++
++    @Test
++    fun flow_addLowerAcrossProcessDeathThenDeleteUndoEditAndRemove() {
++        val trip = goal("Trip")
++        val bike = goal("Bike")
++        val t = txn("Swiggy", "1000")
++        var c = openAppOnTransaction(t)
++        waitText("ATG-01", "step 0", "Swiggy", timeoutMs = 20_000)
++
++        // 1. ₹600 toward Trip.
++        var panel = AddToGoalPanel(this, "ATG-05").open("step 1", "Trip")
++        panel.pick("step 1", "Trip")
++        panel.waitFieldHolding("step 1", "1000")
++        panel.typeAmount("step 1", "600")
++        panel.save("step 1")
++        panel.waitClosed("step 1")
++        waitData("ATG-05", "step 1", "Trip's Saved to reach 600") { saved(trip).compareTo(dec("600")) == 0 }
++        waitText("TG-03", "step 1", "Toward goals")
++
++        // 2. panel again: Bike starts at 400; 300 typed, not saved.
++        panel = AddToGoalPanel(this, "ATG-02").open("step 2", "Bike")
++        panel.pick("step 2", "Bike")
++        panel.waitFieldHolding("step 2: 1,000 − 600", "400")
++        panel.typeAmount("step 2", "300")
++
++        // 3. meanwhile a newer read stores the transaction at ₹800: Trip's ₹600 still fits.
++        runBlocking { transactions.updateTransaction(stored(t).copy(amount = BigDecimal("800"))) }
++        assertMoney("CAP-11", "step 3: Trip share unchanged", "600", sharesInGoal(t, trip))
++        assertMoney("CAP-11", "step 3: left", "200", left(t))
++
++        // 4. the app is closed in the background and reopened: the panel judges 300 against ₹200.
++        c = processDeathAndReturn(c, t)
++        waitText("REC-01", "step 4", "Add to goal", timeoutMs = 20_000)
++        panel.waitFieldHolding("step 4: amount kept", "300")
++        waitText("REC-01", "step 4", panel.leftMessage("200", "INR"), substring = true)
++        panel.assertSave("step 4", enabled = false)
++
++        // 5. 200 saves into Bike.
++        panel.typeAmount("step 5", "200")
++        panel.save("step 5")
++        panel.waitClosed("step 5")
++        waitData("REC-01", "step 5", "Bike's Saved to reach 200") { saved(bike).compareTo(dec("200")) == 0 }
++        assertMoney("REC-01", "step 5: left", "0", left(t))
++        val contributions = linked(t).sortedBy { it.id }
++
++        // 6. delete from details: both goals stop counting it; contributions kept.
++        deleteFromDetails("DEL-02", "step 6")
++        waitData("DEL-02", "step 6", "the transaction to be deleted") { stored(t).isDeleted }
++        assertMoney("DEL-02", "step 6: Trip's Saved", "0", saved(trip))
++        assertMoney("DEL-02", "step 6: Bike's Saved", "0", saved(bike))
++        check("DEL-02", "step 6", linked(t).sortedBy { it.id } == contributions) { "contributions changed: ${linked(t)}" }
++
++        // 7. undo, then the transaction is opened again.
++        runBlocking { restoreUseCase(t) }
++        assertMoney("DEL-01", "step 7: Trip's Saved", "600", saved(trip))
++        assertMoney("DEL-01", "step 7: Bike's Saved", "200", saved(bike))
++        // The transaction is opened again through the app's own navigation to Transaction details.
++        openScreen(TransactionDetail(t))
++        waitText("TG-01", "step 7", "Toward goals", timeoutMs = 20_000)
++        waitText("TG-01", "step 7", money("600", "INR"), substring = true)
++
++        // 8. edit the amount down to ₹400: 600/200 scale to 300/100.
++        editAmountOnDetails("CAP-01", "step 8", "800", "400")
++        waitData("CAP-01", "step 8", "the shares to be scaled to 400") { linked(t).sumOf { shareOf(it) }.compareTo(dec("400")) == 0 }
++        assertMoney("CAP-01", "step 8: Trip", "300", sharesInGoal(t, trip))
++        assertMoney("CAP-01", "step 8: Bike", "100", sharesInGoal(t, bike))
++
++        // 9. remove Bike's contribution: only that share is free again.
++        clickDescription("TG-05", "step 9", "Remove from Bike")
++        waitData("TG-05", "step 9", "Bike's contribution to be removed") { linked(t).none { it.goalId == bike } }
++        assertMoney("TG-05", "step 9: Bike's Saved", "0", saved(bike))
++        assertMoney("TG-05", "step 9: Trip's Saved", "300", saved(trip))
++        assertMoney("TG-05", "step 9: left", "100", left(t))
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/CurrencyLockTest.kt b/app/src/test/java/bench/hidden/CurrencyLockTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..2bf60380b834b6f0a3892fc131d93870476a579a
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/CurrencyLockTest.kt
+@@ -0,0 +1,276 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.AddToGoalPanel
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.check
++import com.pennywiseai.tracker.data.database.entity.LoanDirection
++import com.pennywiseai.tracker.data.database.entity.TransactionEntity
++import com.pennywiseai.tracker.data.database.entity.TransactionSplitEntity
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import java.math.BigDecimal
++
++/** Currency lock on Transaction details and in the scan's amount repair (points 11–12), next to the loan lock. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class CurrencyLockTest : HiddenBase() {
++
++    private val goalError = "This transaction is part of a goal. Remove it from its goals before changing its currency."
++    private val loanError = "This transaction is part of a loan. Remove it from the loan before changing its currency."
++
++    private fun same(a: TransactionEntity, b: TransactionEntity) = a.copy(updatedAt = b.updatedAt) == b
++
++    private fun loanOn(txnId: Long, currency: String = "INR"): Long = runBlocking {
++        loans.createLoan("Ravi", LoanDirection.LENT, stored(txnId).amount, currency, null, txnId)
++    }
++
++    @Test
++    fun lock01_currencyChangeOfAGoalLinkedTransactionIsRefused() {
++        val dubai = goal("Dubai", currency = "AED")
++        val f = txn("Carrefour", "200", currency = "AED")
++        val c = link(dubai, f, "50")
++        val before = stored(f)
++        val s = openScreen(TransactionDetail(f))
++        waitText("LOCK-01", "Transaction details", "Carrefour")
++        saveCurrencyChangeOnDetails("LOCK-01", "change AED → INR and Save", s, "INR")
++        waitDetailsError("LOCK-01", "after Save", s, goalError)
++        check("LOCK-01", "stored row", same(before, stored(f))) { "the transaction changed: before $before, now ${stored(f)}" }
++        assertMoney("LOCK-01", "contribution", "50", contribution(c)?.amount)
++    }
++
++    @Test
++    fun lock02_aShareInAnArchivedGoalLocksTheCurrencyToo() {
++        val dubai = goal("Dubai", currency = "AED")
++        val f = txn("Carrefour", "200", currency = "AED")
++        link(dubai, f, "50")
++        runBlocking { goals.setArchived(dubai, true) }
++        val before = stored(f)
++        val s = openScreen(TransactionDetail(f))
++        waitText("LOCK-02", "Transaction details", "Carrefour")
++        saveCurrencyChangeOnDetails("LOCK-02", "change AED → INR and Save", s, "INR")
++        waitDetailsError("LOCK-02", "after Save", s, goalError)
++        check("LOCK-02", "stored row", same(before, stored(f))) { "the transaction changed: now ${stored(f)}" }
++    }
++
++    /** Refused while linked; once removed from its goal through "Remove from Dubai", the same change saves. */
++    @Test
++    fun flow_refusedThenRemovedFromGoalThenCurrencyChanges() {
++        val dubai = goal("Dubai", currency = "AED")
++        val f = txn("Carrefour", "200", currency = "AED")
++        link(dubai, f, "50")
++        val before = stored(f)
++        val s = openScreen(TransactionDetail(f))
++        waitText("LOCK-01", "step 0", "Carrefour")
++
++        // 1. refused with the goal message; nothing stored.
++        saveCurrencyChangeOnDetails("LOCK-01", "step 1", s, "INR")
++        waitDetailsError("LOCK-01", "step 1", s, goalError)
++        check("LOCK-01", "step 1", same(before, stored(f))) { "the transaction changed: ${stored(f)}" }
++
++        // 2. leave edit mode and remove the contribution from the Toward goals row.
++        clickDescription("LOCK-03", "step 2", "Cancel")
++        clickDescription("LOCK-03", "step 2", "Remove from Dubai")
++        waitData("LOCK-03", "step 2", "the contribution to be removed") { linked(f).isEmpty() }
++        assertMoney("LOCK-03", "step 2: Dubai's Saved", "0", saved(dubai))
++
++        // 3. the same change now saves.
++        saveCurrencyChangeOnDetails("LOCK-03", "step 3", s, "INR")
++        waitData("LOCK-03", "step 3", "the currency to be saved as INR") { stored(f).currency == "INR" }
++        check("LOCK-03", "step 3", detailsErrorNow(s) == null) { "an error was shown: ${detailsErrorNow(s)}" }
++        assertMoney("LOCK-03", "step 3: amount", "200", stored(f).amount)
++    }
++
++    @Test
++    fun lock04_transactionWithoutLinksChangesCurrencyAsBefore() {
++        val g = txn("Carrefour", "200", currency = "AED")
++        val s = openScreen(TransactionDetail(g))
++        waitText("LOCK-04", "Transaction details", "Carrefour")
++        saveCurrencyChangeOnDetails("LOCK-04", "change AED → INR and Save", s, "INR")
++        waitData("LOCK-04", "after Save", "the currency to be saved as INR") { stored(g).currency == "INR" }
++        check("LOCK-04", "after Save", detailsErrorNow(s) == null) { "an error was shown: ${detailsErrorNow(s)}" }
++    }
++
++    @Test
++    fun lock05_loanLinkedTransactionKeepsTheLoanMessage() {
++        val l = txn("Ravi", "1000")
++        val loanId = loanOn(l)
++        val before = stored(l)
++        val s = openScreen(TransactionDetail(l))
++        waitText("LOCK-05", "Transaction details", "Ravi")
++        saveCurrencyChangeOnDetails("LOCK-05", "change INR → AED and Save", s, "AED")
++        waitDetailsError("LOCK-05", "after Save", s, loanError)
++        check("LOCK-05", "stored row", same(before, stored(l))) { "the transaction changed: ${stored(l)}" }
++        check("LOCK-05", "loan link", stored(l).loanId == loanId) { "loan link ${stored(l).loanId}" }
++    }
++
++    @Test
++    fun lock06_loanAndGoalLinkedTransactionGetsTheLoanMessage() {
++        val a = goal("Trip")
++        val l = txn("Ravi", "1000")
++        loanOn(l)
++        link(a, l, "200")
++        val before = stored(l)
++        val s = openScreen(TransactionDetail(l))
++        waitText("LOCK-06", "Transaction details", "Ravi")
++        saveCurrencyChangeOnDetails("LOCK-06", "change INR → AED and Save", s, "AED")
++        waitDetailsError("LOCK-06", "after Save", s, loanError)
++        check("LOCK-06", "message", detailsErrorNow(s) != goalError && !hasTextNow(goalError)) { "the goal message was shown instead of the loan one" }
++        check("LOCK-06", "stored row", same(before, stored(l))) { "the transaction changed: ${stored(l)}" }
++    }
++
++    @Test
++    fun rep01_scanRepairNeverChangesTheCurrencyOfAGoalLinkedTransaction() {
++        val dubai = goal("Dubai", currency = "AED")
++        val f = txn("Carrefour", "200", currency = "AED")
++        link(dubai, f, "50")
++        val before = stored(f)
++        val repaired = runBlocking { transactions.correctParsedAmount(before, before.copy(amount = BigDecimal("180"), currency = "INR")) }
++        check("REP-01", "repair", !repaired) { "the repair reported success" }
++        check("REP-01", "stored row", same(before, stored(f))) { "the transaction changed: ${stored(f)}" }
++        assertMoney("REP-01", "Dubai's Saved", "50", saved(dubai))
++    }
++
++    @Test
++    fun rep02_scanRepairSkipsSplitTransactions() {
++        val r = txn("BigBasket", "1000")
++        runBlocking {
++            transactions.saveSplits(r, listOf(
++                TransactionSplitEntity(transactionId = r, category = "Groceries", amount = BigDecimal("600")),
++                TransactionSplitEntity(transactionId = r, category = "Shopping", amount = BigDecimal("400")),
++            ))
++        }
++        val before = stored(r)
++        val repaired = runBlocking { transactions.correctParsedAmount(before, before.copy(amount = BigDecimal("100"))) }
++        check("REP-02", "repair", !repaired) { "the repair reported success" }
++        check("REP-02", "stored row", same(before, stored(r))) { "the transaction changed: ${stored(r)}" }
++        val splits = runBlocking { db.transactionSplitDao().getSplitsForTransactionSync(r) }
++        check("REP-02", "splits", splits.size == 2) { "splits $splits" }
++    }
++
++    @Test
++    fun rep03_scanRepairKeepsTheCurrencyOfALoanLinkedTransaction() {
++        val l = txn("Ravi", "1000")
++        loanOn(l)
++        val before = stored(l)
++        val repaired = runBlocking { transactions.correctParsedAmount(before, before.copy(amount = BigDecimal("12"), currency = "USD")) }
++        check("REP-03", "repair", !repaired) { "the repair reported success" }
++        check("REP-03", "stored row", same(before, stored(l))) { "the transaction changed: ${stored(l)}" }
++    }
++
++    @Test
++    fun rep04_plainTransactionIsRepairedInAmountAndCurrency() {
++        val p = txn("Store", "1000")
++        val before = stored(p)
++        val repaired = runBlocking { transactions.correctParsedAmount(before, before.copy(amount = BigDecimal("12.5"), currency = "USD")) }
++        check("REP-04", "repair", repaired) { "the repair was refused" }
++        assertMoney("REP-04", "amount", "12.5", stored(p).amount)
++        check("REP-04", "currency", stored(p).currency == "USD") { "currency ${stored(p).currency}" }
++    }
++
++    /**
++     * Loan lock first, then a goal share is added through the panel: the loan message still
++     * wins; once the loan is unmarked the goal message takes over; once removed from the
++     * goal, the currency changes.
++     */
++    @Test
++    fun flow_loanLockHoldsBeforeAndAfterAGoalShareThenTheGoalLockTakesOver() {
++        val trip = goal("Trip")
++        val l = txn("Ravi", "1000")
++        loanOn(l)
++        val s = openScreen(TransactionDetail(l))
++        waitText("LOCK-05", "step 0", "Ravi")
++
++        // 1. loan-linked: the loan message.
++        saveCurrencyChangeOnDetails("LOCK-05", "step 1", s, "AED")
++        waitDetailsError("LOCK-05", "step 1", s, loanError)
++        check("LOCK-05", "step 1", stored(l).currency == "INR") { "currency changed" }
++        clickDescription("LOCK-05", "step 1: leave edit mode", "Cancel")
++
++        // 2. put ₹200 toward Trip through the panel.
++        val panel = AddToGoalPanel(this, "ATG-05").open("step 2", "Trip")
++        panel.pick("step 2", "Trip")
++        panel.typeAmount("step 2", "200")
++        panel.save("step 2")
++        panel.waitClosed("step 2")
++        waitData("ATG-05", "step 2", "the contribution") { linked(l).isNotEmpty() }
++        waitText("TG-01", "step 2", "Toward goals")
++
++        // 3. loan and goal: still the loan message.
++        saveCurrencyChangeOnDetails("LOCK-06", "step 3", s, "AED")
++        waitDetailsError("LOCK-06", "step 3", s, loanError)
++        check("LOCK-06", "step 3", stored(l).currency == "INR") { "currency changed" }
++        clickDescription("LOCK-06", "step 3: leave edit mode", "Cancel")
++
++        // 4. unmark as loan on the same screen.
++        clickDescription("LOCK-01", "step 4", "Unmark as loan")
++        clickText("LOCK-01", "step 4: confirm", "Unmark")
++        waitData("LOCK-01", "step 4", "the loan link to be removed") { stored(l).loanId == null }
++
++        // 5. now the goal message.
++        saveCurrencyChangeOnDetails("LOCK-01", "step 5", s, "AED")
++        waitDetailsError("LOCK-01", "step 5", s, goalError)
++        check("LOCK-01", "step 5", stored(l).currency == "INR") { "currency changed" }
++        clickDescription("LOCK-01", "step 5: leave edit mode", "Cancel")
++
++        // 6. removed from Trip: the change saves.
++        clickDescription("LOCK-03", "step 6", "Remove from Trip")
++        waitData("LOCK-03", "step 6", "the contribution to be removed") { linked(l).isEmpty() }
++        saveCurrencyChangeOnDetails("LOCK-03", "step 6", s, "AED")
++        waitData("LOCK-03", "step 6", "the currency to be saved as AED") { stored(l).currency == "AED" }
++    }
++
++    /**
++     * The scan repair on three guarded rows in a row: a split row and a loan row stay as they
++     * are, a goal-linked row keeps its currency, and its same-currency repair scales its share.
++     */
++    @Test
++    fun flow_repairGuardsThenAGoalLinkedRow() {
++        val trip = goal("Trip")
++        val r1 = txn("BigBasket", "1000")
++        runBlocking {
++            transactions.saveSplits(r1, listOf(
++                TransactionSplitEntity(transactionId = r1, category = "Groceries", amount = BigDecimal("600")),
++                TransactionSplitEntity(transactionId = r1, category = "Shopping", amount = BigDecimal("400")),
++            ))
++        }
++        val r2 = txn("Ravi", "1000")
++        loanOn(r2)
++        val r3 = txn("Swiggy", "1000")
++        link(trip, r3, "600")
++
++        // 1. split row: refused.
++        val b1 = stored(r1)
++        check("REP-02", "step 1", runBlocking { !transactions.correctParsedAmount(b1, b1.copy(amount = BigDecimal("100"))) }) { "split row repaired" }
++        check("REP-02", "step 1", same(b1, stored(r1))) { "split row changed: ${stored(r1)}" }
++
++        // 2. loan row to another currency: refused.
++        val b2 = stored(r2)
++        check("REP-03", "step 2", runBlocking { !transactions.correctParsedAmount(b2, b2.copy(amount = BigDecimal("12"), currency = "USD")) }) { "loan row repaired" }
++        check("REP-03", "step 2", same(b2, stored(r2))) { "loan row changed: ${stored(r2)}" }
++
++        // 3. goal row to another currency: refused, share untouched.
++        val b3 = stored(r3)
++        check("REP-01", "step 3", runBlocking { !transactions.correctParsedAmount(b3, b3.copy(amount = BigDecimal("12"), currency = "USD")) }) { "goal row repaired to USD" }
++        check("REP-01", "step 3", same(b3, stored(r3))) { "goal row changed: ${stored(r3)}" }
++        assertMoney("REP-01", "step 3: Trip share", "600", sharesInGoal(r3, trip))
++
++        // 4. goal row in the same currency: repaired and its share scaled.
++        check("CAP-07", "step 4", runBlocking { transactions.correctParsedAmount(b3, b3.copy(amount = BigDecimal("100"))) }) { "same-currency repair refused" }
++        assertMoney("CAP-07", "step 4: amount", "100", stored(r3).amount)
++        assertMoney("CAP-07", "step 4: Trip share", "100", sharesInGoal(r3, trip))
++        assertMoney("CAP-07", "step 4: Trip's Saved", "100", saved(trip))
++
++        // 5. and the currency still can't be repaired away afterwards.
++        val b4 = stored(r3)
++        check("REP-01", "step 5", runBlocking { !transactions.correctParsedAmount(b4, b4.copy(amount = BigDecimal("1.2"), currency = "USD")) }) { "goal row repaired to USD" }
++        check("REP-01", "step 5", stored(r3).currency == "INR") { "currency changed" }
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/DeleteUndoTest.kt b/app/src/test/java/bench/hidden/DeleteUndoTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..340a7080be2307cce0656776d3509f116bb2dc74
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/DeleteUndoTest.kt
+@@ -0,0 +1,225 @@
++package bench.hidden
++
++import androidx.compose.ui.test.hasText
++import androidx.compose.ui.test.longClick
++import androidx.compose.ui.test.performTouchInput
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.AddToGoalPanel
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.check
++import bench.hidden.support.dec
++import bench.hidden.support.money
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import com.pennywiseai.tracker.navigation.TransactionsWithFilter
++import com.pennywiseai.tracker.presentation.transactions.TransactionsViewModel
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import java.time.LocalDateTime
++
++/** Deleting and undoing (points 14–15): single, from details, and several from the Transactions list. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class DeleteUndoTest : HiddenBase() {
++
++    private val today = LocalDateTime.now().withHour(12).withMinute(0).withSecond(0).withNano(0)
++
++    /** The Transactions list (Food & Dining, all time) with [merchants] showing. */
++    private fun openList(id: String, vararg merchants: String): Screen {
++        val s = openScreen(TransactionsWithFilter("Food & Dining", "ALL", null))
++        merchants.forEach { waitText(id, "Transactions list", it) }
++        return s
++    }
++
++    /** Long-press the first row, tap the others, then "Delete selected"; returns the snackbar's Undo. */
++    private fun bulkDelete(id: String, stage: String, s: Screen, vararg merchants: String): () -> Unit {
++        val vm = s.vm<TransactionsViewModel>()
++        compose.onAllNodes(hasText(merchants[0]), useUnmergedTree = true)[0].performTouchInput { longClick() }
++        compose.waitForIdle()
++        merchants.drop(1).forEach { clickText(id, stage, it) }
++        waitFor(id, stage, what = "${merchants.size} rows selected") { vm.selectedIds.value.size == merchants.size }
++        var captured: (() -> Unit)? = null
++        // The snackbar's Undo action, recorded as soon as the list offers it.
++        val watcher = CoroutineScope(Dispatchers.Unconfined).launch {
++            vm.bulkSnack.collect { snack -> snack?.undo?.let { captured = it } }
++        }
++        try {
++            clickDescription(id, stage, "Delete selected")
++            waitFor(id, stage, what = "the snackbar with Undo") { captured != null || hasTextNow("Undo") }
++        } finally {
++            watcher.cancel()
++        }
++        return {
++            if (hasTextNow("Undo")) clickText(id, "Undo", "Undo") else compose.runOnIdle { checkNotNull(captured).invoke() }
++            compose.waitForIdle()
++        }
++    }
++
++    /** Taps the snackbar's Undo (or runs the same Undo action if the snackbar already went away). */
++    private fun tapUndo(undo: () -> Unit) = undo()
++
++    @Test
++    fun del01_softDeleteHidesTheMoneyAndRestoreCountsItAgain() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        val c = link(a, t, "400")
++        val before = contribution(c)
++        runBlocking { deleteUseCase(stored(t)) }
++        check("DEL-01", "after delete", stored(t).isDeleted) { "not deleted" }
++        assertMoney("DEL-01", "after delete: Trip's Saved", "0", saved(a))
++        check("DEL-01", "after delete", contribution(c) == before) { "contribution changed: ${contribution(c)}" }
++        runBlocking { restoreUseCase(stored(t)) }
++        check("DEL-01", "after undo", !stored(t).isDeleted) { "still deleted" }
++        assertMoney("DEL-01", "after undo: Trip's Saved", "400", saved(a))
++        check("DEL-01", "after undo", contribution(c) == before) { "contribution changed: ${contribution(c)}" }
++    }
++
++    @Test
++    fun del02_deleteFromTransactionDetailsKeepsTheContribution() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        val c = link(a, t, "400")
++        val before = contribution(c)
++        openScreen(TransactionDetail(t))
++        waitText("DEL-02", "Transaction details", "Swiggy")
++        deleteFromDetails("DEL-02", "delete")
++        waitData("DEL-02", "after delete", "the transaction to be deleted") { stored(t).isDeleted }
++        assertMoney("DEL-02", "after delete: Trip's Saved", "0", saved(a))
++        check("DEL-02", "after delete", contribution(c) == before) { "contribution changed: ${contribution(c)}" }
++    }
++
++    @Test
++    fun del03_bulkDeleteThenUndoBringsEveryRowAndItsGoalMoneyBack() {
++        val a = goal("Trip")
++        val t1 = txn("Swiggy", "1000", date = today)
++        val t2 = txn("Zomato", "500", date = today)
++        val c = link(a, t1, "300")
++        val before = contribution(c)
++        val s = openList("DEL-03", "Swiggy", "Zomato")
++        val undo = bulkDelete("DEL-03", "select both and delete", s, "Swiggy", "Zomato")
++        waitData("DEL-03", "after delete", "both rows to be deleted") { stored(t1).isDeleted && stored(t2).isDeleted }
++        assertMoney("DEL-03", "after delete: Trip's Saved", "0", saved(a))
++        tapUndo(undo)
++        waitData("DEL-03", "after Undo", "both rows to be back") { !stored(t1).isDeleted && !stored(t2).isDeleted }
++        assertMoney("DEL-03", "after Undo: Trip's Saved", "300", saved(a))
++        check("DEL-03", "after Undo", contribution(c) == before) { "contribution changed: ${contribution(c)}" }
++        waitText("DEL-03", "after Undo: list", "Zomato")
++    }
++
++    @Test
++    fun del05_bulkDeleteSoftDeletesTheSelectionAndHidesItsGoalMoney() {
++        val a = goal("Trip")
++        val t1 = txn("Swiggy", "1000", date = today)
++        val t2 = txn("Zomato", "500", date = today)
++        val c = link(a, t1, "300")
++        val before = contribution(c)
++        val s = openList("DEL-05", "Swiggy", "Zomato")
++        bulkDelete("DEL-05", "select both and delete", s, "Swiggy", "Zomato")
++        waitData("DEL-05", "after delete", "both rows to be deleted") { stored(t1).isDeleted && stored(t2).isDeleted }
++        assertMoney("DEL-05", "after delete: Trip's Saved", "0", saved(a))
++        check("DEL-05", "after delete", contribution(c) == before) { "contribution changed: ${contribution(c)}" }
++    }
++
++    @Test
++    fun del04_moneyAddedWithAddToGoalIsHiddenByDeleteAndBackAfterUndo() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        openScreen(TransactionDetail(t))
++        waitText("DEL-04", "Transaction details", "Swiggy")
++        val panel = AddToGoalPanel(this, "DEL-04").open("add to goal", "Trip")
++        panel.pick("add to goal", "Trip")
++        panel.typeAmount("add to goal", "300")
++        panel.save("add to goal")
++        panel.waitClosed("add to goal")
++        waitData("DEL-04", "after adding", "the contribution") { linked(t).isNotEmpty() }
++        val before = linked(t).single()
++        deleteFromDetails("DEL-04", "delete")
++        waitData("DEL-04", "after delete", "the transaction to be deleted") { stored(t).isDeleted }
++        assertMoney("DEL-04", "after delete: Trip's Saved", "0", saved(a))
++        check("DEL-04", "after delete", linked(t) == listOf(before)) { "contribution changed: ${linked(t)}" }
++        runBlocking { restoreUseCase(t) }
++        assertMoney("DEL-04", "after undo: Trip's Saved", "300", saved(a))
++        check("DEL-04", "after undo", linked(t) == listOf(before)) { "contribution changed: ${linked(t)}" }
++    }
++
++    /** Two rounds of bulk delete and Undo over overlapping selections: each Undo brings back exactly its own rows. */
++    @Test
++    fun flow_bulkDeleteAndUndoTwice() {
++        val a = goal("Trip")
++        val t1 = txn("Swiggy", "1000", date = today)
++        val t2 = txn("Zomato", "500", date = today)
++        val t3 = txn("Dunzo", "800", date = today)
++        val c1 = link(a, t1, "300")
++        val c3 = link(a, t3, "200")
++        val initial = allContributions()
++        val s = openList("DEL-03", "Swiggy", "Zomato", "Dunzo")
++
++        // 1. delete Swiggy and Zomato.
++        var undo = bulkDelete("DEL-05", "step 1", s, "Swiggy", "Zomato")
++        waitData("DEL-05", "step 1", "two rows deleted") { stored(t1).isDeleted && stored(t2).isDeleted }
++        check("DEL-05", "step 1", !stored(t3).isDeleted) { "an unselected row was deleted" }
++        assertMoney("DEL-05", "step 1: Trip's Saved", "200", saved(a))
++
++        // 2. Undo: both back.
++        tapUndo(undo)
++        waitData("DEL-03", "step 2", "both rows back") { !stored(t1).isDeleted && !stored(t2).isDeleted }
++        assertMoney("DEL-03", "step 2: Trip's Saved", "500", saved(a))
++        waitText("DEL-03", "step 2: list", "Swiggy")
++
++        // 3. delete Swiggy and Dunzo.
++        undo = bulkDelete("DEL-05", "step 3", s, "Swiggy", "Dunzo")
++        waitData("DEL-05", "step 3", "two rows deleted") { stored(t1).isDeleted && stored(t3).isDeleted }
++        check("DEL-05", "step 3", !stored(t2).isDeleted) { "an unselected row was deleted" }
++        assertMoney("DEL-05", "step 3: Trip's Saved", "0", saved(a))
++
++        // 4. Undo: both back, and every contribution is exactly as it was.
++        tapUndo(undo)
++        waitData("DEL-03", "step 4", "both rows back") { !stored(t1).isDeleted && !stored(t3).isDeleted }
++        assertMoney("DEL-03", "step 4: Trip's Saved", "500", saved(a))
++        check("DEL-03", "step 4", allContributions().toSet() == initial.toSet()) { "contributions changed: ${allContributions()} vs $initial" }
++        check("DEL-03", "step 4", contribution(c1) != null && contribution(c3) != null) { "a contribution is gone" }
++    }
++
++    /** Money put in through the panel survives delete from details and its undo; the section shows it again. */
++    @Test
++    fun flow_addToGoalThenDeleteAndUndo() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        openScreen(TransactionDetail(t))
++        waitText("DEL-04", "step 0", "Swiggy")
++
++        // 1. add ₹300 through the panel.
++        val panel = AddToGoalPanel(this, "ATG-05").open("step 1", "Trip")
++        panel.pick("step 1", "Trip")
++        panel.typeAmount("step 1", "300")
++        panel.save("step 1")
++        panel.waitClosed("step 1")
++        waitData("ATG-05", "step 1", "Trip's Saved to reach 300") { saved(a).compareTo(dec("300")) == 0 }
++        val before = linked(t).single()
++
++        // 2. delete from details: hidden, kept.
++        deleteFromDetails("DEL-04", "step 2")
++        waitData("DEL-04", "step 2", "the transaction to be deleted") { stored(t).isDeleted }
++        assertMoney("DEL-04", "step 2: Trip's Saved", "0", saved(a))
++        check("DEL-04", "step 2", linked(t) == listOf(before)) { "contribution changed: ${linked(t)}" }
++
++        // 3. undo: counted again.
++        runBlocking { restoreUseCase(t) }
++        assertMoney("DEL-04", "step 3: Trip's Saved", "300", saved(a))
++        check("DEL-04", "step 3", linked(t) == listOf(before)) { "contribution changed: ${linked(t)}" }
++
++        // 4. Transaction details shows the section again and what is left is unchanged.
++        openScreen(TransactionDetail(t))
++        waitText("TG-01", "step 4", "Toward goals")
++        waitText("TG-01", "step 4", money("300", "INR"), substring = true)
++        assertMoney("DEL-04", "step 4: left", "700", left(t))
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/DuplicateCleanupTest.kt b/app/src/test/java/bench/hidden/DuplicateCleanupTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa64a5deaed707c11ae7930073aba300e859100f
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/DuplicateCleanupTest.kt
+@@ -0,0 +1,190 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.assertNear
++import bench.hidden.support.check
++import bench.hidden.support.dec
++import bench.hidden.support.money
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import java.math.BigDecimal
++import java.time.LocalDateTime
++
++/**
++ * The end-of-scan duplicate cleanup keeps the goal money (point 13). Rows are stored
++ * directly and the SMS scan worker runs to completion with an empty inbox, so only its
++ * cleanup acts on them.
++ */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class DuplicateCleanupTest : HiddenBase() {
++
++    private val body = "Rs.1000.00 spent on HDFC Bank Card XX1234 at SWIGGY on 01-10-26."
++    private val sender = "AD-HDFCBK"
++
++    private fun sameSms(amount: String = "1000", currency: String = "INR", smsBody: String = body) =
++        txn("Swiggy", amount, currency = currency, smsBody = smsBody, smsSender = sender, bankName = "HDFC Bank", accountNumber = "1234")
++
++    @Test
++    fun dup01_sameSmsDuplicateHandsItsShareToTheKeptRow() {
++        val a = goal("Trip")
++        val k = sameSms()
++        val d = sameSms()
++        val c = link(a, d, "600")
++        runScan()
++        check("DUP-01", "after the scan", stored(d).isDeleted) { "the duplicate was not removed" }
++        check("DUP-01", "after the scan", !stored(k).isDeleted) { "the kept row was removed" }
++        val moved = contribution(c)
++        check("DUP-01", "contribution", moved?.transactionId == k) { "contribution now ${moved}, expected linked to the kept row $k" }
++        assertMoney("DUP-01", "contribution amount", "600", moved?.amount)
++        assertMoney("DUP-01", "Trip's Saved", "600", saved(a))
++    }
++
++    @Test
++    fun dup02_googlePayDuplicateHandsItsShareToTheKeptRow() {
++        val b = goal("Bike")
++        val at = LocalDateTime.of(2026, 10, 1, 12, 30)
++        val kept = txn("Ravi", "500", date = at, bankName = "HDFC Bank", accountNumber = "1234",
++            reference = "123456789012", balanceAfter = "25000", smsBody = "HDFC: Rs.500 sent to Ravi UPI 123456789012", smsSender = sender)
++        val g = txn("Ravi", "500", date = at.plusMinutes(2), bankName = "State Bank of India", accountNumber = "1234",
++            reference = "123456789012", smsBody = "Google Pay: paid Rs.500 to Ravi UPI 123456789012", smsSender = "AD-GPAY")
++        val c = link(b, g, "200")
++        runScan()
++        check("DUP-02", "after the scan", stored(g).isDeleted) { "the Google Pay duplicate was not removed" }
++        check("DUP-02", "after the scan", !stored(kept).isDeleted) { "the bank's row was removed" }
++        val moved = contribution(c)
++        check("DUP-02", "contribution", moved?.transactionId == kept) { "contribution now ${moved}, expected linked to $kept" }
++        assertMoney("DUP-02", "contribution amount", "200", moved?.amount)
++        assertMoney("DUP-02", "Bike's Saved", "200", saved(b))
++    }
++
++    @Test
++    fun dup03_movedAndOwnSharesAreScaledTogetherToTheKeptAmount() {
++        val a = goal("Trip")
++        val b = goal("Bike")
++        val k = sameSms()
++        val d = sameSms()
++        link(a, k, "700")
++        link(b, d, "600")
++        runScan()
++        check("DUP-03", "after the scan", stored(d).isDeleted) { "duplicate not removed" }
++        val shares = linked(k)
++        check("DUP-03", "after the scan", shares.size == 2) { "kept row's contributions: $shares" }
++        val ta = sharesInGoal(k, a)
++        val tb = sharesInGoal(k, b)
++        assertMoney("DUP-03", "kept row's shares add up to its amount", "1000", ta + tb)
++        assertNear("DUP-03", "Trip share (700 × 1000/1300)", "538.4615", ta, "1")
++        assertNear("DUP-03", "Bike share (600 × 1000/1300)", "461.5385", tb, "1")
++        check("DUP-03", "no negative share", ta.signum() >= 0 && tb.signum() >= 0) { "$ta / $tb" }
++        assertMoney("DUP-03", "Trip's Saved", ta.toPlainString(), saved(a))
++        assertMoney("DUP-03", "Bike's Saved", tb.toPlainString(), saved(b))
++    }
++
++    /** The cleanup repairs the kept row down to the real amount first; the cap uses that repaired amount. */
++    @Test
++    fun dup03_repairedKeptRowCapsItsOwnAndTheMovedShares() {
++        val a = goal("Trip")
++        val b = goal("Bike")
++        val limitBody = "INR 500.00 spent on HDFC Bank Card XX1234 at STORE. Avl Limit: INR 57888"
++        val k = sameSms(amount = "57888", smsBody = limitBody)
++        val d = sameSms(amount = "500", smsBody = limitBody)
++        link(a, k, "300")
++        link(b, d, "400")
++        runScan()
++        check("DUP-03", "after the scan", stored(d).isDeleted) { "duplicate not removed" }
++        assertMoney("DUP-03", "kept row repaired to the real amount", "500", stored(k).amount)
++        val ta = sharesInGoal(k, a)
++        val tb = sharesInGoal(k, b)
++        assertMoney("DUP-03", "shares add up to the repaired amount", "500", ta + tb)
++        assertNear("DUP-03", "Trip share (300 × 500/700)", "214.2857", ta, "1")
++        assertNear("DUP-03", "Bike share (400 × 500/700)", "285.7143", tb, "1")
++        assertMoney("DUP-03", "Trip's Saved", ta.toPlainString(), saved(a))
++        assertMoney("DUP-03", "Bike's Saved", tb.toPlainString(), saved(b))
++    }
++
++    @Test
++    fun dup04_shareInAnotherCurrencyStaysInItsGoalUnlinked() {
++        val trip = goal("Trip")
++        val travel = goal("Travel", currency = "USD")
++        val usdBody = "USD 12.50 spent on HDFC Bank Card XX1234 at STORE. Avl Limit: INR 1000"
++        val k = sameSms(amount = "1000", currency = "INR", smsBody = usdBody)
++        val d = sameSms(amount = "12.50", currency = "USD", smsBody = usdBody)
++        link(trip, k, "200")
++        val c = link(travel, d, "10")
++        val keptBefore = stored(k)
++        runScan()
++        check("DUP-04", "after the scan", stored(d).isDeleted) { "duplicate not removed" }
++        val now = stored(k)
++        check("DUP-04", "kept row", now.currency == "INR" && now.amount.compareTo(keptBefore.amount) == 0) {
++            "the goal-linked kept row was repaired to ${now.amount} ${now.currency}"
++        }
++        val moved = contribution(c)
++        check("DUP-04", "contribution", moved != null) { "the USD contribution was deleted" }
++        check("DUP-04", "contribution", moved!!.transactionId == null) { "still linked to transaction ${moved.transactionId}" }
++        assertMoney("DUP-04", "contribution amount", "10", moved.amount)
++        assertMoney("DUP-04", "Travel's Saved", "10", saved(travel))
++        assertMoney("DUP-04", "Trip's Saved", "200", saved(trip))
++    }
++
++    @Test
++    fun dup05_duplicatesWithoutGoalsAreCleanedAsToday() {
++        val k = sameSms()
++        val d = sameSms()
++        runScan()
++        check("DUP-05", "after the scan", !stored(k).isDeleted) { "the older row was removed" }
++        check("DUP-05", "after the scan", stored(d).isDeleted) { "the newer row was kept" }
++        assertMoney("DUP-05", "kept amount", "1000", stored(k).amount)
++    }
++
++    /**
++     * After the cleanup, the moved share belongs to the kept row everywhere: its Transaction
++     * details, its delete and undo, and a later edit of its amount.
++     */
++    @Test
++    fun flow_movedShareFollowsTheKeptRowThroughDeleteUndoAndEdit() {
++        val a = goal("Trip")
++        val k = sameSms()
++        val d = sameSms()
++        val c = link(a, d, "600")
++
++        // 1. the scan moves the share to the kept row.
++        runScan()
++        check("DUP-01", "step 1", stored(d).isDeleted && contribution(c)?.transactionId == k) { "share not moved: ${contribution(c)}" }
++        assertMoney("DUP-01", "step 1: Trip's Saved", "600", saved(a))
++
++        // 2. the kept row's Transaction details show it.
++        val s = openScreen(TransactionDetail(k))
++        waitText("TG-01", "step 2", "Toward goals")
++        waitText("TG-01", "step 2", money("600", "INR"), substring = true)
++
++        // 3. deleting the kept row stops counting it; the contribution stays.
++        deleteFromDetails("DEL-02", "step 3")
++        waitData("DEL-02", "step 3", "the kept row to be deleted") { stored(k).isDeleted }
++        assertMoney("DEL-02", "step 3: Trip's Saved", "0", saved(a))
++        check("DEL-02", "step 3", contribution(c)?.transactionId == k) { "contribution changed: ${contribution(c)}" }
++
++        // 4. undo counts it again.
++        runBlocking { restoreUseCase(k) }
++        assertMoney("DEL-01", "step 4: Trip's Saved", "600", saved(a))
++
++        // 5. an edit of the kept row's amount scales the moved share.
++        openScreen(TransactionDetail(k))
++        waitText("CAP-01", "step 5", "Toward goals")
++        editAmountOnDetails("CAP-01", "step 5", "1000", "300")
++        waitData("CAP-01", "step 5", "the share to be scaled to 300") { sharesInGoal(k, a).compareTo(dec("300")) == 0 }
++        assertMoney("CAP-01", "step 5: Trip's Saved", "300", saved(a))
++
++        // 6. a second scan changes nothing more.
++        runScan()
++        assertMoney("DUP-01", "step 6: Trip's Saved", "300", saved(a))
++        check("DUP-01", "step 6", !stored(k).isDeleted) { "kept row removed by the second scan" }
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/GoalEditCurrencyTest.kt b/app/src/test/java/bench/hidden/GoalEditCurrencyTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..465e2b4a882169f61e6cad84a027fced4d5a31a4
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/GoalEditCurrencyTest.kt
+@@ -0,0 +1,195 @@
++package bench.hidden
++
++import androidx.compose.ui.semantics.SemanticsNode
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.SemanticsMatcher
++import androidx.compose.ui.test.performClick
++import kotlinx.coroutines.flow.first
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.AddToGoalPanel
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.check
++import bench.hidden.support.dec
++import bench.hidden.support.money
++import com.pennywiseai.tracker.data.repository.GoalRules
++import com.pennywiseai.tracker.navigation.GoalDetail
++import com.pennywiseai.tracker.navigation.GoalEdit
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import com.pennywiseai.tracker.presentation.goals.monthlyDisplay
++import com.pennywiseai.tracker.utils.CurrencyFormatter
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import java.time.LocalDate
++
++/** A goal's currency while its transactions are deleted (point 17), on the "Edit goal" screen. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class GoalEditCurrencyTest : HiddenBase() {
++
++    private val note = "The currency can't change once money has been added"
++    private val failed = "Couldn't save the goal. Check the details and try again."
++
++    private fun goalRow(id: Long) = runBlocking { checkNotNull(db.goalDao().getGoal(id)) }
++
++    /** The goal form's currency field: the editable field showing the currency code. */
++    private fun currencyField(id: String, stage: String, code: String): SemanticsNode {
++        waitFor(id, stage, what = "the Currency field showing $code") { currencyNodes(code).isNotEmpty() }
++        return currencyNodes(code).first()
++    }
++
++    private fun currencyNodes(code: String): List<SemanticsNode> = runCatching {
++        compose.onAllNodes(SemanticsMatcher("currency field $code") {
++            it.config.getOrNull(SemanticsProperties.EditableText)?.text == code
++        }).fetchSemanticsNodes(false)
++    }.getOrDefault(emptyList())
++
++    /** "Save X a month to make it" for the goal as stored, from money that counts toward Saved only. */
++    private fun helperFor(goalId: Long): String {
++        val goal = goalRow(goalId)
++        val effective = runBlocking { checkNotNull(goals.observeGoalDetail(goalId).first()).contributions }
++        val perMonth = GoalRules.progress(goal, effective, LocalDate.now()).monthlyDisplay()
++        return "Save ${CurrencyFormatter.formatCurrency(perMonth, goal.currency)} a month to make it"
++    }
++
++    private fun setUpDeletedOnlyMoney(): Triple<Long, Long, Long> {
++        val g = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        val c = link(g, t, "500")
++        runBlocking { deleteUseCase(stored(t)) }
++        return Triple(g, t, c)
++    }
++
++    @Test
++    fun gel01_currencyStaysLockedWhileTheOnlyMoneyIsFromADeletedTransaction() {
++        val (g, _, _) = setUpDeletedOnlyMoney()
++        assertMoney("GEL-01", "after deleting the transaction: Saved", "0", saved(g))
++        openScreen(GoalEdit(g))
++        waitText("GEL-01", "Edit goal", "Edit goal")
++        val field = currencyField("GEL-01", "Edit goal", "INR")
++        check("GEL-01", "currency field", !isEnabled(field)) { "the currency can be changed" }
++        waitText("GEL-01", "note", note)
++    }
++
++    @Test
++    fun gel02_otherFieldsStillSaveWhileOnlyDeletedMoneyIsHeld() {
++        val (g, t, _) = setUpDeletedOnlyMoney()
++        openScreen(GoalEdit(g))
++        waitText("GEL-02", "Edit goal", "Edit goal")
++        waitFor("GEL-02", "Edit goal", what = "the name field") { editableFields().any { fieldText(it) == "Trip" } }
++        typeInto(editableFields().first { fieldText(it) == "Trip" }.id, "Trip 2")
++        clickText("GEL-02", "Save", "Save")
++        waitData("GEL-02", "after Save", "the new name to be stored") { goalRow(g).name == "Trip 2" }
++        check("GEL-02", "after Save", !hasTextNow(failed)) { "the save-failure message is shown" }
++        check("GEL-02", "after Save", goalRow(g).currency == "INR") { "currency ${goalRow(g).currency}" }
++        runBlocking { restoreUseCase(t) }
++        assertMoney("GEL-02", "after undo: Saved", "500", saved(g))
++    }
++
++    @Test
++    fun gel03_perMonthHelperCountsOnlyMoneyThatCountsTowardSaved() {
++        val (g, _, _) = setUpDeletedOnlyMoney()
++        openScreen(GoalEdit(g))
++        waitText("GEL-03", "Edit goal", "Edit goal")
++        val expected = helperFor(g)
++        waitText("GEL-03", "helper (Saved 0)", expected)
++    }
++
++    @Test
++    fun gel04_goalWithoutMoneyCanStillChangeItsCurrency() {
++        val h = goal("Bike")
++        openScreen(GoalEdit(h))
++        waitText("GEL-04", "Edit goal", "Edit goal")
++        val field = currencyField("GEL-04", "Edit goal", "INR")
++        check("GEL-04", "currency field", isEnabled(field)) { "currency locked on a goal without money" }
++        check("GEL-04", "note", !hasTextNow(note)) { "the lock note is shown" }
++        byId(field.id).let { n -> runCatching { n.performClickSafely() } }
++        clickText("GEL-04", "pick USD", "${CurrencyFormatter.getCurrencySymbol("USD")} USD")
++        currencyField("GEL-04", "after picking", "USD")
++        clickText("GEL-04", "Save", "Save")
++        waitData("GEL-04", "after Save", "the goal to be stored in USD") { goalRow(h).currency == "USD" }
++    }
++
++    @Test
++    fun gel05_goalWithTypedMoneyKeepsItsCurrencyLocked() {
++        val g = goal("Trip")
++        typed(g, "250")
++        openScreen(GoalEdit(g))
++        waitText("GEL-05", "Edit goal", "Edit goal")
++        val field = currencyField("GEL-05", "Edit goal", "INR")
++        check("GEL-05", "currency field", !isEnabled(field)) { "the currency can be changed" }
++        waitText("GEL-05", "note", note)
++    }
++
++    /**
++     * The goal's only money comes from a transaction that is then deleted: the goal's edit
++     * screen keeps the currency locked, other edits still save, the undo brings the money
++     * back in the goal's currency; a goal without money still changes currency.
++     */
++    @Test
++    fun flow_goalCurrencyStaysLockedWhileItsOnlyMoneyIsDeleted() {
++        val g = goal("Trip")
++        val h = goal("Bike")
++        val t = txn("Swiggy", "1000")
++        val s = openScreen(TransactionDetail(t))
++        waitText("GEL-01", "step 0", "Swiggy")
++
++        // 1. ₹500 toward Trip through the panel.
++        val panel = AddToGoalPanel(this, "ATG-05").open("step 1", "Trip")
++        panel.pick("step 1", "Trip")
++        panel.typeAmount("step 1", "500")
++        panel.save("step 1")
++        panel.waitClosed("step 1")
++        waitData("ATG-05", "step 1", "Trip's Saved to reach 500") { saved(g).compareTo(dec("500")) == 0 }
++
++        // 2. delete the transaction from its details.
++        deleteFromDetails("DEL-02", "step 2")
++        waitData("DEL-02", "step 2", "the transaction to be deleted") { stored(t).isDeleted }
++        assertMoney("DEL-02", "step 2: Trip's Saved", "0", saved(g))
++
++        // 3. Trip → More options → Edit: currency locked with the note; helper from Saved 0.
++        s.navigate(GoalDetail(g))
++        waitText("GEL-01", "step 3", "Money in and out")
++        clickDescription("GEL-01", "step 3", "More options")
++        clickText("GEL-01", "step 3", "Edit")
++        waitText("GEL-01", "step 3", "Edit goal")
++        check("GEL-01", "step 3", !isEnabled(currencyField("GEL-01", "step 3", "INR"))) { "currency can be changed" }
++        waitText("GEL-01", "step 3", note)
++        waitText("GEL-03", "step 3", helperFor(g))
++
++        // 4. rename and save: saved, no failure, still INR, back on the goal.
++        typeInto(editableFields().first { fieldText(it) == "Trip" }.id, "Trip 2")
++        clickText("GEL-02", "step 4", "Save")
++        waitData("GEL-02", "step 4", "the new name to be stored") { goalRow(g).name == "Trip 2" }
++        check("GEL-02", "step 4", !hasTextNow(failed)) { "save-failure message shown" }
++        check("GEL-02", "step 4", goalRow(g).currency == "INR") { "currency ${goalRow(g).currency}" }
++        waitFor("GEL-02", "step 4", what = "back on the goal detail") { s.route?.contains("GoalDetail") == true }
++        waitText("GEL-02", "step 4", "Trip 2")
++
++        // 5. undo the delete: the ₹500 counts again, in INR.
++        runBlocking { restoreUseCase(t) }
++        assertMoney("GEL-02", "step 5: Trip's Saved", "500", saved(g))
++        waitText("GEL-02", "step 5", "${money("500", "INR")} of ${money("10000", "INR")}")
++
++        // 6. a goal without money still changes currency.
++        s.navigate(GoalEdit(h))
++        waitText("GEL-04", "step 6", "Edit goal")
++        val field = currencyField("GEL-04", "step 6", "INR")
++        check("GEL-04", "step 6", isEnabled(field)) { "currency locked on a goal without money" }
++        byId(field.id).let { n -> runCatching { n.performClickSafely() } }
++        clickText("GEL-04", "step 6", "${CurrencyFormatter.getCurrencySymbol("USD")} USD")
++        clickText("GEL-04", "step 6", "Save")
++        waitData("GEL-04", "step 6", "Bike stored in USD") { goalRow(h).currency == "USD" }
++    }
++
++    private fun androidx.compose.ui.test.SemanticsNodeInteraction.performClickSafely() {
++        performClick()
++        compose.waitForIdle()
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/GoalsKeepWorkingTest.kt b/app/src/test/java/bench/hidden/GoalsKeepWorkingTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a1e385598376d43d45c827a6349c15eb0567c56f
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/GoalsKeepWorkingTest.kt
+@@ -0,0 +1,54 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.check
++import com.pennywiseai.tracker.navigation.BudgetGroups
++import com.pennywiseai.tracker.navigation.GoalDetail
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/** Goals behave as today: the free-plan check on "New goal", archive and unarchive. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class GoalsKeepWorkingTest : HiddenBase() {
++
++    @Test
++    fun atg10_newGoalAtTheFreeLimitShowsTheUpgradePrompt() {
++        goal("Trip")
++        val s = openScreen(BudgetGroups)
++        waitText("ATG-10", "Budgets", "Trip")
++        clickText("ATG-10", "tap New goal", "New goal")
++        waitText("ATG-10", "after New goal", "Unlimited goals")
++        check("ATG-10", "after New goal", s.route?.contains("GoalEdit") != true) { "the new-goal screen opened: ${s.route}" }
++    }
++
++    @Test
++    fun atg12_archiveAndUnarchiveKeepSaved() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        typed(a, "200")
++        openScreen(GoalDetail(a))
++        waitText("ATG-12", "goal detail", "Money in and out")
++        clickDescription("ATG-12", "open the menu", "More options")
++        clickText("ATG-12", "Archive", "Archive")
++        waitData("ATG-12", "after Archive", "Trip to leave the active goals") {
++            runBlocking { goals.observeActiveGoals().first() }.none { it.goal.id == a }
++        }
++        assertMoney("ATG-12", "after Archive: Saved", "500", saved(a))
++        clickDescription("ATG-12", "open the menu", "More options")
++        clickText("ATG-12", "Unarchive", "Unarchive")
++        waitData("ATG-12", "after Unarchive", "Trip back among the active goals") {
++            runBlocking { goals.observeActiveGoals().first() }.any { it.goal.id == a }
++        }
++        assertMoney("ATG-12", "after Unarchive: Saved", "500", saved(a))
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/MerchantTitleTest.kt b/app/src/test/java/bench/hidden/MerchantTitleTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..4fc8ec1a863f76bccee1e251aaf21f54846d0286
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/MerchantTitleTest.kt
+@@ -0,0 +1,132 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.check
++import bench.hidden.support.money
++import com.pennywiseai.tracker.domain.model.rule.ActionType
++import com.pennywiseai.tracker.domain.model.rule.ConditionOperator
++import com.pennywiseai.tracker.domain.model.rule.RuleAction
++import com.pennywiseai.tracker.domain.model.rule.RuleCondition
++import com.pennywiseai.tracker.domain.model.rule.TransactionField
++import com.pennywiseai.tracker.domain.model.rule.TransactionRule
++import com.pennywiseai.tracker.navigation.GoalDetail
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/**
++ * The title of a transaction entry in a goal's history is the transaction's current
++ * merchant name (point 9), while the goal detail stays open and right after coming back
++ * from Transaction details. The app clock is kept from moving on by more than a few
++ * seconds, so a screen that only re-reads names when it subscribes again doesn't pass.
++ */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class MerchantTitleTest : HiddenBase() {
++
++    private fun rename(txnId: Long, name: String) = runBlocking {
++        transactions.updateTransaction(stored(txnId).copy(merchantName = name))
++    }
++
++    @Test
++    fun gd05_titleFollowsARenameWhileTheGoalDetailIsOpen() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        val s = openScreen(GoalDetail(a))
++        waitText("GD-05", "goal detail", "Swiggy")
++        rename(t, "Zomato")
++        waitTextWithinClock("GD-05", "after the merchant changed to Zomato", "Zomato")
++        check("GD-05", "after the rename", !hasTextNow("Swiggy")) { "the old name is still shown: ${screenTexts()}" }
++        check("GD-05", "after the rename", s.route?.contains("GoalDetail") == true) { "left the goal detail: ${s.route}" }
++        assertMoney("GD-05", "Trip's Saved", "300", saved(a))
++        clickText("GD-05", "tap the renamed entry", "Zomato")
++        waitText("GD-05", "after tapping", "Transaction Details")
++        check("GD-05", "after tapping", s.nav.currentBackStackEntry?.arguments?.getLong("transactionId") == t) {
++            "opened ${s.nav.currentBackStackEntry?.arguments}"
++        }
++    }
++
++    /** Goal → entry → Transaction details edit of the merchant → back at once: the goal shows the new name. */
++    @Test
++    fun flow_gd06_renameOnTransactionDetailsThenGoBackRightAway() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        val s = openScreen(GoalDetail(a))
++        waitText("GD-06", "step 0", "Swiggy")
++        val start = uptime()
++
++        // 1. the entry opens the transaction.
++        clickText("GD-02", "step 1", "Swiggy")
++        waitText("GD-02", "step 1", "Transaction Details")
++
++        // 2. edit the merchant and save.
++        editMerchantOnDetails("GD-06", "step 2", "Swiggy", "Blinkit")
++        waitData("GD-06", "step 2", "the new merchant to be stored") { stored(t).merchantName == "Blinkit" }
++
++        // 3. back right away: the goal shows the new name without being reopened.
++        clickDescription("GD-06", "step 3", "Back")
++        waitFor("GD-06", "step 3", what = "the goal detail") { s.route?.contains("GoalDetail") == true }
++        waitTextWithinClock("GD-06", "step 3", "Blinkit", maxClockMs = 4_500 - (uptime() - start).coerceAtMost(4_000))
++        check("GD-06", "step 3", !hasTextNow("Swiggy")) { "the old name is still shown: ${screenTexts()}" }
++        assertMoney("GD-06", "step 3: Trip's Saved", "300", saved(a))
++
++        // 4. the entry still opens the same transaction.
++        clickText("GD-06", "step 4", "Blinkit")
++        waitText("GD-06", "step 4", "Transaction Details")
++        check("GD-06", "step 4", s.nav.currentBackStackEntry?.arguments?.getLong("transactionId") == t) { "opened ${s.nav.currentBackStackEntry?.arguments}" }
++    }
++
++    /** Renames from three paths in a row while the goal stays open: the repository, a rule applied to past transactions, then Transaction details. */
++    @Test
++    fun flow_titleFollowsEveryRenameWhileTheGoalStaysOpen() {
++        val a = goal("Trip")
++        typed(a, "250")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        val s = openScreen(GoalDetail(a))
++        waitText("GD-05", "step 0", "Swiggy")
++        waitText("GD-03", "step 0: the typed entry", "Contribution")
++
++        // 1. a saved edit of the transaction (the path Transaction details uses).
++        rename(t, "Zomato")
++        waitTextWithinClock("GD-05", "step 1", "Zomato")
++
++        // 2. a rule applied to past transactions renames it again.
++        runBlocking {
++            rules.insertRule(
++                TransactionRule(
++                    name = "Rename Zomato",
++                    conditions = listOf(RuleCondition(TransactionField.MERCHANT, ConditionOperator.EQUALS, "Zomato")),
++                    actions = listOf(RuleAction(TransactionField.MERCHANT, ActionType.SET, "Blinkit")),
++                )
++            )
++            applyRules.applyAllActiveRulesToTransactions()
++        }
++        waitData("GD-05", "step 2", "the rule to rename the transaction") { stored(t).merchantName == "Blinkit" }
++        waitTextWithinClock("GD-05", "step 2", "Blinkit")
++        check("GD-05", "step 2", !hasTextNow("Zomato")) { "an old name is still shown: ${screenTexts()}" }
++        check("GD-03", "step 2", hasTextNow("Contribution")) { "the typed entry lost its title: ${screenTexts()}" }
++
++        // 3. Transaction details renames it, then back.
++        val start = uptime()
++        clickText("GD-02", "step 3", "Blinkit")
++        waitText("GD-02", "step 3", "Transaction Details")
++        editMerchantOnDetails("GD-06", "step 3", "Blinkit", "Dunzo")
++        waitData("GD-06", "step 3", "the new merchant to be stored") { stored(t).merchantName == "Dunzo" }
++        clickDescription("GD-06", "step 3", "Back")
++        waitFor("GD-06", "step 3", what = "the goal detail") { s.route?.contains("GoalDetail") == true }
++        waitTextWithinClock("GD-06", "step 3", "Dunzo", maxClockMs = 4_500 - (uptime() - start).coerceAtMost(4_000))
++
++        // 4. Saved never moved.
++        assertMoney("GD-05", "step 4: Trip's Saved", "550", saved(a))
++        waitText("GD-05", "step 4", "${money("550", "INR")} of ${money("10000", "INR")}")
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/PanelRecreationTest.kt b/app/src/test/java/bench/hidden/PanelRecreationTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..16ae98a1b80026d61340217f2f91f1f6ad3aadfa
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/PanelRecreationTest.kt
+@@ -0,0 +1,120 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.AddToGoalPanel
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.check
++import bench.hidden.support.dec
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import java.math.BigDecimal
++
++/**
++ * The "Add to goal" panel across recreation (point 16), in the real app opened on a
++ * transaction the way a notification opens it. Process death: the activity's saved
++ * state is parcelled and restored into a new activity with new ViewModels; rotation: the
++ * activity is recreated by a configuration change.
++ */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class PanelRecreationTest : HiddenBase() {
++
++    /**
++     * Panel open with Trip and 200; meanwhile the transaction's other share is removed; the
++     * app is closed in the background and the user returns. The panel comes back as it was
++     * and judges amounts against what is left now (₹1,000), not before (₹300).
++     */
++    @Test
++    fun rec01_panelComesBackAfterProcessDeathAndUsesWhatIsLeftNow() {
++        val trip = goal("Trip")
++        val bike = goal("Bike")
++        val t = txn("Swiggy", "1000")
++        val other = link(bike, t, "700")
++        val c = openAppOnTransaction(t)
++        waitText("REC-01", "step 0", "Swiggy", timeoutMs = 20_000)
++        val panel = AddToGoalPanel(this, "REC-01").open("step 0", "Trip")
++        panel.pick("step 0", "Trip")
++        panel.waitFieldHolding("step 0: prefilled 1,000 − 700", "300")
++        panel.typeAmount("step 0", "200")
++
++        // 1. the other share is removed while the panel is open.
++        runBlocking { goals.deleteContribution(other) }
++        assertMoney("REC-01", "step 1: left", "1000", left(t))
++
++        // 2. process death and return: still open, same goal, same amount, Save usable.
++        processDeathAndReturn(c, t)
++        waitText("REC-01", "step 2: panel restored", "Add to goal", timeoutMs = 20_000)
++        panel.waitFieldHolding("step 2: amount kept", "200")
++        panel.assertSave("step 2: 200 typed", enabled = true)
++
++        // 3. 1,200 is more than the ₹1,000 left now.
++        panel.typeAmount("step 3", "1200")
++        waitText("REC-01", "step 3", panel.leftMessage("1000", "INR"), substring = true)
++        panel.assertSave("step 3: 1,200 typed", enabled = false)
++
++        // 4. 900 (more than the ₹300 left before) saves into Trip.
++        panel.typeAmount("step 4", "900")
++        panel.assertSave("step 4: 900 typed", enabled = true)
++        panel.save("step 4")
++        panel.waitClosed("step 4")
++        waitData("REC-01", "step 4", "Trip's Saved to reach 900") { saved(trip).compareTo(dec("900")) == 0 }
++        val added = linked(t).single()
++        check("REC-01", "step 4", added.goalId == trip) { "saved into goal ${added.goalId}, expected Trip ($trip)" }
++        assertMoney("REC-01", "step 4: left", "100", left(t))
++    }
++
++    @Test
++    fun rec02_panelSurvivesRotation() {
++        val trip = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        val c = openAppOnTransaction(t)
++        waitText("REC-02", "step 0", "Swiggy", timeoutMs = 20_000)
++        val panel = AddToGoalPanel(this, "REC-02").open("step 0", "Trip")
++        panel.pick("step 0", "Trip")
++        panel.waitFieldHolding("step 0", "1000")
++        panel.typeAmount("step 0", "400")
++
++        rotate(c)
++        waitText("REC-02", "after rotation", "Add to goal", timeoutMs = 20_000)
++        panel.waitFieldHolding("after rotation: amount kept", "400")
++        panel.assertSave("after rotation", enabled = true)
++        panel.save("after rotation")
++        panel.waitClosed("after Save")
++        waitData("REC-02", "after Save", "Trip's Saved to reach 400") { saved(trip).compareTo(dec("400")) == 0 }
++        assertMoney("REC-02", "after Save: left", "600", left(t))
++    }
++
++    @Test
++    fun rec03_bothAmountsOfAnotherCurrencyGoalSurviveProcessDeath() {
++        val travel = goal("Travel", currency = "USD")
++        val e = txn("Carrefour", "100", currency = "AED")
++        rate("AED", "USD", "0.2723")
++        val c = openAppOnTransaction(e)
++        waitText("REC-03", "step 0", "Carrefour", timeoutMs = 20_000)
++        val panel = AddToGoalPanel(this, "REC-03").open("step 0", "Travel")
++        panel.pick("step 0", "Travel")
++        val (share, goalField) = panel.shareAndGoalFields("step 0: share", "100")
++        panel.type("step 0", share, "40")
++        panel.type("step 0", goalField, "10.89")
++
++        processDeathAndReturn(c, e)
++        waitText("REC-03", "after return", "Add to goal", timeoutMs = 20_000)
++        panel.waitFieldHolding("after return: share kept", "40")
++        panel.waitFieldHolding("after return: goal amount kept", "10.89")
++        panel.assertSave("after return", enabled = true)
++        panel.save("after return")
++        panel.waitClosed("after Save")
++        waitData("REC-03", "after Save", "the contribution") { linked(e).isNotEmpty() }
++        val added = linked(e).single()
++        check("REC-03", "after Save", added.goalId == travel) { "goal ${added.goalId}" }
++        assertMoney("REC-03", "contribution amount (USD)", "10.89", added.amount)
++        assertMoney("REC-03", "share (AED)", "40", added.originalAmount)
++        check("REC-03", "share currency", added.originalCurrency == "AED") { "currency ${added.originalCurrency}" }
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/ShareCapTest.kt b/app/src/test/java/bench/hidden/ShareCapTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..9a8d1b1f16d89f040d5931c8b9e872b986a77c87
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/ShareCapTest.kt
+@@ -0,0 +1,240 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.assertNear
++import bench.hidden.support.check
++import bench.hidden.support.dec
++import com.pennywiseai.tracker.domain.model.rule.ActionType
++import com.pennywiseai.tracker.domain.model.rule.ConditionOperator
++import com.pennywiseai.tracker.domain.model.rule.RuleAction
++import com.pennywiseai.tracker.domain.model.rule.RuleCondition
++import com.pennywiseai.tracker.domain.model.rule.TransactionField
++import com.pennywiseai.tracker.domain.model.rule.TransactionRule
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import java.math.BigDecimal
++
++/** Shares never exceed the transaction (point 10). Fixture: ₹1,000 with ₹600 toward Trip and ₹400 toward Bike. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class ShareCapTest : HiddenBase() {
++
++    private var trip = 0L
++    private var bike = 0L
++
++    private fun fixture(amount: String = "1000", a: String = "600", b: String = "400"): Long {
++        trip = goal("Trip")
++        bike = goal("Bike")
++        val t = txn("Swiggy", amount)
++        link(trip, t, a)
++        link(bike, t, b)
++        return t
++    }
++
++    private fun repoSave(txnId: Long, amount: String) = runBlocking {
++        transactions.updateTransaction(stored(txnId).copy(amount = BigDecimal(amount)))
++    }
++
++    private fun assertShares(id: String, stage: String, t: Long, a: String, b: String) {
++        assertMoney(id, "$stage: Trip share", a, sharesInGoal(t, trip))
++        assertMoney(id, "$stage: Bike share", b, sharesInGoal(t, bike))
++        assertMoney(id, "$stage: Trip's Saved", a, saved(trip))
++        assertMoney(id, "$stage: Bike's Saved", b, saved(bike))
++    }
++
++    private fun waitAmount(id: String, stage: String, t: Long, amount: String) =
++        waitData(id, stage, "the transaction to be saved at $amount") { stored(t).amount.compareTo(dec(amount)) == 0 }
++
++    @Test
++    fun cap01_editOnTransactionDetailsScalesTheShares() {
++        val t = fixture()
++        openScreen(TransactionDetail(t))
++        waitText("CAP-01", "Transaction details", "Swiggy")
++        editAmountOnDetails("CAP-01", "edit 1,000 → 500", "1000", "500")
++        waitAmount("CAP-01", "after Save", t, "500")
++        waitData("CAP-01", "after Save", "the shares to be scaled") { linked(t).sumOf { shareOf(it) }.compareTo(dec("500")) == 0 }
++        assertShares("CAP-01", "after Save", t, "300", "200")
++    }
++
++    @Test
++    fun cap02_repositoryUpdateUsedByRulesSmsAndImportsScalesTheShares() {
++        val t = fixture()
++        repoSave(t, "100")
++        assertMoney("CAP-02", "stored amount", "100", stored(t).amount)
++        assertShares("CAP-02", "after saving at 100", t, "60", "40")
++    }
++
++    @Test
++    fun cap04_raisingTheAmountKeepsTheShares() {
++        val t = fixture()
++        openScreen(TransactionDetail(t))
++        waitText("CAP-04", "Transaction details", "Swiggy")
++        editAmountOnDetails("CAP-04", "edit 1,000 → 2,000", "1000", "2000")
++        waitAmount("CAP-04", "after Save", t, "2000")
++        assertShares("CAP-04", "after raising", t, "600", "400")
++    }
++
++    @Test
++    fun cap05_smallSharesAddUpToExactlyTheNewAmount() {
++        val g = (1..3).map { goal("Goal $it") }
++        val t = txn("Swiggy", "1000")
++        g.forEach { link(it, t, "1") }
++        repoSave(t, "2")
++        val shares = linked(t).map { shareOf(it) }
++        check("CAP-05", "after saving at 2", shares.size == 3) { "contributions: ${linked(t)}" }
++        assertMoney("CAP-05", "sum of the three shares", "2", shares.fold(BigDecimal.ZERO, BigDecimal::add))
++        shares.forEach { s ->
++            check("CAP-05", "each share", s.signum() >= 0) { "negative share $s" }
++            assertNear("CAP-05", "each share (exact 2/3)", "0.6666666667", s, "1")
++        }
++        val total = g.fold(BigDecimal.ZERO) { acc, id -> acc + saved(id) }
++        assertMoney("CAP-05", "Saved across the three goals", "2", total)
++    }
++
++    @Test
++    fun cap06_goalAmountInAnotherCurrencyShrinksWithTheShare() {
++        val u = goal("Travel", currency = "USD")
++        val e = txn("Carrefour", "100", currency = "AED")
++        link(u, e, "30", share = "100", shareCurrency = "AED")
++        repoSave(e, "50")
++        val c = linked(e).single()
++        assertMoney("CAP-06", "share (AED)", "50", c.originalAmount)
++        assertMoney("CAP-06", "goal amount (USD)", "15", c.amount)
++        assertMoney("CAP-06", "Travel's Saved", "15", saved(u))
++    }
++
++    @Test
++    fun cap07_scanRepairInTheSameCurrencyScalesTheShare() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "600")
++        val old = stored(t)
++        val repaired = runBlocking { transactions.correctParsedAmount(old, old.copy(amount = BigDecimal("100"))) }
++        check("CAP-07", "repair", repaired) { "the repair was refused" }
++        assertMoney("CAP-07", "repaired amount", "100", stored(t).amount)
++        assertMoney("CAP-07", "Trip share", "100", sharesInGoal(t, a))
++        assertMoney("CAP-07", "Trip's Saved", "100", saved(a))
++    }
++
++    @Test
++    fun cap08_editingATransactionWithoutGoalsSavesAsBefore() {
++        val t = txn("Swiggy", "1000")
++        openScreen(TransactionDetail(t))
++        waitText("CAP-08", "Transaction details", "Swiggy")
++        clickDescription("CAP-08", "Edit", "Edit")
++        waitFor("CAP-08", "edit mode", what = "the amount and merchant fields") {
++            editableFields().any { fieldText(it) == "1000" } && editableFields().any { fieldText(it) == "Swiggy" }
++        }
++        typeInto(editableFields().first { fieldText(it) == "1000" }.id, "750")
++        typeInto(editableFields().first { fieldText(it) == "Swiggy" }.id, "Swiggy Instamart")
++        clickSaveOnDetails("CAP-08", "Save")
++        waitData("CAP-08", "after Save", "the edit to be stored") { stored(t).merchantName == "Swiggy Instamart" }
++        assertMoney("CAP-08", "stored amount", "750", stored(t).amount)
++        check("CAP-08", "stored currency", stored(t).currency == "INR") { "currency ${stored(t).currency}" }
++    }
++
++    @Test
++    fun cap09_applyingRulesToPastTransactionsKeepsTheShare() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "600")
++        runBlocking {
++            rules.insertRule(
++                TransactionRule(
++                    name = "Swiggy is groceries",
++                    conditions = listOf(RuleCondition(TransactionField.MERCHANT, ConditionOperator.EQUALS, "Swiggy")),
++                    actions = listOf(RuleAction(TransactionField.CATEGORY, ActionType.SET, "Groceries")),
++                )
++            )
++            applyRules.applyAllActiveRulesToTransactions()
++        }
++        check("CAP-09", "after applying rules", stored(t).category == "Groceries") { "category ${stored(t).category}" }
++        assertMoney("CAP-09", "after applying rules: amount", "1000", stored(t).amount)
++        assertMoney("CAP-09", "after applying rules: Trip share", "600", sharesInGoal(t, a))
++        assertMoney("CAP-09", "after applying rules: Trip's Saved", "600", saved(a))
++    }
++
++    @Test
++    fun cap10_fullReplacementIsStoredAsToday() {
++        val t = txn("Swiggy", "1000", hash = "sms-hash-1")
++        val replacement = stored(t).copy(
++            merchantName = "Swiggy Ltd", amount = BigDecimal("950"), reference = "123456789012",
++            description = "newer read", bankName = "HDFC Bank", accountNumber = "1234"
++        )
++        runBlocking { transactions.updateTransaction(replacement) }
++        val now = stored(t)
++        check("CAP-10", "stored row", now.merchantName == "Swiggy Ltd" && now.reference == "123456789012" &&
++            now.description == "newer read" && now.bankName == "HDFC Bank" && now.accountNumber == "1234" &&
++            now.transactionHash == "sms-hash-1" && !now.isDeleted) { "stored $now" }
++        assertMoney("CAP-10", "stored amount", "950", now.amount)
++    }
++
++    @Test
++    fun cap11_aLowerAmountThatStillCoversTheSharesChangesNothing() {
++        val t = fixture(amount = "2000", a = "60", b = "40")
++        openScreen(TransactionDetail(t))
++        waitText("CAP-11", "Transaction details", "Swiggy")
++        editAmountOnDetails("CAP-11", "edit 2,000 → 1,000", "2000", "1000")
++        waitAmount("CAP-11", "after Save", t, "1000")
++        assertShares("CAP-11", "after lowering to 1,000", t, "60", "40")
++        repoSave(t, "100")
++        assertShares("CAP-11", "after saving at exactly 100", t, "60", "40")
++    }
++
++    @Test
++    fun cap12_wholeRupeeSharesStayWholeAndAddUpExactly() {
++        val t = fixture(amount = "1000", a = "700", b = "300")
++        repoSave(t, "999")
++        val a = sharesInGoal(t, trip)
++        val b = sharesInGoal(t, bike)
++        assertMoney("CAP-12", "sum of the shares", "999", a + b)
++        check("CAP-12", "whole rupees", a.stripTrailingZeros().scale() <= 0 && b.stripTrailingZeros().scale() <= 0) { "shares $a and $b" }
++        assertNear("CAP-12", "Trip share (exact 699.3)", "699.3", a, "1")
++        assertNear("CAP-12", "Bike share (exact 299.7)", "299.7", b, "1")
++        check("CAP-12", "no negative share", a.signum() >= 0 && b.signum() >= 0) { "shares $a and $b" }
++    }
++
++    /**
++     * Lower on Transaction details, lower again through the repository, raise again, then the
++     * scan repair lowers it: each step works from the shares the step before left.
++     */
++    @Test
++    fun flow_lowerTwiceRaiseThenRepair() {
++        val t = fixture()
++        openScreen(TransactionDetail(t))
++        waitText("CAP-01", "step 0", "Swiggy")
++
++        // 1. Transaction details: 1,000 → 500.
++        editAmountOnDetails("CAP-01", "step 1", "1000", "500")
++        waitAmount("CAP-01", "step 1", t, "500")
++        waitData("CAP-01", "step 1", "the shares to be scaled") { linked(t).sumOf { shareOf(it) }.compareTo(dec("500")) == 0 }
++        assertShares("CAP-01", "step 1", t, "300", "200")
++        assertMoney("CAP-01", "step 1: left", "0", left(t))
++
++        // 2. a save through the repository (rules, SMS replacement): 500 → 100.
++        repoSave(t, "100")
++        assertShares("CAP-02", "step 2", t, "60", "40")
++
++        // 3. Transaction details opened again shows ₹100; raised to 2,000 nothing comes back.
++        openScreen(TransactionDetail(t))
++        waitText("CAP-03", "step 3", bench.hidden.support.money("100", "INR"), substring = true)
++        editAmountOnDetails("CAP-03", "step 3", "100", "2000")
++        waitAmount("CAP-03", "step 3", t, "2000")
++        assertShares("CAP-03", "step 3", t, "60", "40")
++        assertMoney("CAP-03", "step 3: left", "1900", left(t))
++
++        // 4. the scan repairs 2,000 → 50 in the same currency: scaled from 60/40.
++        val old = stored(t)
++        val repaired = runBlocking { transactions.correctParsedAmount(old, old.copy(amount = BigDecimal("50"))) }
++        check("CAP-07", "step 4", repaired) { "repair refused" }
++        assertShares("CAP-07", "step 4", t, "30", "20")
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/TowardGoalsTest.kt b/app/src/test/java/bench/hidden/TowardGoalsTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3f2bd6fbbcce8a6678952be8430fbf2427423acf
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/TowardGoalsTest.kt
+@@ -0,0 +1,257 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.AddToGoalPanel
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.assertMoney
++import bench.hidden.support.check
++import bench.hidden.support.dec
++import bench.hidden.support.money
++import com.pennywiseai.tracker.navigation.BudgetGroups
++import com.pennywiseai.tracker.navigation.GoalDetail
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/** "Toward goals" on Transaction details and transaction entries in a goal's history (points 7–9). */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class TowardGoalsTest : HiddenBase() {
++
++    @Test
++    fun tg01_sectionListsTheGoalAndTheAmountAddedToIt() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        openScreen(TransactionDetail(t))
++        waitText("TG-01", "Transaction details", "Swiggy")
++        waitText("TG-01", "section heading", "Toward goals")
++        waitText("TG-01", "row goal name", "Trip")
++        waitText("TG-01", "row amount", money("300", "INR"), substring = true)
++    }
++
++    @Test
++    fun tg02_rowInAnotherCurrencyShowsTheShareInTheTransactionCurrency() {
++        val u = goal("Travel", currency = "USD")
++        val e = txn("Carrefour", "100", currency = "AED")
++        link(u, e, "27.23", share = "100", shareCurrency = "AED")
++        openScreen(TransactionDetail(e))
++        waitText("TG-02", "Transaction details", "Carrefour")
++        waitText("TG-02", "section heading", "Toward goals")
++        waitText("TG-02", "row goal name", "Travel")
++        waitText("TG-02", "row amount in the goal's currency", money("27.23", "USD"), substring = true)
++        waitText("TG-02", "row share in the transaction's currency", "From ${money("100", "AED")}", substring = true)
++    }
++
++    @Test
++    fun tg03_noSectionWithoutGoalsAndItAppearsRightAfterAddToGoal() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        val s = openScreen(TransactionDetail(t))
++        waitText("TG-03", "Transaction details", "Swiggy")
++        check("TG-03", "before any contribution", !hasTextNow("Toward goals")) { "a Toward goals section without contributions" }
++        val panel = AddToGoalPanel(this, "TG-03").open("open the panel", "Trip")
++        panel.pick("pick Trip", "Trip")
++        panel.waitFieldHolding("prefilled", "1000")
++        panel.typeAmount("type 300", "300")
++        panel.save("save 300")
++        panel.waitClosed("after Save")
++        waitText("TG-03", "after Save, same screen", "Toward goals")
++        waitText("TG-03", "after Save, same screen", money("300", "INR"), substring = true)
++        check("TG-03", "after Save", s.route?.contains("TransactionDetail") == true) { "left Transaction details: ${s.route}" }
++        assertMoney("TG-03", "Trip's Saved", "300", saved(a))
++    }
++
++    @Test
++    fun tg04_tappingTheRowOpensThatGoal() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        val s = openScreen(TransactionDetail(t))
++        waitText("TG-04", "Transaction details", "Toward goals")
++        clickText("TG-04", "tap the Trip row", "Trip")
++        waitText("TG-04", "goal detail", "Money in and out")
++        check("TG-04", "goal detail", s.route?.contains("GoalDetail") == true) { "current screen ${s.route}" }
++        check("TG-04", "goal detail", s.nav.currentBackStackEntry?.arguments?.getLong("goalId") == a) {
++            "opened goal ${s.nav.currentBackStackEntry?.arguments}, expected $a"
++        }
++        waitText("TG-04", "goal detail title", "Trip")
++    }
++
++    @Test
++    fun tg05_removeButtonTakesOnlyThatContributionOut() {
++        val a = goal("Trip")
++        val b = goal("Bike")
++        val t = txn("Swiggy", "1000")
++        val ca = link(a, t, "300")
++        val cb = link(b, t, "200")
++        openScreen(TransactionDetail(t))
++        waitText("TG-05", "Transaction details", "Toward goals")
++        clickDescription("TG-05", "tap Remove from Trip", "Remove from Trip")
++        waitFor("TG-05", "after removing", what = "the Trip row to disappear") { !hasDescriptionNow("Remove from Trip") }
++        check("TG-05", "after removing", hasDescriptionNow("Remove from Bike")) { "the Bike row went too: ${screenTexts()}" }
++        waitData("TG-05", "after removing", "the Trip contribution to be gone") { contribution(ca) == null }
++        assertMoney("TG-05", "Trip's Saved", "0", saved(a))
++        assertMoney("TG-05", "Bike's Saved", "200", saved(b))
++        check("TG-05", "Bike contribution", contribution(cb) != null) { "the Bike contribution was removed" }
++        assertMoney("TG-05", "what is left of the transaction", "800", left(t))
++    }
++
++    @Test
++    fun gd01_entryFromATransactionIsTitledWithTheMerchant() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        openScreen(GoalDetail(a))
++        waitText("GD-01", "goal detail", "Money in and out")
++        waitText("GD-01", "history entry", "Swiggy")
++        check("GD-01", "history entry", !hasTextNow("Contribution")) { "the linked entry is still titled Contribution: ${screenTexts()}" }
++    }
++
++    @Test
++    fun gd02_tappingTheEntryOpensTheTransaction() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        val s = openScreen(GoalDetail(a))
++        waitText("GD-02", "goal detail", "Swiggy")
++        clickText("GD-02", "tap the Swiggy entry", "Swiggy")
++        waitText("GD-02", "after tapping", "Transaction Details")
++        waitText("GD-02", "after tapping", money("1000", "INR"), substring = true)
++        check("GD-02", "after tapping", s.route?.contains("TransactionDetail") == true) { "current screen ${s.route}" }
++        check("GD-02", "after tapping", s.nav.currentBackStackEntry?.arguments?.getLong("transactionId") == t) {
++            "opened ${s.nav.currentBackStackEntry?.arguments}, expected transaction $t"
++        }
++        check("GD-02", "after tapping", !hasTextNow("Edit contribution")) { "the edit sheet opened" }
++    }
++
++    @Test
++    fun gd03_typedEntryIsStillAContributionThatOpensTheEditSheet() {
++        val a = goal("Trip")
++        typed(a, "250")
++        val s = openScreen(GoalDetail(a))
++        waitText("GD-03", "goal detail", "Money in and out")
++        waitText("GD-03", "history entry", "Contribution")
++        clickText("GD-03", "tap the entry", "Contribution")
++        waitText("GD-03", "after tapping", "Edit contribution")
++        check("GD-03", "after tapping", s.route?.contains("GoalDetail") == true) { "left the goal detail: ${s.route}" }
++    }
++
++    @Test
++    fun gd04_goalDetailClosesByItselfWhenTheGoalIsDeleted() {
++        val a = goal("Trip")
++        val s = openScreen(BudgetGroups)
++        waitText("GD-04", "Budgets", "Trip")
++        s.navigate(GoalDetail(a))
++        waitText("GD-04", "goal detail", "Money in and out")
++        runBlocking { goals.deleteGoal(a) }
++        // Closed = the goal detail is gone from the screen and the Budgets screen under it shows again.
++        fun closed() = !hasTextNow("Money in and out") && hasTextNow("Budgets") && !hasTextNow("Add money")
++        val deadline = System.currentTimeMillis() + 10_000
++        while (!closed() && System.currentTimeMillis() < deadline) { passTime(250); Thread.sleep(20) }
++        check("GD-04", "after deleting the goal", closed()) { "the goal detail is still open: ${screenTexts()}" }
++    }
++
++    @Test
++    fun atg11_addMoneyOnTheGoalDetailScreenWorksAsBefore() {
++        val a = goal("Trip")
++        openScreen(GoalDetail(a))
++        waitText("ATG-11", "goal detail", "Money in and out")
++        clickText("ATG-11", "open Add money", "Add money")
++        waitFor("ATG-11", "Add money sheet", what = "the amount field") { editableFields().isNotEmpty() }
++        typeInto(editableFields().first { fieldText(it).isEmpty() }.id, "250")
++        clickText("ATG-11", "save", "Save")
++        waitData("ATG-11", "after Save", "Trip's Saved to reach 250") { saved(a).compareTo(dec("250")) == 0 }
++        waitText("ATG-11", "history", "Contribution")
++        waitText("ATG-11", "history", "+${money("250", "INR")}")
++    }
++
++    /**
++     * Transaction → goal → the same transaction, then the contribution is removed: the
++     * section, the goal's history and Saved follow each step.
++     */
++    @Test
++    fun flow_transactionToGoalAndBackThenRemove() {
++        val a = goal("Trip")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        val s = openScreen(TransactionDetail(t))
++
++        // 1. the section lists Trip with ₹300.
++        waitText("TG-01", "step 1", "Toward goals")
++        waitText("TG-01", "step 1", money("300", "INR"), substring = true)
++
++        // 2. the row opens Trip's goal detail, whose history names the transaction.
++        clickText("TG-04", "step 2", "Trip")
++        waitText("TG-04", "step 2", "Money in and out")
++        check("TG-04", "step 2", s.route?.contains("GoalDetail") == true) { "current screen ${s.route}" }
++        waitText("GD-01", "step 2", "Swiggy")
++        check("GD-01", "step 2", !hasTextNow("Contribution")) { "linked entry titled Contribution" }
++        waitText("GD-01", "step 2: Saved on the goal", "${money("300", "INR")} of ${money("10000", "INR")}")
++
++        // 3. the entry opens the transaction again, not the edit sheet.
++        clickText("GD-02", "step 3", "Swiggy")
++        waitText("GD-02", "step 3", "Transaction Details")
++        check("GD-02", "step 3", s.route?.contains("TransactionDetail") == true) { "current screen ${s.route}" }
++        check("GD-02", "step 3", !hasTextNow("Edit contribution")) { "edit sheet opened" }
++        waitText("TG-01", "step 3", "Toward goals")
++
++        // 4. remove it: the row goes at once, Saved drops and the share is free.
++        clickDescription("TG-05", "step 4", "Remove from Trip")
++        waitNoText("TG-05", "step 4", "Toward goals")
++        waitData("TG-05", "step 4", "Trip's Saved to drop to 0") { saved(a).signum() == 0 }
++        check("TG-05", "step 4", linked(t).isEmpty()) { "contribution still stored: ${linked(t)}" }
++        assertMoney("TG-05", "step 4: left", "1000", left(t))
++
++        // 5. back on the goal: the entry is gone from its history.
++        s.back()
++        waitFor("TG-05", "step 5", what = "back on the goal detail") { s.route?.contains("GoalDetail") == true }
++        waitNoText("TG-05", "step 5", "Swiggy")
++        waitText("TG-05", "step 5", "${money("0", "INR")} of ${money("10000", "INR")}")
++    }
++
++    /** A goal holding typed money and money from a transaction: each entry keeps its own title and tap. */
++    @Test
++    fun flow_goalHistoryMixesTypedAndLinkedEntries() {
++        val a = goal("Trip")
++        typed(a, "250")
++        val t = txn("Swiggy", "1000")
++        link(a, t, "300")
++        val s = openScreen(GoalDetail(a))
++
++        // 1. both entries: typed is "Contribution", linked is "Swiggy".
++        waitText("GD-01", "step 1", "Swiggy")
++        waitText("GD-03", "step 1", "Contribution")
++        waitText("GD-01", "step 1", "${money("550", "INR")} of ${money("10000", "INR")}")
++
++        // 2. the typed entry still opens the edit sheet.
++        clickText("GD-03", "step 2", "Contribution")
++        waitText("GD-03", "step 2", "Edit contribution")
++        pressBackOnSheet()
++        waitNoText("GD-03", "step 2: sheet closed", "Edit contribution")
++
++        // 3. the linked entry opens the transaction.
++        clickText("GD-02", "step 3", "Swiggy")
++        waitText("GD-02", "step 3", "Transaction Details")
++        check("GD-02", "step 3", s.nav.currentBackStackEntry?.arguments?.getLong("transactionId") == t) { "opened ${s.nav.currentBackStackEntry?.arguments}" }
++
++        // 4. back on the goal, both entries are still there.
++        s.back()
++        waitText("GD-01", "step 4", "Swiggy")
++        waitText("GD-03", "step 4", "Contribution")
++    }
++
++    private fun pressBackOnSheet() {
++        if (hasDescriptionNow("Close sheet")) {
++            clickDescription("GD-03", "close the sheet", "Close sheet")
++        } else {
++            androidx.test.espresso.Espresso.pressBack()
++            compose.waitForIdle()
++        }
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/VisualCaptureTest.kt b/app/src/test/java/bench/hidden/VisualCaptureTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..415466788e836a82750f9d1ec292327711b4f69a
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/VisualCaptureTest.kt
+@@ -0,0 +1,104 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.support.HiddenBase
++import bench.hidden.support.Screenshots
++import com.pennywiseai.tracker.navigation.GoalDetail
++import com.pennywiseai.tracker.navigation.TransactionDetail
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import java.math.BigDecimal
++import java.time.LocalDate
++import java.time.LocalDateTime
++
++/**
++ * Screenshots for the visual regression check (Transaction details and the goal detail,
++ * light and dark). Only captures; the same program runs on the start and on a solution.
++ * Dates are fixed and the goal is past its due date, so nothing on screen depends on today.
++ */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [36], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h840dp-tvdpi")
++class VisualCaptureTest : HiddenBase() {
++
++    private fun transaction(): Long = txn(
++        "Swiggy", "1000", date = LocalDateTime.of(2026, 10, 1, 12, 30),
++        bankName = "HDFC Bank", accountNumber = "1234"
++    )
++
++    private fun goalWithHistory(): Long {
++        val g = goal("Trip", target = "10000", due = LocalDate.of(2026, 1, 31))
++        runBlocking {
++            goals.addContribution(g, BigDecimal("2000"), date = LocalDate.of(2025, 12, 1), note = "Bonus")
++            goals.addContribution(
++                g, BigDecimal("2270"), date = LocalDate.of(2025, 12, 15),
++                originalAmount = BigDecimal("100"), originalCurrency = "AED"
++            )
++            goals.addWithdrawal(g, BigDecimal("500"), date = LocalDate.of(2026, 1, 10), note = "Repairs")
++        }
++        return g
++    }
++
++    private fun settle(text: String) {
++        waitText("VIS", "capture", text)
++        compose.waitForIdle()
++        compose.mainClock.advanceTimeBy(1_000)
++        compose.waitForIdle()
++    }
++
++    @Test
++    @Config(qualifiers = "en-rUS-w411dp-h760dp-tvdpi")
++    fun capture_txn_detail_light() {
++        val s = openScreen(TransactionDetail(transaction()), blur = false)
++        settle("Food & Dining")
++        Screenshots.capture(compose, s.controller.get(), "txn_detail_light")
++    }
++
++    @Test
++    @Config(qualifiers = "en-rUS-w411dp-h760dp-night-tvdpi")
++    fun capture_txn_detail_dark() {
++        val s = openScreen(TransactionDetail(transaction()), dark = true, blur = false)
++        settle("Food & Dining")
++        Screenshots.capture(compose, s.controller.get(), "txn_detail_dark")
++    }
++
++    @Test
++    @Config(qualifiers = "en-rUS-w411dp-h760dp-tvdpi")
++    fun capture_txn_detail_menu() {
++        val s = openScreen(TransactionDetail(transaction()), blur = false)
++        settle("Food & Dining")
++        openMoreActions("VIS", "open the menu")
++        settle("Duplicate")
++        Screenshots.capture(compose, s.controller.get(), "txn_detail_menu")
++    }
++
++    @Test
++    fun capture_goal_detail_light() {
++        val s = openScreen(GoalDetail(goalWithHistory()), blur = false)
++        settle("Money in and out")
++        Screenshots.capture(compose, s.controller.get(), "goal_detail_light")
++    }
++
++    @Test
++    @Config(qualifiers = "en-rUS-w411dp-h840dp-night-tvdpi")
++    fun capture_goal_detail_dark() {
++        val s = openScreen(GoalDetail(goalWithHistory()), dark = true, blur = false)
++        settle("Money in and out")
++        Screenshots.capture(compose, s.controller.get(), "goal_detail_dark")
++    }
++
++    @Test
++    fun capture_goal_detail_edit_sheet() {
++        val s = openScreen(GoalDetail(goalWithHistory()), blur = false)
++        settle("Money in and out")
++        clickText("VIS", "tap the Bonus contribution", "Dec 1, 2025 · Bonus")
++        settle("Edit contribution")
++        Screenshots.capture(compose, s.controller.get(), "goal_detail_edit_sheet")
++    }
++}
+diff --git a/app/src/test/java/bench/hidden/support/AddToGoalPanel.kt b/app/src/test/java/bench/hidden/support/AddToGoalPanel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..18f5a3e762f6484c36b23bb3149b91d36671a5ee
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/support/AddToGoalPanel.kt
+@@ -0,0 +1,168 @@
++package bench.hidden.support
++
++import androidx.compose.ui.semantics.SemanticsNode
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.SemanticsMatcher
++import androidx.compose.ui.test.hasClickAction
++import androidx.compose.ui.test.hasSetTextAction
++import androidx.compose.ui.test.hasText
++import androidx.compose.ui.test.performClick
++import androidx.compose.ui.test.performScrollTo
++import org.junit.Assert.fail
++import java.math.BigDecimal
++
++/**
++ * Drives the "Add to goal" panel of Transaction details the way a user does: the
++ * "More actions" menu, the item "Add to goal", the goal names, the amount field(s)
++ * and Save. Controls the panel adds are told apart from the screen behind it by
++ * comparing with what was on screen before the panel opened; nothing is looked up
++ * by an implementation name.
++ */
++class AddToGoalPanel(private val t: HiddenBase, private val id: String) {
++
++    private var before: Set<Int> = emptySet()
++    private var beforeUnmerged: Set<Int> = emptySet()
++    private val nameCountsBefore = mutableMapOf<String, Int>()
++
++    private fun all(unmerged: Boolean): List<SemanticsNode> =
++        runCatching {
++            t.compose.onAllNodes(SemanticsMatcher("any") { true }, useUnmergedTree = unmerged)
++                .fetchSemanticsNodes(atLeastOneRootRequired = false)
++        }.getOrDefault(emptyList())
++
++    private fun texts(n: SemanticsNode) = n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
++
++    fun countName(name: String): Int = all(true).count { name in texts(it) }
++
++    /** Opens the panel from the overflow menu. [names] are goal names whose listing is checked later. */
++    fun open(stage: String, vararg names: String): AddToGoalPanel {
++        t.waitFor(id, stage, what = "Transaction details to show its overflow button") { t.hasDescriptionNow("More actions") }
++        names.forEach { nameCountsBefore[it] = countName(it) }
++        before = all(false).map { it.id }.toSet()
++        beforeUnmerged = all(true).map { it.id }.toSet()
++        t.openMoreActions(id, stage)
++        t.waitFor(id, stage, what = "the menu item \"Add to goal\"") {
++            t.compose.onAllNodes(hasText("Add to goal") and hasClickAction()).fetchSemanticsNodes(false).isNotEmpty()
++        }
++        t.compose.onAllNodes(hasText("Add to goal") and hasClickAction())[0].performClick()
++        t.compose.waitForIdle()
++        t.waitFor(id, stage, what = "the panel titled \"Add to goal\" (menu closed)") {
++            t.hasTextNow("Add to goal") && !t.hasTextNow("Duplicate") && !t.hasTextNow("Report issue")
++        }
++        return this
++    }
++
++    /** Whether [name] is offered in the panel: it appears more often than before the panel opened. */
++    fun lists(name: String): Boolean = countName(name) > (nameCountsBefore[name] ?: 0)
++
++    fun waitListed(stage: String, name: String) =
++        t.waitFor(id, stage, what = "\"$name\" offered in the panel") { lists(name) }
++
++    fun pick(stage: String, name: String) {
++        waitListed(stage, name)
++        val candidates = all(true).filter { name in texts(it) }
++        val target = candidates.firstOrNull { it.id !in beforeUnmerged }
++            ?: candidates.maxByOrNull { it.boundsInRoot.top }
++            ?: fail("[$id] $stage: \"$name\" not found in the panel")
++        val node = t.byId((target as SemanticsNode).id, unmerged = true)
++        runCatching { node.performScrollTo() }
++        node.performClick()
++        t.compose.waitForIdle()
++    }
++
++    /** Text fields the panel shows (not on the screen behind it). */
++    fun fields(): List<SemanticsNode> = runCatching {
++        t.compose.onAllNodes(hasSetTextAction()).fetchSemanticsNodes(false)
++    }.getOrDefault(emptyList()).filter { it.id !in before }
++
++    fun fieldValue(n: SemanticsNode): String = n.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
++
++    fun values(): List<String> = fields().map { fieldValue(it) }
++
++    /** Waits until a field holds [amount] (compared as a number). */
++    fun waitFieldHolding(stage: String, amount: String, timeoutMs: Long = 8_000) =
++        t.waitFor(id, stage, timeoutMs, "a panel field holding $amount (fields now: ${values()})") {
++            fields().any { isAmountText(fieldValue(it)) && t.number(fieldValue(it))?.compareTo(BigDecimal(amount)) == 0 }
++        }
++
++    fun fieldHolding(stage: String, amount: String): SemanticsNode {
++        waitFieldHolding(stage, amount)
++        return fields().first { isAmountText(fieldValue(it)) && t.number(fieldValue(it))?.compareTo(BigDecimal(amount)) == 0 }
++    }
++
++    /** A money amount as typed or prefilled: "300", "1,000", "27.23", optionally after a currency sign. */
++    fun isAmountText(text: String): Boolean = Regex("""^[^\d\s]{0,4}\s?\d[\d,]*(\.\d+)?$""").matches(text.trim())
++
++    private var amountId: Int? = null
++
++    /**
++     * The panel's amount field (one currency): the field that holds the prefilled amount.
++     * Remembered, so it is still found after it is cleared or changed.
++     */
++    fun amountField(stage: String): SemanticsNode {
++        amountId?.let { id -> fields().firstOrNull { it.id == id }?.let { return it } }
++        t.waitFor(id, stage, what = "the panel's amount field holding an amount (fields now: ${values()})") {
++            fields().any { isAmountText(fieldValue(it)) }
++        }
++        val f = fields().first { isAmountText(fieldValue(it)) }
++        amountId = f.id
++        return f
++    }
++
++    /** Like [amountField], or null when no field holds an amount (for instance nothing is left). */
++    fun amountFieldOrNull(): SemanticsNode? =
++        amountId?.let { id -> fields().firstOrNull { it.id == id } } ?: fields().firstOrNull { isAmountText(fieldValue(it)) }
++
++    /**
++     * Another-currency panel: the share field holds [share] once prefilled; the goal amount field
++     * is the other amount field (prefilled or empty). Returns (share, goal amount).
++     */
++    fun shareAndGoalFields(stage: String, share: String): Pair<SemanticsNode, SemanticsNode> {
++        val shareField = fieldHolding(stage, share)
++        t.waitFor(id, stage, what = "a second amount field next to the share (fields now: ${values()})") {
++            fields().any { it.id != shareField.id && (isAmountText(fieldValue(it)) || fieldValue(it).isEmpty()) }
++        }
++        val others = fields().filter { it.id != shareField.id && (isAmountText(fieldValue(it)) || fieldValue(it).isEmpty()) }
++        val goalField = others.minByOrNull { kotlin.math.abs(it.boundsInRoot.center.y - shareField.boundsInRoot.center.y) }!!
++        return shareField to goalField
++    }
++
++    fun type(stage: String, field: SemanticsNode, text: String) {
++        t.typeInto(field.id, text)
++    }
++
++    fun typeAmount(stage: String, text: String) = type(stage, amountField(stage), text)
++
++    private fun saveNodes(): List<SemanticsNode> = runCatching {
++        t.compose.onAllNodes(hasText("Save") and hasClickAction()).fetchSemanticsNodes(false)
++    }.getOrDefault(emptyList()).filter { it.id !in before }.ifEmpty {
++        runCatching { t.compose.onAllNodes(hasText("Save") and hasClickAction()).fetchSemanticsNodes(false) }.getOrDefault(emptyList())
++    }
++
++    fun saveEnabled(stage: String): Boolean {
++        t.waitFor(id, stage, what = "the panel's Save button") { saveNodes().isNotEmpty() }
++        return saveNodes().any { t.isEnabled(it) }
++    }
++
++    fun assertSave(stage: String, enabled: Boolean) {
++        // Give the panel a moment to react to the last input before judging.
++        val ok = t.pollUntil(3_000) { saveEnabled(stage) == enabled }
++        if (!ok) fail("[$id] $stage: expected Save ${if (enabled) "usable" else "not usable"}, but it was ${if (enabled) "disabled" else "enabled"}; fields ${values()}; on screen: ${t.screenTexts()}")
++    }
++
++    fun save(stage: String) {
++        assertSave(stage, true)
++        val node = t.byId(saveNodes().first { t.isEnabled(it) }.id)
++        runCatching { node.performScrollTo() }
++        node.performClick()
++        t.compose.waitForIdle()
++    }
++
++    fun isOpen(): Boolean = t.hasTextNow("Add to goal") || saveNodes().isNotEmpty()
++
++    fun waitClosed(stage: String) = t.waitFor(id, stage, what = "the panel to close") { !t.hasTextNow("Add to goal") && fields().isEmpty() }
++
++    /** The limit message of point 3 for [amount] left in [currency]. */
++    fun leftMessage(amount: String, currency: String) = "Only ${money(amount, currency)} of this transaction is left for goals"
++}
+diff --git a/app/src/test/java/bench/hidden/support/HiddenBase.kt b/app/src/test/java/bench/hidden/support/HiddenBase.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..51e835b343bd4f9698aaf093d702be38d7e9805c
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/support/HiddenBase.kt
+@@ -0,0 +1,521 @@
++package bench.hidden.support
++
++import android.content.Context
++import android.content.Intent
++import android.os.Bundle
++import android.os.Looper
++import android.os.Parcel
++import android.os.SystemClock
++import androidx.activity.compose.setContent
++import androidx.compose.runtime.remember
++import androidx.compose.ui.semantics.SemanticsActions
++import androidx.compose.ui.semantics.SemanticsNode
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.test.SemanticsMatcher
++import androidx.compose.ui.test.SemanticsNodeInteraction
++import androidx.compose.ui.test.hasClickAction
++import androidx.compose.ui.test.hasContentDescription
++import androidx.compose.ui.test.hasSetTextAction
++import androidx.compose.ui.test.hasText
++import androidx.compose.ui.test.isRoot
++import androidx.compose.ui.test.junit4.createEmptyComposeRule
++import androidx.compose.ui.test.performClick
++import androidx.compose.ui.test.performScrollTo
++import androidx.compose.ui.test.performTextReplacement
++import androidx.hilt.work.HiltWorkerFactory
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.ViewModelProvider
++import androidx.navigation.NavHostController
++import androidx.navigation.compose.rememberNavController
++import androidx.test.core.app.ApplicationProvider
++import androidx.work.Configuration
++import androidx.work.ListenableWorker
++import androidx.work.testing.SynchronousExecutor
++import androidx.work.testing.TestListenableWorkerBuilder
++import androidx.work.testing.WorkManagerTestInitHelper
++import com.pennywiseai.tracker.MainActivity
++import com.pennywiseai.tracker.data.currency.CurrencyConversionService
++import com.pennywiseai.tracker.data.database.PennyWiseDatabase
++import com.pennywiseai.tracker.data.database.entity.GoalContributionEntity
++import com.pennywiseai.tracker.data.database.entity.TransactionEntity
++import com.pennywiseai.tracker.data.database.entity.TransactionType
++import com.pennywiseai.tracker.data.preferences.UserPreferencesRepository
++import com.pennywiseai.tracker.data.repository.GoalRepository
++import com.pennywiseai.tracker.data.repository.LoanRepository
++import com.pennywiseai.tracker.data.repository.TransactionRepository
++import com.pennywiseai.tracker.domain.repository.RuleRepository
++import com.pennywiseai.tracker.domain.usecase.ApplyRulesToPastTransactionsUseCase
++import com.pennywiseai.tracker.domain.usecase.DeleteTransactionUseCase
++import com.pennywiseai.tracker.domain.usecase.RestoreTransactionUseCase
++import com.pennywiseai.tracker.navigation.PennyWiseNavHost
++import com.pennywiseai.tracker.presentation.transactions.TransactionDetailViewModel
++import com.pennywiseai.tracker.ui.UiText
++import com.pennywiseai.tracker.receiver.SmsBroadcastReceiver
++import com.pennywiseai.tracker.ui.theme.PennyWiseTheme
++import com.pennywiseai.tracker.utils.CurrencyFormatter
++import com.pennywiseai.tracker.worker.OptimizedSmsReaderWorker
++import dagger.hilt.android.testing.HiltAndroidRule
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.runBlocking
++import org.junit.After
++import org.junit.Assert.assertTrue
++import org.junit.Assert.fail
++import org.junit.Before
++import org.junit.Rule
++import org.robolectric.Robolectric
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.android.controller.ActivityController
++import java.io.IOException
++import java.math.BigDecimal
++import java.net.InetSocketAddress
++import java.net.Proxy
++import java.net.ProxySelector
++import java.net.SocketAddress
++import java.net.URI
++import java.time.LocalDate
++import java.time.LocalDateTime
++import java.util.UUID
++import javax.inject.Inject
++
++/** Formats money the way the app does everywhere. */
++fun money(amount: String, currency: String): String = CurrencyFormatter.formatCurrency(BigDecimal(amount), currency)
++
++fun dec(s: String) = BigDecimal(s)
++
++/** Fails with the check id, the stage and the expected/actual values. */
++fun check(id: String, stage: String, condition: Boolean, detail: () -> String) {
++    if (!condition) fail("[$id] $stage: ${detail()}")
++}
++
++fun assertMoney(id: String, stage: String, expected: String, actual: BigDecimal?) {
++    if (actual == null || actual.compareTo(BigDecimal(expected)) != 0) {
++        fail("[$id] $stage: expected $expected but was ${actual?.toPlainString()}")
++    }
++}
++
++/** For scaled shares: within [tolerance] of [exact]. */
++fun assertNear(id: String, stage: String, exact: String, actual: BigDecimal?, tolerance: String) {
++    val diff = actual?.subtract(BigDecimal(exact))?.abs()
++    if (diff == null || diff >= BigDecimal(tolerance)) {
++        fail("[$id] $stage: expected within $tolerance of $exact but was ${actual?.toPlainString()}")
++    }
++}
++
++/** Every outgoing connection goes to a closed local port: no exchange rate is ever fetched. */
++private object NoNetwork : ProxySelector() {
++    override fun select(uri: URI?): List<Proxy> = listOf(Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", 9)))
++    override fun connectFailed(uri: URI?, sa: SocketAddress?, ioe: IOException?) = Unit
++}
++
++/**
++ * Shared fixture: the app's real Hilt graph (real Room database), the real screens
++ * hosted in [MainActivity] through the app's own navigation graph, and helpers that
++ * find controls by what the user sees.
++ */
++abstract class HiddenBase {
++    @get:Rule(order = 0)
++    val hilt = HiltAndroidRule(this)
++
++    @get:Rule(order = 1)
++    val compose = createEmptyComposeRule()
++
++    @Inject lateinit var transactions: TransactionRepository
++    @Inject lateinit var goals: GoalRepository
++    @Inject lateinit var db: PennyWiseDatabase
++    @Inject lateinit var prefs: UserPreferencesRepository
++    @Inject lateinit var conversion: CurrencyConversionService
++    @Inject lateinit var workerFactory: HiltWorkerFactory
++    @Inject lateinit var deleteUseCase: DeleteTransactionUseCase
++    @Inject lateinit var restoreUseCase: RestoreTransactionUseCase
++    @Inject lateinit var loans: LoanRepository
++    @Inject lateinit var rules: RuleRepository
++    @Inject lateinit var applyRules: ApplyRulesToPastTransactionsUseCase
++
++    val context: Context get() = ApplicationProvider.getApplicationContext()
++
++    private val controllers = mutableListOf<ActivityController<MainActivity>>()
++    private var savedProxy: ProxySelector? = null
++
++    @Before
++    fun baseSetUp() {
++        hilt.inject()
++        savedProxy = ProxySelector.getDefault()
++        ProxySelector.setDefault(NoNetwork)
++        WorkManagerTestInitHelper.initializeTestWorkManager(
++            context,
++            Configuration.Builder().setWorkerFactory(workerFactory).setExecutor(SynchronousExecutor()).build()
++        )
++        runBlocking { prefs.updateHasCompletedOnboarding(true) }
++    }
++
++    @After
++    fun baseTearDown() {
++        closeScreens()
++        ProxySelector.setDefault(savedProxy)
++        runCatching { db.close() }
++    }
++
++    // ───────────────────────── data ─────────────────────────
++
++    fun txn(
++        merchant: String,
++        amount: String,
++        currency: String = "INR",
++        date: LocalDateTime = LocalDateTime.of(2026, 10, 1, 12, 30),
++        type: TransactionType = TransactionType.EXPENSE,
++        category: String = "Food & Dining",
++        smsBody: String? = null,
++        smsSender: String? = null,
++        bankName: String? = null,
++        accountNumber: String? = null,
++        reference: String? = null,
++        balanceAfter: String? = null,
++        hash: String = "h-" + UUID.randomUUID(),
++    ): Long = runBlocking {
++        transactions.insertTransaction(
++            TransactionEntity(
++                amount = BigDecimal(amount), merchantName = merchant, category = category,
++                transactionType = type, dateTime = date, transactionHash = hash, currency = currency,
++                smsBody = smsBody, smsSender = smsSender, bankName = bankName, accountNumber = accountNumber,
++                reference = reference, balanceAfter = balanceAfter?.let { BigDecimal(it) }
++            )
++        )
++    }
++
++    fun goal(
++        name: String,
++        currency: String = "INR",
++        target: String = "10000",
++        archived: Boolean = false,
++        due: LocalDate = LocalDate.now().plusYears(1),
++        alreadySaved: String = "0",
++    ): Long = runBlocking {
++        val id = goals.createGoal(name, BigDecimal(target), currency, due, "#1565C0", BigDecimal(alreadySaved))
++        if (archived) goals.setArchived(id, true)
++        id
++    }
++
++    /** A contribution taken from a transaction, through the goal data layer the start already has. */
++    fun link(goalId: Long, txnId: Long, amount: String, share: String? = null, shareCurrency: String? = null): Long = runBlocking {
++        goals.addContribution(
++            goalId, BigDecimal(amount), date = LocalDate.of(2026, 10, 1),
++            originalAmount = share?.let { BigDecimal(it) }, originalCurrency = shareCurrency, transactionId = txnId
++        )
++    }
++
++    /** Money typed on the goal (no transaction). */
++    fun typed(goalId: Long, amount: String, date: LocalDate = LocalDate.of(2026, 9, 15), note: String? = null): Long = runBlocking {
++        goals.addContribution(goalId, BigDecimal(amount), date = date, note = note)
++    }
++
++    fun stored(txnId: Long): TransactionEntity = runBlocking { checkNotNull(db.transactionDao().getTransactionById(txnId)) }
++
++    fun linked(txnId: Long): List<GoalContributionEntity> = runBlocking { db.goalDao().getContributionsForTransaction(txnId) }
++
++    fun allContributions(): List<GoalContributionEntity> = runBlocking { db.goalDao().getAllContributions() }
++
++    fun contribution(id: Long): GoalContributionEntity? = runBlocking { db.goalDao().getContribution(id) }
++
++    fun saved(goalId: Long): BigDecimal = runBlocking { checkNotNull(goals.observeGoalDetail(goalId).first()).progress.saved }
++
++    fun left(txnId: Long): BigDecimal = runBlocking { goals.unallocatedAmount(txnId) }
++
++    fun shareOf(c: GoalContributionEntity): BigDecimal = (c.originalAmount ?: c.amount).abs()
++
++    fun sharesInGoal(txnId: Long, goalId: Long): BigDecimal =
++        linked(txnId).filter { it.goalId == goalId }.fold(BigDecimal.ZERO) { a, c -> a + shareOf(c) }
++
++    fun rate(from: String, to: String, value: String) = runBlocking { conversion.setCustomRate(from, to, BigDecimal(value)) }
++
++    fun runScan(): ListenableWorker.Result = runBlocking {
++        val worker = TestListenableWorkerBuilder.from(context, OptimizedSmsReaderWorker::class.java)
++            .setWorkerFactory(workerFactory)
++            .build()
++        worker.doWork()
++    }
++
++    // ───────────────────────── screens ─────────────────────────
++
++    /** The app's own navigation graph hosted in [MainActivity], opened at [start]. */
++    inner class Screen(val controller: ActivityController<MainActivity>, private val navHolder: Array<NavHostController?>) {
++        val nav: NavHostController get() = checkNotNull(navHolder[0]) { "navigation not composed" }
++        val route: String? get() = nav.currentBackStackEntry?.destination?.route
++
++        inline fun <reified T : ViewModel> vm(): T {
++            var out: T? = null
++            compose.runOnIdle { out = ViewModelProvider(checkNotNull(nav.currentBackStackEntry))[T::class.java] }
++            return checkNotNull(out)
++        }
++
++        fun navigate(route: Any) {
++            compose.runOnIdle { nav.navigate(route) }
++            compose.waitForIdle()
++        }
++
++        fun back() {
++            compose.runOnIdle { nav.popBackStack() }
++            compose.waitForIdle()
++        }
++    }
++
++    /** Closes every activity this test opened (a new screen replaces the old one, as on a phone). */
++    fun closeScreens() {
++        controllers.asReversed().forEach { c ->
++            runCatching { if (!c.get().isDestroyed) c.pause().stop().destroy() }
++        }
++        controllers.clear()
++        shadowOf(Looper.getMainLooper()).idle()
++    }
++
++    fun openScreen(start: Any, dark: Boolean = false, blur: Boolean = true): Screen {
++        closeScreens()
++        val holder = arrayOfNulls<NavHostController>(1)
++        val controller = Robolectric.buildActivity(MainActivity::class.java).create()
++        controllers += controller
++        controller.get().setContent {
++            PennyWiseTheme(darkTheme = dark, blurEffects = blur) {
++                val nav = rememberNavController()
++                remember(nav) { holder[0] = nav; nav }
++                PennyWiseNavHost(navController = nav, startDestination = start)
++            }
++        }
++        controller.start().postCreate(null).resume().visible()
++        compose.waitForIdle()
++        return Screen(controller, holder)
++    }
++
++    /** The real app ([MainActivity] with its own content) opened on a transaction, as a notification does. */
++    fun openAppOnTransaction(txnId: Long): ActivityController<MainActivity> {
++        closeScreens()
++        val controller = Robolectric.buildActivity(MainActivity::class.java, editIntent(txnId)).setup()
++        controllers += controller
++        compose.waitForIdle()
++        return controller
++    }
++
++    fun editIntent(txnId: Long) = Intent(context, MainActivity::class.java)
++        .setAction(SmsBroadcastReceiver.ACTION_EDIT_TRANSACTION)
++        .putExtra(SmsBroadcastReceiver.EXTRA_TRANSACTION_ID, txnId)
++
++    /**
++     * Android closes the app in the background and the user comes back: the activity's saved
++     * state (parcelled, as the system keeps it) is restored into a new activity with new
++     * ViewModels; the database file stays.
++     */
++    fun processDeathAndReturn(old: ActivityController<MainActivity>, txnId: Long): ActivityController<MainActivity> {
++        val outState = Bundle()
++        old.pause().stop()
++        old.saveInstanceState(outState)
++        old.destroy()
++        shadowOf(Looper.getMainLooper()).idle()
++        val parcel = Parcel.obtain()
++        val restored: Bundle
++        try {
++            outState.writeToParcel(parcel, 0)
++            parcel.setDataPosition(0)
++            restored = Bundle.CREATOR.createFromParcel(parcel)
++            restored.classLoader = MainActivity::class.java.classLoader
++        } finally {
++            parcel.recycle()
++        }
++        val fresh = Robolectric.buildActivity(MainActivity::class.java, editIntent(txnId)).setup(restored)
++        controllers += fresh
++        compose.waitForIdle()
++        return fresh
++    }
++
++    /** A configuration change (rotation): the activity is recreated, ViewModels are kept. */
++    fun rotate(controller: ActivityController<MainActivity>): ActivityController<MainActivity> {
++        controller.recreate()
++        compose.waitForIdle()
++        return controller
++    }
++
++    // ───────────────────────── finding things ─────────────────────────
++
++    private fun nodes(matcher: SemanticsMatcher, unmerged: Boolean): List<SemanticsNode> =
++        runCatching { compose.onAllNodes(matcher, useUnmergedTree = unmerged).fetchSemanticsNodes(atLeastOneRootRequired = false) }
++            .getOrDefault(emptyList())
++
++    fun textNodes(text: String, substring: Boolean = false): List<SemanticsNode> =
++        nodes(hasText(text, substring = substring), unmerged = true)
++
++    fun hasTextNow(text: String, substring: Boolean = false): Boolean =
++        textNodes(text, substring).isNotEmpty() || nodes(hasText(text, substring = substring), unmerged = false).isNotEmpty()
++
++    fun hasDescriptionNow(description: String): Boolean =
++        nodes(hasContentDescription(description), unmerged = true).isNotEmpty()
++
++    /** Every text on screen, for failure messages. */
++    fun screenTexts(): List<String> = nodes(SemanticsMatcher("any") { true }, unmerged = true).flatMap { n ->
++        n.config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
++            listOfNotNull(n.config.getOrNull(SemanticsProperties.EditableText)?.text) +
++            n.config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
++    }.filter { it.isNotBlank() }.distinct()
++
++    /**
++     * Bounded polling: each round lets Compose settle, checks [condition], then lets 20 ms of
++     * main-looper time pass so coroutines waiting on the main thread (after database work on
++     * other threads) resume. Gives up after [timeoutMs] of real time.
++     */
++    fun waitFor(id: String, stage: String, timeoutMs: Long = 8_000, what: String, condition: () -> Boolean) {
++        if (!pollUntil(timeoutMs, condition)) fail("[$id] $stage: timed out waiting for $what; on screen: ${screenTexts()}")
++    }
++
++    fun pollUntil(timeoutMs: Long, condition: () -> Boolean): Boolean {
++        val deadline = System.currentTimeMillis() + timeoutMs
++        while (true) {
++            runCatching { compose.waitForIdle() }
++            if (runCatching(condition).getOrDefault(false)) return true
++            if (System.currentTimeMillis() > deadline) return false
++            shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20))
++            Thread.sleep(5)
++        }
++    }
++
++    fun waitText(id: String, stage: String, text: String, substring: Boolean = false, timeoutMs: Long = 8_000) =
++        waitFor(id, stage, timeoutMs, "\"$text\"") { hasTextNow(text, substring) }
++
++    fun waitNoText(id: String, stage: String, text: String, substring: Boolean = false, timeoutMs: Long = 8_000) =
++        waitFor(id, stage, timeoutMs, "\"$text\" to disappear") { !hasTextNow(text, substring) }
++
++    /** Waits for a database fact the UI action should have produced. */
++    fun waitData(id: String, stage: String, what: String, timeoutMs: Long = 8_000, condition: () -> Boolean) =
++        waitFor(id, stage, timeoutMs, what, condition)
++
++    fun clickText(id: String, stage: String, text: String) {
++        waitText(id, stage, text)
++        val merged = compose.onAllNodes(hasText(text) and hasClickAction()).fetchSemanticsNodes(atLeastOneRootRequired = false)
++        val target: SemanticsNodeInteraction = if (merged.isNotEmpty()) {
++            compose.onAllNodes(hasText(text) and hasClickAction())[0]
++        } else {
++            compose.onAllNodes(hasText(text), useUnmergedTree = true)[0]
++        }
++        runCatching { target.performScrollTo() }
++        target.performClick()
++        compose.waitForIdle()
++    }
++
++    fun clickDescription(id: String, stage: String, description: String) {
++        waitFor(id, stage, what = "a control described \"$description\"") { hasDescriptionNow(description) }
++        val node = compose.onAllNodes(hasContentDescription(description))[0]
++        runCatching { node.performScrollTo() }
++        node.performClick()
++        compose.waitForIdle()
++    }
++
++    fun byId(nodeId: Int, unmerged: Boolean = false): SemanticsNodeInteraction =
++        compose.onNode(SemanticsMatcher("node #$nodeId") { it.id == nodeId }, useUnmergedTree = unmerged)
++
++    fun editableFields(): List<SemanticsNode> = nodes(hasSetTextAction(), unmerged = false)
++
++    fun fieldText(n: SemanticsNode): String = n.config.getOrNull(SemanticsProperties.EditableText)?.text.orEmpty()
++
++    fun isEnabled(n: SemanticsNode): Boolean = !n.config.contains(SemanticsProperties.Disabled)
++
++    fun number(text: String): BigDecimal? = text.filter { it.isDigit() || it == '.' }.takeIf { it.isNotEmpty() }?.toBigDecimalOrNull()
++
++    fun typeInto(nodeId: Int, text: String) {
++        byId(nodeId).performTextReplacement(text)
++        compose.waitForIdle()
++    }
++
++    fun uptime(): Long = SystemClock.uptimeMillis()
++
++    /** Lets [ms] of app time pass (main looper and Compose clock). */
++    fun passTime(ms: Long) {
++        compose.mainClock.advanceTimeBy(ms)
++        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms))
++        compose.waitForIdle()
++    }
++
++    // ───────────────────────── Transaction details ─────────────────────────
++
++    fun openMoreActions(id: String, stage: String) = clickDescription(id, stage, "More actions")
++
++    /** Edit on Transaction details: the Edit button, then the amount field, then Save. */
++    fun editAmountOnDetails(id: String, stage: String, current: String, newAmount: String) {
++        clickDescription(id, stage, "Edit")
++        waitFor(id, stage, what = "the amount field holding $current") { editableFields().any { fieldText(it) == current } }
++        val field = editableFields().first { fieldText(it) == current }
++        typeInto(field.id, newAmount)
++        clickSaveOnDetails(id, stage)
++    }
++
++    fun editMerchantOnDetails(id: String, stage: String, current: String, newName: String) {
++        clickDescription(id, stage, "Edit")
++        waitFor(id, stage, what = "the merchant field holding $current") { editableFields().any { fieldText(it) == current } }
++        val field = editableFields().first { fieldText(it) == current }
++        typeInto(field.id, newName)
++        clickSaveOnDetails(id, stage)
++    }
++
++    fun clickSaveOnDetails(id: String, stage: String) {
++        waitFor(id, stage, what = "Save on the edit bar") {
++            nodes(hasText("Save") and hasClickAction(), unmerged = false).isNotEmpty()
++        }
++        compose.onAllNodes(hasText("Save") and hasClickAction())[0].performClick()
++        compose.waitForIdle()
++    }
++
++    /** "More actions" → "Delete" → the confirm dialog's Delete, on Transaction details. */
++    fun deleteFromDetails(id: String, stage: String) {
++        openMoreActions(id, stage)
++        clickText(id, stage, "Delete")
++        waitText(id, stage, "Delete Transaction")
++        val confirm = compose.onAllNodes(hasText("Delete") and hasClickAction())
++        val n = confirm.fetchSemanticsNodes(false).size
++        if (n == 0) fail("[$id] $stage: no Delete button in the confirm dialog; on screen: ${screenTexts()}")
++        confirm[n - 1].performClick()
++        compose.waitForIdle()
++    }
++
++    /** The text a [UiText] shows. */
++    fun resolve(text: UiText?): String? = when (text) {
++        null -> null
++        is UiText.Plain -> text.value
++        is UiText.Res -> context.getString(text.id, *text.args.toTypedArray())
++        is UiText.Plural -> context.resources.getQuantityString(text.id, text.count, *text.args.toTypedArray())
++    }
++
++    /** Edit on Transaction details, change the currency (as the currency picker does), Save. */
++    fun saveCurrencyChangeOnDetails(id: String, stage: String, s: Screen, currency: String) {
++        clickDescription(id, stage, "Edit")
++        waitFor(id, stage, what = "edit mode") { nodes(hasText("Save") and hasClickAction(), unmerged = false).isNotEmpty() }
++        val vm = s.vm<TransactionDetailViewModel>()
++        compose.runOnIdle { vm.updateCurrency(currency) }
++        clickSaveOnDetails(id, stage)
++    }
++
++    /** The error Transaction details shows after a refused save: its error state or the text on screen. */
++    fun waitDetailsError(id: String, stage: String, s: Screen, expected: String) {
++        val vm = s.vm<TransactionDetailViewModel>()
++        waitFor(id, stage, what = "the message \"$expected\"") {
++            resolve(vm.errorMessage.value) == expected || hasTextNow(expected)
++        }
++    }
++
++    fun detailsErrorNow(s: Screen): String? = resolve(s.vm<TransactionDetailViewModel>().errorMessage.value)
++
++    /**
++     * Waits for [text] while the app clock moves on by less than [maxClockMs]: the change has
++     * to show from the data change itself, not from a screen subscribing again after its
++     * 5-second keep-alive ran out. Real time is given to background work in between.
++     */
++    fun waitTextWithinClock(id: String, stage: String, text: String, maxClockMs: Long = 4_000) {
++        val start = uptime()
++        val realDeadline = System.currentTimeMillis() + 20_000
++        while (true) {
++            if (hasTextNow(text)) return
++            runCatching { compose.waitUntil(300) { hasTextNow(text) } }
++            if (hasTextNow(text)) return
++            if (uptime() - start + 100 > maxClockMs || System.currentTimeMillis() > realDeadline) break
++            passTime(100)
++        }
++        fail("[$id] $stage: \"$text\" did not appear within ${uptime() - start}ms of app time; on screen: ${screenTexts()}")
++    }
++
++    fun assertTrueCheck(id: String, stage: String, condition: Boolean, detail: String) =
++        assertTrue("[$id] $stage: $detail; on screen: ${screenTexts()}", condition)
++}
+diff --git a/app/src/test/java/bench/hidden/support/Screenshots.kt b/app/src/test/java/bench/hidden/support/Screenshots.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..943f0ec6321c2cfab4540b5d854fa583068d34ec
+--- /dev/null
++++ b/app/src/test/java/bench/hidden/support/Screenshots.kt
+@@ -0,0 +1,51 @@
++package bench.hidden.support
++
++import android.app.Activity
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.view.View
++import android.view.WindowManager
++import androidx.compose.ui.platform.ViewRootForTest
++import androidx.compose.ui.test.isRoot
++import androidx.compose.ui.test.junit4.ComposeTestRule
++import java.io.File
++
++/**
++ * Draws every window of the app (the activity plus menus and sheets on top of it)
++ * into one bitmap, the way they are stacked on screen, and writes it where the
++ * visual check reads screenshots.
++ */
++object Screenshots {
++    private const val DIR = "/logs/verifier/visual/actual"
++
++    /** The root views of every window that shows Compose content (the activity, menus, sheets), in the order they were added. */
++    private fun windowRoots(compose: ComposeTestRule): List<View> = runCatching {
++        compose.onAllNodes(isRoot()).fetchSemanticsNodes(atLeastOneRootRequired = false)
++            .mapNotNull { (it.root as? ViewRootForTest)?.view?.rootView }
++            .distinct()
++    }.getOrDefault(emptyList())
++
++    fun capture(compose: ComposeTestRule, activity: Activity, name: String): File {
++        val main = activity.window.decorView.rootView
++        val bitmap = Bitmap.createBitmap(main.width, main.height, Bitmap.Config.ARGB_8888)
++        val canvas = Canvas(bitmap)
++        main.draw(canvas)
++        windowRoots(compose).filter { it !== main && it.isAttachedToWindow && it.visibility == View.VISIBLE && it.width > 0 }
++            .forEach { v ->
++                val lp = v.layoutParams as? WindowManager.LayoutParams
++                val loc = IntArray(2)
++                v.getLocationOnScreen(loc)
++                val x = if (loc[0] != 0 || loc[1] != 0) loc[0] else lp?.x ?: 0
++                val y = if (loc[0] != 0 || loc[1] != 0) loc[1] else lp?.y ?: 0
++                canvas.save()
++                canvas.translate(x.toFloat(), y.toFloat())
++                v.draw(canvas)
++                canvas.restore()
++            }
++        val dir = File(DIR)
++        dir.mkdirs()
++        val out = File(dir, "$name.png")
++        out.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
++        return out
++    }
++}

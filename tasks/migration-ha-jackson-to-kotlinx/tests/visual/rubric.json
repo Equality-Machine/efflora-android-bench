@@ -1,0 +1,41 @@
+{
+  "allowed": [
+    "New feature elements specified by the frozen statement may appear; their layout is not compared with an element absent from the start. Exact spacing, fonts and capture anti-aliasing are not judged."
+  ],
+  "required": [
+    "「Screens show the same values: notification details still show the notification's data as indented JSON, and sensor details show list attributes as before.」: compare only the existing user-visible values and controls named below."
+  ],
+  "screens": {
+    "notification_json": {
+      "steps": [
+        "Load the fixed stored-release notification with escaped-slash JSON.",
+        "Render the production notification-details component for that notification."
+      ],
+      "allowed": [],
+      "required": [
+        "「Screens show the same values: notification details still show the notification's data as indented JSON, and sensor details show list attributes as before.」: Show the notification values and its data as indented JSON, with the same values as the reference."
+      ]
+    },
+    "notification_raw": {
+      "steps": [
+        "Load the fixed notification whose data is not valid JSON.",
+        "Render the same production details component."
+      ],
+      "allowed": [],
+      "required": [
+        "「Screens show the same values: notification details still show the notification's data as indented JSON, and sensor details show list attributes as before.」: Keep the notification message and raw data as the current release displays them; do not fabricate JSON."
+      ]
+    },
+    "sensor_lists": {
+      "steps": [
+        "Load the fixed stored sensor and boolean, number and string list attributes.",
+        "Render the production sensor-detail component with those attributes."
+      ],
+      "allowed": [],
+      "required": [
+        "「Screens show the same values: notification details still show the notification's data as indented JSON, and sensor details show list attributes as before.」: Show the sensor values and list-attribute summaries with their existing meaning and wording."
+      ]
+    }
+  },
+  "pixel_checks": []
+}

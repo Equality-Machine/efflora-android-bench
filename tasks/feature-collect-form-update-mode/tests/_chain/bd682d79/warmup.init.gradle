@@ -1,0 +1,17 @@
+// Image warm-up only: run the start state's unit tests to the end (failures recorded, not fatal) so that every
+// library and Robolectric runtime they need lands in the caches. Forks come from -PbenchForks (default 4); test
+// starts are logged so a test JVM that dies can be traced to the tests it was running.
+allprojects {
+  tasks.withType(Test).configureEach {
+    maxHeapSize = '3g'
+    maxParallelForks = (project.findProperty('benchForks') ?: '4') as int
+    ignoreFailures = true
+    jvmArgs '-XX:ErrorFile=/opt/bench/start/hs_err_pid%p.log'
+    systemProperty 'robolectric.offline', 'true'
+    systemProperty 'robolectric.dependency.dir', '/opt/bench/robolectric-deps'
+    // Robolectric's BouncyCastle provider cannot read the JDK's PKCS#12 trust store without a password
+    systemProperty 'javax.net.ssl.trustStore', '/opt/bench/cacerts.jks'
+    systemProperty 'javax.net.ssl.trustStoreType', 'JKS'
+    testLogging { events 'started', 'failed', 'skipped'; exceptionFormat 'short' }
+  }
+}

@@ -1,0 +1,26 @@
+// Dependency sources of this environment: Maven Central and the Gradle Plugin Portal are read through the Aliyun
+// mirrors (the image build machines cannot reach them); google() stays on dl.google.com. The image's Gradle cache was
+// filled through these same repositories, so offline builds find everything under the same repository entries.
+def CENTRAL = 'https://maven.aliyun.com/repository/public'
+def PLUGINS = 'https://maven.aliyun.com/repository/gradle-plugin'
+def redirect = { repos ->
+    repos.configureEach { repo ->
+        if (repo instanceof MavenArtifactRepository && repo.url != null) {
+            def host = repo.url.host
+            if (host == 'repo.maven.apache.org' || host == 'repo1.maven.org') {
+                repo.url = CENTRAL
+            } else if (host == 'plugins.gradle.org') {
+                repo.url = PLUGINS
+            }
+        }
+    }
+}
+beforeSettings { settings ->
+    redirect(settings.pluginManagement.repositories)
+    redirect(settings.dependencyResolutionManagement.repositories)
+    redirect(settings.buildscript.repositories)
+}
+allprojects {
+    redirect(buildscript.repositories)
+    redirect(repositories)
+}

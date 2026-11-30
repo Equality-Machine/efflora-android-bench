@@ -1,0 +1,49 @@
+{
+  "allowed": [
+    "The pictures are sketches drawn from the screen's views, not a device rendering: one row per text, picture, icon or progress bar, top to bottom in the views' order, laid over the background colors of the views behind them. Judge what the rows show, their order and their colors, not how a phone would draw them."
+  ],
+  "required": [
+    "「Everything else stays as it is」: every row of the reference (each text, each framed picture or icon label, the progress bar) is in the screenshot with the same wording, in the same order from top to bottom; a missing, reworded or reordered row is a failure.",
+    "「Everything else stays as it is」: the same colors: the text colors and the background bands of the reference (the app bar, the playback controls, the highlighted chapter row); a different color is a failure."
+  ],
+  "screens": {
+    "cover_episode_without_chapters": {
+      "steps": [
+        "Subscribe to a podcast (\"Player Podcast\") whose feed has an episode E0 without chapters and an episode E1 with four chapters (Alpha 0:10, Bravo 1:00, Charlie 2:00, Delta 3:00), none of them with an image",
+        "E0 was played before and paused at 0:30, so it is the last played episode; playback is not running",
+        "Open the player screen (it opens on the cover page)"
+      ],
+      "allowed": [],
+      "required": [
+        "「episodes without chapters look exactly as today」: under the app bar and the playback controls (00:00:30, 00:10:00, the progress bar at 25 of 500, play, rewind 10, speed 1.00, fast forward 30, skip), the cover page shows the podcast title \"Player Podcast\", the episode cover picture P0 and the episode title \"E0\"; a missing or different picture, or an additional row, is a failure."
+      ]
+    },
+    "cover_chapter_without_image": {
+      "steps": [
+        "Subscribe to a podcast (\"Player Podcast\") whose feed has an episode E0 without chapters and an episode E1 with four chapters (Alpha 0:10, Bravo 1:00, Charlie 2:00, Delta 3:00), none of them with an image",
+        "E1 was played before and paused at 1:30, inside chapter Bravo, which has no image; playback is not running",
+        "Open the player screen (it opens on the cover page)"
+      ],
+      "allowed": [],
+      "required": [
+        "「it shows the episode cover (what it shows today) when the current chapter has no image」: the cover page shows the episode cover picture P1 between the podcast title \"Player Podcast\" and the episode title \"E1\"; another picture, no picture or an additional row is a failure.",
+        "「The cover page keeps showing the podcast and episode titles」: \"Player Podcast\" above the cover picture and \"E1\" below it, in the colors of the reference."
+      ]
+    },
+    "chapter_list_without_images": {
+      "steps": [
+        "Subscribe to a podcast (\"Player Podcast\") whose feed has an episode E0 without chapters and an episode E1 with four chapters (Alpha 0:10, Bravo 1:00, Charlie 2:00, Delta 3:00), none of them with an image",
+        "E1 was played before and paused at 1:30, inside chapter Bravo; playback is not running",
+        "Open the player screen",
+        "Swipe to the chapters page"
+      ],
+      "allowed": [],
+      "required": [
+        "「When none of the episode's chapters has an image, the list looks exactly as today, with no empty image space in any row.」: four chapter rows Alpha, Bravo, Charlie, Delta, each with its start time, its title, its \"Duration: …\" line and the play icon, and no picture or empty frame in any row; an additional picture, frame or row is a failure.",
+        "「The chapter list keeps its rows (start time, title, link, duration), its play button works as today, and the current chapter is highlighted as the position moves.」: the Bravo row (the chapter at 1:30) lies on the grey highlight band of the reference, the other rows on none."
+      ]
+    }
+  },
+  "pixel_checks": [],
+  "structure_ignore": []
+}

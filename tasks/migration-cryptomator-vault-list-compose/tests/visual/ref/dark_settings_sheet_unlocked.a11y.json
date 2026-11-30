@@ -1,0 +1,10 @@
+{"version": 1, "screen": "dark_settings_sheet_unlocked", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "Alpha", "desc": "", "res": "org.cryptomator.lite:id/vault_name", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [190, 1314, 1038, 1387]},
+  {"text": "/Documents/Alpha", "desc": "", "res": "org.cryptomator.lite:id/vault_path", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [190, 1387, 1038, 1438]},
+  {"text": "Lock", "desc": "", "res": "org.cryptomator.lite:id/lock_vault", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 1495, 1038, 1621]},
+  {"text": "Change password", "desc": "", "res": "org.cryptomator.lite:id/change_password", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 1621, 1038, 1747]},
+  {"text": "Show recovery key", "desc": "", "res": "org.cryptomator.lite:id/show_recovery_key", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 1747, 1038, 1873]},
+  {"text": "Rename", "desc": "", "res": "org.cryptomator.lite:id/et_rename", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 1873, 1038, 1999]},
+  {"text": "Remove", "desc": "", "res": "org.cryptomator.lite:id/delete_vault", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 1999, 1038, 2125]}
+ ]}

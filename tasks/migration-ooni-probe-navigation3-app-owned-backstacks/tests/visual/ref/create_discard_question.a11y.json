@@ -1,0 +1,7 @@
+{"version": 1, "screen": "create_discard_question", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "Discard changes?", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [183, 836, 677, 920]},
+  {"text": "Your changes will not be saved if you leave this screen. Are you sure you want to discard them?", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [183, 962, 897, 1121]},
+  {"text": "Cancel", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [581, 1221, 692, 1274]},
+  {"text": "OK", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [797, 1221, 845, 1274]}
+ ]}

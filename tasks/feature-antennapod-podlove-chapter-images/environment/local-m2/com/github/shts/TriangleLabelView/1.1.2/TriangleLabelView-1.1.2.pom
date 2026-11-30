@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.github.shts</groupId>
+  <artifactId>TriangleLabelView</artifactId>
+  <version>1.1.2</version>
+  <packaging>aar</packaging>
+  <name>shts/TriangleLabelView</name>
+  <description>Show triangle view.</description>
+  <url>https://github.com/shts/TriangleLabelView</url>
+  <inceptionYear>2016</inceptionYear>
+  <developers>
+    <developer>
+      <id>shts</id>
+      <name>Shota Saito</name>
+      <email></email>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git://github.com/shts/TriangleLabelView.git</connection>
+    <developerConnection>scm:git://github.com/shts/TriangleLabelView.git</developerConnection>
+    <url>git://github.com/shts/TriangleLabelView.git</url>
+  </scm>
+  <dependencies>
+    <dependency>
+      <groupId>com.android.support</groupId>
+      <artifactId>appcompat-v7</artifactId>
+      <version>24.2.0</version>
+      <scope>compile</scope>
+    </dependency>
+  </dependencies>
+</project>

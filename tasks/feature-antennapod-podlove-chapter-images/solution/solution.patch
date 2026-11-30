@@ -1,0 +1,608 @@
+diff --git a/app/src/main/java/de/danoeh/antennapod/adapter/ChaptersListAdapter.java b/app/src/main/java/de/danoeh/antennapod/adapter/ChaptersListAdapter.java
+index 3e84e090aebcfbdc3864667475128e14760968b9..2501e34c55b8ce1fa0120b68f2ee3dcddd1e0188 100644
+--- a/app/src/main/java/de/danoeh/antennapod/adapter/ChaptersListAdapter.java
++++ b/app/src/main/java/de/danoeh/antennapod/adapter/ChaptersListAdapter.java
+@@ -1,6 +1,7 @@
+ package de.danoeh.antennapod.adapter;
+ 
+ import android.content.Context;
++import android.text.TextUtils;
+ import android.view.LayoutInflater;
+ import android.view.View;
+ import android.view.ViewGroup;
+@@ -9,8 +10,11 @@ import android.widget.ImageView;
+ import android.widget.TextView;
+ import androidx.annotation.NonNull;
+ import androidx.core.content.ContextCompat;
++import com.bumptech.glide.Glide;
++import com.bumptech.glide.request.RequestOptions;
+ import de.danoeh.antennapod.R;
+ import de.danoeh.antennapod.core.feed.Chapter;
++import de.danoeh.antennapod.core.glide.ApGlideSettings;
+ import de.danoeh.antennapod.core.util.ChapterUtils;
+ import de.danoeh.antennapod.core.util.Converter;
+ import de.danoeh.antennapod.core.util.IntentUtils;
+@@ -54,6 +58,7 @@ public class ChaptersListAdapter extends ArrayAdapter<Chapter> {
+             holder.duration = convertView.findViewById(R.id.txtvDuration);
+             holder.secondaryActionButton = convertView.findViewById(R.id.secondaryActionButton);
+             holder.secondaryActionIcon = convertView.findViewById(R.id.secondaryActionIcon);
++            holder.image = convertView.findViewById(R.id.imgvCover);
+             convertView.setTag(holder);
+         } else {
+             holder = (Holder) convertView.getTag();
+@@ -80,6 +85,8 @@ public class ChaptersListAdapter extends ArrayAdapter<Chapter> {
+             holder.link.setText(sc.getLink());
+             holder.link.setOnClickListener(v -> IntentUtils.openInBrowser(getContext(), sc.getLink()));
+         }
++        bindImage(holder, sc);
++
+         holder.secondaryActionIcon.setImageResource(ThemeUtils.getDrawableFromAttr(getContext(), R.attr.av_play));
+         holder.secondaryActionButton.setOnClickListener(v -> {
+             if (callback != null) {
+@@ -97,8 +104,46 @@ public class ChaptersListAdapter extends ArrayAdapter<Chapter> {
+         return convertView;
+     }
+ 
++    private void bindImage(Holder holder, Chapter chapter) {
++        if (!hasImages()) {
++            Glide.with(getContext()).clear(holder.image);
++            holder.image.setImageDrawable(null);
++            holder.image.setVisibility(View.GONE);
++        } else if (TextUtils.isEmpty(chapter.getImageUrl())) {
++            // keep the space so that the titles of all chapters stay aligned
++            Glide.with(getContext()).clear(holder.image);
++            holder.image.setImageDrawable(null);
++            holder.image.setVisibility(View.VISIBLE);
++        } else {
++            holder.image.setVisibility(View.VISIBLE);
++            Glide.with(getContext())
++                    .load(chapter.getImageUrl())
++                    .apply(new RequestOptions()
++                            .diskCacheStrategy(ApGlideSettings.AP_DISK_CACHE_STRATEGY)
++                            .dontAnimate()
++                            .fitCenter())
++                    .into(holder.image);
++        }
++    }
++
++    /**
++     * @return true if any chapter of the media has an image.
++     */
++    private boolean hasImages() {
++        if (media == null || media.getChapters() == null) {
++            return false;
++        }
++        for (Chapter chapter : media.getChapters()) {
++            if (!TextUtils.isEmpty(chapter.getImageUrl())) {
++                return true;
++            }
++        }
++        return false;
++    }
++
+     static class Holder {
+         View view;
++        ImageView image;
+         TextView title;
+         TextView start;
+         TextView link;
+diff --git a/app/src/main/java/de/danoeh/antennapod/fragment/ChaptersFragment.java b/app/src/main/java/de/danoeh/antennapod/fragment/ChaptersFragment.java
+index 386b760b1ca06bf5f5575db3e16e17f59a49da8d..c1715f1af114f68d799e8d447ed00075e3bfe01f 100644
+--- a/app/src/main/java/de/danoeh/antennapod/fragment/ChaptersFragment.java
++++ b/app/src/main/java/de/danoeh/antennapod/fragment/ChaptersFragment.java
+@@ -6,17 +6,16 @@ import android.util.Log;
+ import android.view.View;
+ import android.widget.ListView;
+ 
+-import java.util.List;
+-import java.util.ListIterator;
+-
+ import de.danoeh.antennapod.R;
+ import de.danoeh.antennapod.adapter.ChaptersListAdapter;
+ import de.danoeh.antennapod.adapter.QueueRecyclerAdapter;
+ import de.danoeh.antennapod.core.event.PlaybackPositionEvent;
+ import de.danoeh.antennapod.core.feed.Chapter;
+ import de.danoeh.antennapod.core.service.playback.PlayerStatus;
++import de.danoeh.antennapod.core.util.ChapterUtils;
+ import de.danoeh.antennapod.core.util.playback.Playable;
+ import de.danoeh.antennapod.core.util.playback.PlaybackController;
++import de.danoeh.antennapod.core.util.playback.StoredPlayable;
+ 
+ import de.danoeh.antennapod.view.EmptyViewHandler;
+ import io.reactivex.Maybe;
+@@ -107,15 +106,7 @@ public class ChaptersFragment extends ListFragment {
+         if (media == null || media.getChapters() == null || media.getChapters().size() == 0 || controller == null) {
+             return -1;
+         }
+-        int currentPosition = controller.getPosition();
+-
+-        List<Chapter> chapters = media.getChapters();
+-        for (int i = 0; i < chapters.size(); i++) {
+-            if (chapters.get(i).getStart() > currentPosition) {
+-                return i - 1;
+-            }
+-        }
+-        return chapters.size() - 1;
++        return ChapterUtils.getCurrentChapterIndex(media, controller.getPosition());
+     }
+ 
+     private void loadMediaInfo() {
+@@ -123,7 +114,8 @@ public class ChaptersFragment extends ListFragment {
+             disposable.dispose();
+         }
+         disposable = Maybe.create(emitter -> {
+-            Playable media = controller.getMedia();
++            // the chapters as they are stored now (a refresh may have changed them since playback started)
++            Playable media = StoredPlayable.reload(controller.getMedia());
+             if (media != null) {
+                 emitter.onSuccess(media);
+             } else {
+diff --git a/app/src/main/java/de/danoeh/antennapod/fragment/CoverFragment.java b/app/src/main/java/de/danoeh/antennapod/fragment/CoverFragment.java
+index 5467d71a8cb9bedd14f84893fb35307bf0e1a650..c9aa9f94ea7c6aca7365d91bc02ebae67cc53a6d 100644
+--- a/app/src/main/java/de/danoeh/antennapod/fragment/CoverFragment.java
++++ b/app/src/main/java/de/danoeh/antennapod/fragment/CoverFragment.java
+@@ -1,6 +1,8 @@
+ package de.danoeh.antennapod.fragment;
+ 
++import android.graphics.drawable.Drawable;
+ import android.os.Bundle;
++import android.text.TextUtils;
+ import androidx.annotation.NonNull;
+ import androidx.fragment.app.Fragment;
+ import android.util.Log;
+@@ -12,16 +14,24 @@ import android.widget.TextView;
+ 
+ import com.bumptech.glide.Glide;
+ 
++import com.bumptech.glide.RequestBuilder;
+ import com.bumptech.glide.request.RequestOptions;
+ import de.danoeh.antennapod.R;
++import de.danoeh.antennapod.core.event.PlaybackPositionEvent;
+ import de.danoeh.antennapod.core.glide.ApGlideSettings;
+ import de.danoeh.antennapod.core.feed.util.ImageResourceUtils;
++import de.danoeh.antennapod.core.service.playback.PlaybackService;
++import de.danoeh.antennapod.core.util.ChapterUtils;
+ import de.danoeh.antennapod.core.util.playback.Playable;
+ import de.danoeh.antennapod.core.util.playback.PlaybackController;
++import de.danoeh.antennapod.core.util.playback.StoredPlayable;
+ import io.reactivex.Maybe;
+ import io.reactivex.android.schedulers.AndroidSchedulers;
+ import io.reactivex.disposables.Disposable;
+ import io.reactivex.schedulers.Schedulers;
++import org.greenrobot.eventbus.EventBus;
++import org.greenrobot.eventbus.Subscribe;
++import org.greenrobot.eventbus.ThreadMode;
+ 
+ /**
+  * Displays the cover and the title of a FeedItem.
+@@ -29,6 +39,7 @@ import io.reactivex.schedulers.Schedulers;
+ public class CoverFragment extends Fragment {
+ 
+     private static final String TAG = "CoverFragment";
++    private static final int NO_IMAGE_DISPLAYED = -2;
+ 
+     private View root;
+     private TextView txtvPodcastTitle;
+@@ -36,6 +47,12 @@ public class CoverFragment extends Fragment {
+     private ImageView imgvCover;
+     private PlaybackController controller;
+     private Disposable disposable;
++    /** The episode whose image is shown, null while it is (re)loaded. */
++    private Playable media;
++    /** Index of the chapter whose image is shown (-1: episode cover outside of chapters). */
++    private int displayedChapterIndex = NO_IMAGE_DISPLAYED;
++    /** The last playback position that was announced, or INVALID_TIME. */
++    private int lastPosition = PlaybackService.INVALID_TIME;
+ 
+     @Override
+     public View onCreateView(LayoutInflater inflater, ViewGroup container,
+@@ -46,6 +63,7 @@ public class CoverFragment extends Fragment {
+         txtvEpisodeTitle = root.findViewById(R.id.txtvEpisodeTitle);
+         imgvCover = root.findViewById(R.id.imgvCover);
+         imgvCover.setOnClickListener(v -> onPlayPause());
++        displayedChapterIndex = NO_IMAGE_DISPLAYED;
+         return root;
+     }
+ 
+@@ -53,8 +71,11 @@ public class CoverFragment extends Fragment {
+         if (disposable != null) {
+             disposable.dispose();
+         }
++        // the episode might change: ignore position updates until it is known
++        media = null;
+         disposable = Maybe.create(emitter -> {
+-                    Playable media = controller.getMedia();
++                    // the chapters as they are stored now (a refresh may have changed them since playback started)
++                    Playable media = StoredPlayable.reload(controller.getMedia());
+                     if (media != null) {
+                         emitter.onSuccess(media);
+                     } else {
+@@ -68,15 +89,69 @@ public class CoverFragment extends Fragment {
+     }
+ 
+     private void displayMediaInfo(@NonNull Playable media) {
++        this.media = media;
+         txtvPodcastTitle.setText(media.getFeedTitle());
+         txtvEpisodeTitle.setText(media.getEpisodeTitle());
+-        Glide.with(this)
+-                .load(ImageResourceUtils.getImageLocation(media))
++        displayedChapterIndex = NO_IMAGE_DISPLAYED;
++        displayCoverImage(getCurrentPosition());
++    }
++
++    private int getCurrentPosition() {
++        int position = PlaybackService.INVALID_TIME;
++        if (controller != null && controller.serviceAvailable()) {
++            position = controller.getPosition();
++        }
++        if (position == PlaybackService.INVALID_TIME) {
++            position = lastPosition;
++        }
++        if (position == PlaybackService.INVALID_TIME && media != null) {
++            position = media.getPosition();
++        }
++        return position;
++    }
++
++    /**
++     * Shows the image of the chapter that is current at the given position, or the episode cover
++     * if there is no current chapter, the chapter has no image or its image cannot be loaded.
++     */
++    private void displayCoverImage(int position) {
++        if (media == null || imgvCover == null) {
++            return;
++        }
++        int chapterIndex = ChapterUtils.getCurrentChapterIndex(media, position);
++        if (chapterIndex == displayedChapterIndex) {
++            return;
++        }
++        displayedChapterIndex = chapterIndex;
++
++        String chapterImage = null;
++        if (chapterIndex >= 0) {
++            chapterImage = media.getChapters().get(chapterIndex).getImageUrl();
++        }
++        String coverImage = ImageResourceUtils.getImageLocation(media);
++        if (TextUtils.isEmpty(chapterImage)) {
++            loadImage(coverImage).into(imgvCover);
++        } else {
++            loadImage(chapterImage)
++                    .thumbnail(loadImage(coverImage))
++                    .error(loadImage(coverImage))
++                    .into(imgvCover);
++        }
++    }
++
++    private RequestBuilder<Drawable> loadImage(String location) {
++        return Glide.with(this)
++                .load(location)
+                 .apply(new RequestOptions()
+                     .diskCacheStrategy(ApGlideSettings.AP_DISK_CACHE_STRATEGY)
+                     .dontAnimate()
+-                    .fitCenter())
+-                .into(imgvCover);
++                    .fitCenter());
++    }
++
++    @Subscribe(threadMode = ThreadMode.MAIN)
++    public void onEventMainThread(PlaybackPositionEvent event) {
++        lastPosition = event.getPosition();
++        displayCoverImage(event.getPosition());
+     }
+ 
+     @Override
+@@ -89,6 +164,7 @@ public class CoverFragment extends Fragment {
+     @Override
+     public void onStart() {
+         super.onStart();
++        lastPosition = PlaybackService.INVALID_TIME;
+         controller = new PlaybackController(getActivity(), false) {
+             @Override
+             public boolean loadMediaInfo() {
+@@ -96,14 +172,21 @@ public class CoverFragment extends Fragment {
+                 return true;
+             }
+ 
++            @Override
++            public void onServiceQueried() {
++                // the playing episode is the one of the service
++                CoverFragment.this.loadMediaInfo();
++            }
+         };
+         controller.init();
++        EventBus.getDefault().register(this);
+         loadMediaInfo();
+     }
+ 
+     @Override
+     public void onStop() {
+         super.onStop();
++        EventBus.getDefault().unregister(this);
+         controller.release();
+         controller = null;
+     }
+diff --git a/app/src/main/res/layout/simplechapter_item.xml b/app/src/main/res/layout/simplechapter_item.xml
+index 86927f32c2f2927100223d6594bffb746cd117a0..8acde243fe86987f97655577bc3087a4732b08a4 100644
+--- a/app/src/main/res/layout/simplechapter_item.xml
++++ b/app/src/main/res/layout/simplechapter_item.xml
+@@ -10,6 +10,21 @@
+         android:baselineAligned="false"
+         android:descendantFocusability="blocksDescendants">
+ 
++    <ImageView
++            android:id="@+id/imgvCover"
++            android:layout_width="@dimen/thumbnail_length_queue_item"
++            android:layout_height="@dimen/thumbnail_length_queue_item"
++            android:layout_marginLeft="16dp"
++            android:layout_marginStart="16dp"
++            android:layout_marginTop="@dimen/listitem_threeline_verticalpadding"
++            android:layout_marginBottom="@dimen/listitem_threeline_verticalpadding"
++            android:adjustViewBounds="false"
++            android:scaleType="fitCenter"
++            android:contentDescription="@string/cover_label"
++            android:visibility="gone"
++            tools:visibility="visible"
++            tools:src="@tools:sample/avatars"/>
++
+     <LinearLayout
+             android:layout_width="0dp"
+             android:layout_height="wrap_content"
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/feed/Chapter.java b/core/src/main/java/de/danoeh/antennapod/core/feed/Chapter.java
+index f3dfdfdb64064185d796ddb25606ec46a963d0e4..c88e2a180458f2f950dc58993ed4636b169d1dc4 100644
+--- a/core/src/main/java/de/danoeh/antennapod/core/feed/Chapter.java
++++ b/core/src/main/java/de/danoeh/antennapod/core/feed/Chapter.java
+@@ -10,6 +10,8 @@ public abstract class Chapter extends FeedComponent {
+     long start;
+ 	String title;
+ 	String link;
++	/** URL of the image of this chapter, null if the chapter has no image. */
++	String imageUrl;
+ 
+ 	Chapter() {
+ 	}
+@@ -32,12 +34,14 @@ public abstract class Chapter extends FeedComponent {
+ 		int indexStart = cursor.getColumnIndex(PodDBAdapter.KEY_START);
+ 		int indexLink = cursor.getColumnIndex(PodDBAdapter.KEY_LINK);
+ 		int indexChapterType = cursor.getColumnIndex(PodDBAdapter.KEY_CHAPTER_TYPE);
++		int indexImage = cursor.getColumnIndex(PodDBAdapter.KEY_IMAGE_URL);
+ 
+ 		long id = cursor.getLong(indexId);
+ 		String title = cursor.getString(indexTitle);
+ 		long start = cursor.getLong(indexStart);
+ 		String link = cursor.getString(indexLink);
+ 		int chapterType = cursor.getInt(indexChapterType);
++		String imageUrl = indexImage >= 0 ? cursor.getString(indexImage) : null;
+ 
+ 		Chapter chapter = null;
+ 		switch (chapterType) {
+@@ -51,7 +55,11 @@ public abstract class Chapter extends FeedComponent {
+ 				chapter = new VorbisCommentChapter(start, title, item, link);
+ 				break;
+ 		}
++		if (chapter == null) {
++			return null;
++		}
+ 		chapter.setId(id);
++		chapter.setImageUrl(imageUrl);
+ 		return chapter;
+ 	}
+ 
+@@ -82,6 +90,14 @@ public abstract class Chapter extends FeedComponent {
+ 		this.link = link;
+ 	}
+ 
++	public String getImageUrl() {
++		return imageUrl;
++	}
++
++	public void setImageUrl(String imageUrl) {
++		this.imageUrl = imageUrl;
++	}
++
+     @Override
+     public String getHumanReadableIdentifier() {
+         return title;
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/feed/FeedItem.java b/core/src/main/java/de/danoeh/antennapod/core/feed/FeedItem.java
+index ca387925f8566b0d0e8969873f9772d4ec4d4207..a84057f58cc1fcf7379a7f1fd8e35bf6fad6548c 100644
+--- a/core/src/main/java/de/danoeh/antennapod/core/feed/FeedItem.java
++++ b/core/src/main/java/de/danoeh/antennapod/core/feed/FeedItem.java
+@@ -203,6 +203,27 @@ public class FeedItem extends FeedComponent implements ShownotesProvider, ImageR
+         if (other.chapters != null) {
+             if (!hasChapters) {
+                 chapters = other.chapters;
++            } else if (chapters != null) {
++                updateChapterImagesFromOther(other.chapters);
++            }
++        }
++    }
++
++    /**
++     * Updates the images of the stored feed chapters (simple chapters) of this item from the feed
++     * chapters with the same start time. Chapters are never added or removed.
++     */
++    private void updateChapterImagesFromOther(List<Chapter> otherChapters) {
++        for (Chapter chapter : chapters) {
++            if (chapter.getChapterType() != SimpleChapter.CHAPTERTYPE_SIMPLECHAPTER) {
++                continue;
++            }
++            for (Chapter otherChapter : otherChapters) {
++                if (otherChapter.getChapterType() == SimpleChapter.CHAPTERTYPE_SIMPLECHAPTER
++                        && otherChapter.getStart() == chapter.getStart()) {
++                    chapter.setImageUrl(otherChapter.getImageUrl());
++                    break;
++                }
+             }
+         }
+     }
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/storage/DBReader.java b/core/src/main/java/de/danoeh/antennapod/core/storage/DBReader.java
+index 4f4ee47217012e20c226fdd04ef14212a2d76047..96ffa71f66ccef45e11b21df622addfebe8b6019 100644
+--- a/core/src/main/java/de/danoeh/antennapod/core/storage/DBReader.java
++++ b/core/src/main/java/de/danoeh/antennapod/core/storage/DBReader.java
+@@ -794,7 +794,7 @@ public final class DBReader {
+         }
+     }
+ 
+-    private static void loadChaptersOfFeedItem(PodDBAdapter adapter, FeedItem item) {
++    static void loadChaptersOfFeedItem(PodDBAdapter adapter, FeedItem item) {
+         Cursor cursor = null;
+         try {
+             cursor = adapter.getSimpleChaptersOfFeedItemCursor(item);
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/storage/DBTasks.java b/core/src/main/java/de/danoeh/antennapod/core/storage/DBTasks.java
+index 8ebe18dc0f7fa4f141ffffbdeeb2309fb91cdc79..fa44fcbc7b31ad2de9046f3ea085dfb550ecfd07 100644
+--- a/core/src/main/java/de/danoeh/antennapod/core/storage/DBTasks.java
++++ b/core/src/main/java/de/danoeh/antennapod/core/storage/DBTasks.java
+@@ -503,6 +503,11 @@ public final class DBTasks {
+                             item.setNew();
+                         }
+                     } else {
++                        if (item.getChapters() != null && oldItem.getChapters() == null
++                                && oldItem.hasChapters()) {
++                            // stored chapters are needed to update their images from the feed
++                            DBReader.loadChaptersOfFeedItem(adapter, oldItem);
++                        }
+                         oldItem.updateFromOther(item);
+                     }
+                 }
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/storage/DBUpgrader.java b/core/src/main/java/de/danoeh/antennapod/core/storage/DBUpgrader.java
+index 234ce836777d9f9f1e97ff5db4d078d965f8463b..e2e62d87f9a1a092f299f3a69f2584d327dffd52 100644
+--- a/core/src/main/java/de/danoeh/antennapod/core/storage/DBUpgrader.java
++++ b/core/src/main/java/de/danoeh/antennapod/core/storage/DBUpgrader.java
+@@ -302,6 +302,10 @@ class DBUpgrader {
+             db.execSQL("ALTER TABLE " + PodDBAdapter.TABLE_NAME_FEEDS
+                     + " ADD COLUMN " + PodDBAdapter.KEY_FEED_VOLUME_ADAPTION + " INTEGER DEFAULT 0");
+         }
++        if (oldVersion < 1090001) {
++            db.execSQL("ALTER TABLE " + PodDBAdapter.TABLE_NAME_SIMPLECHAPTERS
++                    + " ADD COLUMN " + PodDBAdapter.KEY_IMAGE_URL + " TEXT DEFAULT NULL");
++        }
+     }
+ 
+ }
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/storage/PodDBAdapter.java b/core/src/main/java/de/danoeh/antennapod/core/storage/PodDBAdapter.java
+index a5d561e64716f2bd46fe09653292ca8752c25114..0bcc9fb1bce075085285b00525ae2c0385f74441 100644
+--- a/core/src/main/java/de/danoeh/antennapod/core/storage/PodDBAdapter.java
++++ b/core/src/main/java/de/danoeh/antennapod/core/storage/PodDBAdapter.java
+@@ -48,7 +48,7 @@ public class PodDBAdapter {
+ 
+     private static final String TAG = "PodDBAdapter";
+     public static final String DATABASE_NAME = "Antennapod.db";
+-    public static final int VERSION = 1090000;
++    public static final int VERSION = 1090001;
+ 
+     /**
+      * Maximum number of arguments for IN-operator.
+@@ -183,7 +183,7 @@ public class PodDBAdapter {
+     private static final String CREATE_TABLE_SIMPLECHAPTERS = "CREATE TABLE "
+             + TABLE_NAME_SIMPLECHAPTERS + " (" + TABLE_PRIMARY_KEY + KEY_TITLE
+             + " TEXT," + KEY_START + " INTEGER," + KEY_FEEDITEM + " INTEGER,"
+-            + KEY_LINK + " TEXT," + KEY_CHAPTER_TYPE + " INTEGER)";
++            + KEY_LINK + " TEXT," + KEY_IMAGE_URL + " TEXT," + KEY_CHAPTER_TYPE + " INTEGER)";
+ 
+     // SQL Statements for creating indexes
+     static final String CREATE_INDEX_FEEDITEMS_FEED = "CREATE INDEX "
+@@ -696,6 +696,7 @@ public class PodDBAdapter {
+             values.put(KEY_START, chapter.getStart());
+             values.put(KEY_FEEDITEM, item.getId());
+             values.put(KEY_LINK, chapter.getLink());
++            values.put(KEY_IMAGE_URL, chapter.getImageUrl());
+             values.put(KEY_CHAPTER_TYPE, chapter.getChapterType());
+             if (chapter.getId() == 0) {
+                 chapter.setId(db.insert(TABLE_NAME_SIMPLECHAPTERS, null, values));
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/syndication/namespace/NSSimpleChapters.java b/core/src/main/java/de/danoeh/antennapod/core/syndication/namespace/NSSimpleChapters.java
+index 45266569a818b3e833713a817ea36813f7c0595d..755ba79b4b33271d255c1571960c8e7e59aae044 100644
+--- a/core/src/main/java/de/danoeh/antennapod/core/syndication/namespace/NSSimpleChapters.java
++++ b/core/src/main/java/de/danoeh/antennapod/core/syndication/namespace/NSSimpleChapters.java
+@@ -22,6 +22,7 @@ public class NSSimpleChapters extends Namespace {
+     private static final String START = "start";
+     private static final String TITLE = "title";
+     private static final String HREF = "href";
++    private static final String IMAGE = "image";
+ 
+     @Override
+     public SyndElement handleElementStart(String localName, HandlerState state,
+@@ -35,7 +36,9 @@ public class NSSimpleChapters extends Namespace {
+                     long start = DateUtils.parseTimeString(attributes.getValue(START));
+                     String title = attributes.getValue(TITLE);
+                     String link = attributes.getValue(HREF);
++                    String imageUrl = attributes.getValue(IMAGE);
+                     SimpleChapter chapter = new SimpleChapter(start, title, currentItem, link);
++                    chapter.setImageUrl(imageUrl);
+                     currentItem.getChapters().add(chapter);
+                 } catch (NumberFormatException e) {
+                     Log.e(TAG, "Unable to read chapter", e);
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/util/ChapterUtils.java b/core/src/main/java/de/danoeh/antennapod/core/util/ChapterUtils.java
+index 300e0038a7da6fe615b945fe727684213f66b4fb..d2c0080e84eb667ec945c5c6a3e9a65d69b10d24 100644
+--- a/core/src/main/java/de/danoeh/antennapod/core/util/ChapterUtils.java
++++ b/core/src/main/java/de/danoeh/antennapod/core/util/ChapterUtils.java
+@@ -34,6 +34,24 @@ public class ChapterUtils {
+     private ChapterUtils() {
+     }
+ 
++    /**
++     * Returns the index of the chapter that is current at the given playback position: the last
++     * chapter whose start time is not after the position. Returns -1 if the media has no chapters
++     * or the position is before the first chapter.
++     */
++    public static int getCurrentChapterIndex(Playable media, int position) {
++        if (media == null || media.getChapters() == null || media.getChapters().size() == 0) {
++            return -1;
++        }
++        List<Chapter> chapters = media.getChapters();
++        for (int i = 0; i < chapters.size(); i++) {
++            if (chapters.get(i).getStart() > position) {
++                return i - 1;
++            }
++        }
++        return chapters.size() - 1;
++    }
++
+     @Nullable
+     public static Chapter getCurrentChapter(Playable media) {
+         if (media.getChapters() == null) {
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/util/playback/StoredPlayable.java b/core/src/main/java/de/danoeh/antennapod/core/util/playback/StoredPlayable.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..4aaf5d8dfbae6123073e88d41e429186e5e849cd
+--- /dev/null
++++ b/core/src/main/java/de/danoeh/antennapod/core/util/playback/StoredPlayable.java
+@@ -0,0 +1,41 @@
++package de.danoeh.antennapod.core.util.playback;
++
++import androidx.annotation.Nullable;
++
++import de.danoeh.antennapod.core.feed.FeedMedia;
++import de.danoeh.antennapod.core.storage.DBReader;
++
++/**
++ * The playing episode as it is stored at this moment. The playback service keeps the episode it loaded when
++ * playback started, so chapters (and chapter images) that a later refresh added or changed are only in the database.
++ */
++public final class StoredPlayable {
++
++    private StoredPlayable() {
++    }
++
++    /**
++     * Reads the episode of the given playable again from the database, together with its stored chapters, and keeps
++     * what only the player knows: the duration of the media and chapters that were read from the media file but are
++     * not stored yet. Playables that are not stored are returned as they are. Accesses the database, so it must not
++     * be called on the main thread.
++     */
++    @Nullable
++    public static Playable reload(@Nullable Playable playable) {
++        if (!(playable instanceof FeedMedia) || ((FeedMedia) playable).getId() == 0) {
++            return playable;
++        }
++        FeedMedia playing = (FeedMedia) playable;
++        FeedMedia stored = DBReader.getFeedMedia(playing.getId());
++        if (stored == null || stored.getItem() == null) {
++            return playable;
++        }
++        if (playing.getDuration() > 0) {
++            stored.setDuration(playing.getDuration());
++        }
++        if (stored.getChapters() == null && playing.getChapters() != null) {
++            stored.getItem().setChapters(playing.getChapters());
++        }
++        return stored;
++    }
++}

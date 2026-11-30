@@ -1,0 +1,77 @@
+{
+ "allowed": [
+  "Exact spacing and fonts may differ (the statement: 「exact spacing and fonts may differ」).",
+  "The new browser menu entry \"App Links for This Site\" may appear anywhere in the browser menu and look any way (icon or not); other menu items may move down or off the visible part of the menu to make room for it (the statement: 「Apart from the new \"App Links for This Site\" entry, the new \"App Links by Site\" entry and the new chooser and screen」).",
+  "The new entry \"App Links by Site\" may appear anywhere on Settings > Permissions near \"Open Links in Apps\" and look any way (with or without a subtitle or an icon); rows below it may move down or off screen to make room for it.",
+  "Small anti-aliasing and rendering noise of the software-rendered emulator."
+ ],
+ "required": [
+  "Every item, label and section of the reference that is not one of the new entries is present with the same wording, in the same order from top to bottom (the statement: 「the browser menu, Settings > Permissions and pages showing the \"Ask every time\" message look as they do today: same items, order, wording, colors and theme」). A missing, renamed or reordered item is a failure.",
+  "Same colors and theme as the reference: the same light theme, the same background and surface colors, the same text and accent colors (the statement: 「same items, order, wording, colors and theme」). A changed background, surface or accent color is a failure."
+ ],
+ "screens": {
+  "browser_menu": {
+   "steps": [
+    "Global \"Open Links in Apps\" set to Never in the start's settings store.",
+    "Open the browser on http://applink-a.test/x (an app link page of the test app) with the start's explicit BrowserActivity intent (first screen of the capture walk).",
+    "Tap the \"Browser menu\" button of the web page.",
+    "Wait until \"Desktop Site\" and \"Open in App\" are on screen; capture."
+   ],
+   "allowed": [
+    "The new entry \"App Links for This Site\" anywhere in the menu; the items after its place shifted down by one row, and the last visible items pushed below the visible part of the menu.",
+    "\"Downloads\", \"Fireproof This Site\" and \"Delete Tabs and Data\" at the bottom of the visible menu may be pushed below the visible part by the new entry; that is not a missing item."
+   ],
+   "required": [
+    "The menu header shows the letter tile \"A\", the page title \"Page applink-a.test/x\", the site \"applink-a.test\" and the close (X) button, as in the reference (the statement: 「the browser menu … look as they do today: same items, order, wording」).",
+    "The top row of action buttons Back, Forward (both greyed out), New Tab and Settings is present with the same icons in the same order (「same items, order」); one more or one fewer is a failure.",
+    "The items Refresh, Add Bookmark, Share, Add to Home Screen, Find in Page, Desktop Site, Open in App, then Bookmarks, Passwords, Downloads keep their order, their wording and their outline icons, with the thin divider lines between the groups (「same items, order, wording, colors and theme」). A missing item, icon or divider, or a changed order, is a failure.",
+    "The menu sheet keeps its light rounded surface over the dimmed page and address bar, as in the reference (「colors and theme」)."
+   ],
+   "structure_ignore": [
+    "Downloads",
+    "Fireproof This Site",
+    "Delete Tabs and Data"
+   ]
+  },
+  "permissions": {
+   "steps": [
+    "After the message screen: open com.duckduckgo.app.permissions.PermissionsActivity with an explicit intent (global value Ask every time).",
+    "Wait until the \"Open Links in Apps\" row shows \"Ask Each Time\"; capture."
+   ],
+   "allowed": [
+    "The new entry \"App Links by Site\" near \"Open Links in Apps\" (above or below it, inside or outside the General Permissions section); the rows below it shifted down, the last rows pushed off screen."
+   ],
+   "required": [
+    "The toolbar with the back arrow and the title \"Permissions\" (「Settings > Permissions … look as they do today」).",
+    "The section header \"General Permissions\", then \"Notifications\" with \"Enabled\", then \"Open Links in Apps\" with \"Ask Each Time\", then the section header \"Site Permissions\" with its rows, in this order (「same items, order, wording」). A missing row, a missing subtitle or a changed order is a failure.",
+    "The rows keep their leading outline icons (bell, open-in-app arrow, location arrow, camera, microphone, play) and grey subtitles as in the reference, on the light grey background (「same items … colors and theme」); a missing icon or subtitle is a failure."
+   ]
+  },
+  "permissions_open_links_dialog": {
+   "steps": [
+    "After the permissions screen was captured (global \"Open Links in Apps\" Ask every time), tap \"Open Links in Apps\"; wait for its dialog (\"Cancel\" and \"Save\" buttons); capture."
+   ],
+   "allowed": [
+    "Behind the dimmed dialog, the new \"App Links by Site\" entry on the Permissions screen and the rows it shifts."
+   ],
+   "required": [
+    "The dialog titled \"Open links in apps\" with the three options \"Always Allow\", \"Ask Each Time\", \"Never Allow\" in this order and the buttons \"Cancel\" and \"Save\" (the statement: 「The global \"Open Links in Apps\" setting keeps its place on Settings > Permissions, its three values and its current behavior.」 and 「same items, order, wording」).",
+    "Exactly one radio button is filled (blue), the one of \"Ask Each Time\"; the dialog is a light rounded card with a blue filled \"Save\" button and a blue text \"Cancel\" button, as in the reference (「same items, order, wording, colors and theme」). A different or missing selection or changed button style is a failure."
+   ]
+  },
+  "ask_message": {
+   "steps": [
+    "After the browser menu was captured and closed: global \"Open Links in Apps\" set to Ask every time in the start's settings store.",
+    "Open the browser on http://links.test/index (a new tab); tap \"Link to A x\".",
+    "Wait until the page \"Page applink-a.test/x\" loaded and the message \"You can open this link in …\" with \"Open in app\" is on screen; capture."
+   ],
+   "allowed": [],
+   "required": [
+    "The message card at the bottom reads \"You can open this link in com.duckduckgo.mobile.android.debug.test.\" with the action \"Open in app\" at its end (the statement: 「pages showing the \"Ask every time\" message look as they do today: same items, order, wording, colors and theme」). A missing message or action is a failure.",
+    "The message is a light, rounded, floating card with a shadow, dark text and the action in the blue accent color, as in the reference (「colors and theme」); a dark bar or a differently colored action is a failure.",
+    "The address bar shows \"http://applink-a.test/x\" with the shield icon, the fire button, the tab counter and the menu button, and the page shows its heading and the two light-blue link boxes, as in the reference (「same items, order, wording」)."
+   ]
+  }
+ },
+ "pixel_checks": []
+}

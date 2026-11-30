@@ -1,0 +1,44 @@
+diff --git a/buildSrc/src/main/kotlin/TaskRegistration.kt b/buildSrc/src/main/kotlin/TaskRegistration.kt
+index 8924291..86d66dd 100644
+--- a/buildSrc/src/main/kotlin/TaskRegistration.kt
++++ b/buildSrc/src/main/kotlin/TaskRegistration.kt
+@@ -48,9 +48,14 @@ fun Project.registerDesktopAppTasks(config: AppConfig) {
+     excludeScreenshotTestsFromDesktopTest()
+ 
+     if (path == ":composeApp") {
+-        registerDesktopCaptureScreensTask()
+-        registerDesktopCaptureMacAppStoreTask()
+-        registerDesktopCaptureMicrosoftStoreTask()
++        // The capture tasks read the desktopTest task, which exists only once the build script has declared the
++        // desktop target: register them after evaluation, so an init script that creates every Test task eagerly
++        // (tasks.withType(Test) { ... }) does not configure them too early.
++        afterEvaluate {
++            registerDesktopCaptureScreensTask()
++            registerDesktopCaptureMacAppStoreTask()
++            registerDesktopCaptureMicrosoftStoreTask()
++        }
+     }
+ 
+     if (path != ":desktopApp") return
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 67d43e6..8344f53 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -73,6 +73,8 @@ lifecycle-viewmodel-compose = { module = "org.jetbrains.androidx.lifecycle:lifec
+ lifecycle-runtime-compose = { module = "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose", version = "2.11.0" }
+ navigation = { module = "org.jetbrains.androidx.navigation:navigation-compose", version = "2.10.0" }
+ navigation-event = { module = "org.jetbrains.androidx.navigationevent:navigationevent-compose", version = "1.1.0" }
++navigation3-ui = { module = "org.jetbrains.androidx.navigation3:navigation3-ui", version = "1.2.0" }
++lifecycle-viewmodel-navigation3 = { module = "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-navigation3", version = "2.11.0" }
+ window-size = { module = "org.jetbrains.compose.material3:material3-window-size-class", version = "1.9.0" }
+ back-handler = { module = "org.jetbrains.compose.ui:ui-backhandler", version.ref = "compose-plugin" }
+ dark-mode-detector = { module = "io.github.kdroidfilter:platformtools.darkmodedetector", version = "0.7.5" }
+@@ -178,6 +180,8 @@ ui = [
+     "lifecycle-runtime-compose",
+     "navigation",
+     "navigation-event",
++    "navigation3-ui",
++    "lifecycle-viewmodel-navigation3",
+     "window-size",
+     "back-handler",
+     "dark-mode-detector",

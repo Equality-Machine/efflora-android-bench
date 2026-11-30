@@ -1,0 +1,141 @@
+{
+ "api": [
+  {
+   "kind": "import",
+   "label": "import com.fasterxml.jackson",
+   "paths": [
+    "app/src",
+    "common/src",
+    "wear/src",
+    "automotive/src"
+   ],
+   "regex": "^[ \\t]*import[ \\t]+(?:static[ \\t]+)?com\\.fasterxml\\.jackson(?=[\\s.;]|$)"
+  },
+  {
+   "kind": "annotation",
+   "label": "annotation JsonProperty",
+   "paths": [
+    "app/src",
+    "common/src",
+    "wear/src",
+    "automotive/src"
+   ],
+   "regex": "@(?:[\\w.]+\\.)?JsonProperty\\b"
+  },
+  {
+   "kind": "annotation",
+   "label": "annotation JsonIgnoreProperties",
+   "paths": [
+    "app/src",
+    "common/src",
+    "wear/src",
+    "automotive/src"
+   ],
+   "regex": "@(?:[\\w.]+\\.)?JsonIgnoreProperties\\b"
+  },
+  {
+   "kind": "annotation",
+   "label": "annotation JsonInclude",
+   "paths": [
+    "app/src",
+    "common/src",
+    "wear/src",
+    "automotive/src"
+   ],
+   "regex": "@(?:[\\w.]+\\.)?JsonInclude\\b"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol jacksonObjectMapper",
+   "paths": [
+    "app/src",
+    "common/src",
+    "wear/src",
+    "automotive/src"
+   ],
+   "regex": "(?<![\\w$])jacksonObjectMapper(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol ObjectMapper",
+   "paths": [
+    "app/src",
+    "common/src",
+    "wear/src",
+    "automotive/src"
+   ],
+   "regex": "(?<![\\w$])ObjectMapper(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol JacksonConverterFactory",
+   "paths": [
+    "app/src",
+    "common/src",
+    "wear/src",
+    "automotive/src"
+   ],
+   "regex": "(?<![\\w$])JacksonConverterFactory(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol JsonNode",
+   "paths": [
+    "app/src",
+    "common/src",
+    "wear/src",
+    "automotive/src"
+   ],
+   "regex": "(?<![\\w$])JsonNode(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol TypeReference",
+   "paths": [
+    "app/src",
+    "common/src",
+    "wear/src",
+    "automotive/src"
+   ],
+   "regex": "(?<![\\w$])TypeReference(?![\\w$])"
+  },
+  {
+   "kind": "dependency",
+   "label": "dependency com\\.fasterxml\\.jackson",
+   "paths": [],
+   "regex": "com\\.fasterxml\\.jackson"
+  },
+  {
+   "kind": "dependency",
+   "label": "dependency com.squareup.retrofit2:converter-jackson",
+   "paths": [],
+   "regex": "com\\.squareup\\.retrofit2:converter\\-jackson(?![\\w.-])|group\\s*=\\s*[\\\"']com\\.squareup\\.retrofit2[\\\"']\\s*,\\s*name\\s*=\\s*[\\\"']converter\\-jackson[\\\"']"
+  },
+  {
+   "kind": "dependency",
+   "label": "dependency libs\\.(jackson|retrofit\\.converter\\.jackson)\\b",
+   "paths": [],
+   "regex": "libs\\.(jackson|retrofit\\.converter\\.jackson)\\b"
+  },
+  {
+   "kind": "android_view",
+   "label": "an AndroidView that wraps an old layout, binding or RecyclerView",
+   "paths": []
+  }
+ ],
+ "classes": [],
+ "dropped": [],
+ "format": "intentgen.legacy-index",
+ "format_version": 1,
+ "left_out": [],
+ "reference_max": 0.25,
+ "scope": [
+  "gradle/libs.versions.toml",
+  "app/build.gradle.kts",
+  "common/build.gradle.kts",
+  "wear/build.gradle.kts",
+  "automotive/build.gradle.kts"
+ ],
+ "threshold": 0.5,
+ "too_small": 0
+}

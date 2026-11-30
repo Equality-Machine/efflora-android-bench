@@ -1,0 +1,115 @@
+diff --git a/app/build.gradle.kts b/app/build.gradle.kts
+index 2ce812c..8d04d5d 100644
+--- a/app/build.gradle.kts
++++ b/app/build.gradle.kts
+@@ -3,6 +3,7 @@ import java.util.Properties
+ plugins {
+     alias(libs.plugins.android.application)
+     alias(libs.plugins.kotlin.android)
++    alias(libs.plugins.kotlin.compose)
+     alias(libs.plugins.androidx.navigation.safeargs)
+     id("org.jetbrains.kotlin.plugin.parcelize")
+     alias(libs.plugins.google.devtools.ksp)
+@@ -68,6 +69,10 @@ android {
+     buildFeatures {
+         viewBinding = true
+         buildConfig = true
++        compose = true
++    }
++    testOptions {
++        unitTests.isIncludeAndroidResources = true
+     }
+     packaging {
+         resources {
+@@ -173,6 +178,29 @@ dependencies {
+     implementation(libs.tankery.circularSeekBar)
+ 
+     implementation(libs.androidx.exoplayer)
++
++    // Jetpack Compose (available for the UI; the screens themselves are still XML)
++    implementation(platform(libs.androidx.compose.bom))
++    implementation(libs.androidx.compose.ui)
++    implementation(libs.androidx.compose.ui.graphics)
++    implementation(libs.androidx.compose.ui.tooling.preview)
++    implementation(libs.androidx.compose.foundation)
++    implementation(libs.androidx.compose.material3)
++    implementation(libs.androidx.compose.material)
++    implementation(libs.androidx.compose.material.icons.core)
++    implementation(libs.androidx.compose.runtime.livedata)
++    implementation(libs.androidx.activity.compose)
++    implementation(libs.androidx.lifecycle.runtime.compose)
++    implementation(libs.androidx.lifecycle.viewmodel.compose)
++
++    // JVM unit tests (Robolectric + Compose UI test)
++    testImplementation(libs.junit)
++    testImplementation(libs.robolectric)
++    testImplementation(libs.androidx.test.core.ktx)
++    testImplementation(libs.androidx.test.ext.junit.ktx)
++    testImplementation(platform(libs.androidx.compose.bom))
++    testImplementation(libs.androidx.compose.ui.test.junit4)
++    testImplementation(libs.kotlinx.coroutines.test)
+ }
+ 
+ fun getProperties(fileName: String): Properties? {
+diff --git a/build.gradle.kts b/build.gradle.kts
+index 03435ae..6c04c50 100644
+--- a/build.gradle.kts
++++ b/build.gradle.kts
+@@ -6,6 +6,7 @@ plugins {
+     alias(libs.plugins.androidx.navigation.safeargs) apply false
+     alias(libs.plugins.android.application) apply false
+     alias(libs.plugins.kotlin.android) apply false
++    alias(libs.plugins.kotlin.compose) apply false
+ }
+ 
+ 
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 188f02d..77aa4bb 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -35,6 +35,13 @@ preference_version = "1.2.1"
+ appcompat_version = "1.7.1"
+ google_play_review_version = "2.0.2"
+ room_version = "2.7.1"
++#compose and hidden-test toolchain (start preparation)
++composeBom = "2025.06.01"
++activityCompose = "1.8.2"
++robolectric = "4.16.1"
++androidxTestCore = "1.6.1"
++androidxTestExtJunit = "1.2.1"
++junit = "4.13.2"
+ core_version = "1.16.0"
+ 
+ #plugins
+@@ -122,9 +129,31 @@ androidx-palette-ktx = { group = "androidx.palette", name = "palette-ktx", versi
+ androidx-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", version = "1.6.1" }
+ 
+ 
++#compose
++androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
++androidx-compose-ui = { group = "androidx.compose.ui", name = "ui" }
++androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graphics" }
++androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
++androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
++androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
++androidx-compose-material = { group = "androidx.compose.material", name = "material" }
++androidx-compose-material-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
++androidx-compose-runtime-livedata = { group = "androidx.compose.runtime", name = "runtime-livedata" }
++androidx-activity-compose = { group = "androidx.activity", name = "activity-compose", version.ref = "activityCompose" }
++androidx-lifecycle-runtime-compose = { group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycle_version" }
++androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycle_version" }
++
++#unit tests (Robolectric + Compose UI test)
++junit = { group = "junit", name = "junit", version.ref = "junit" }
++robolectric = { group = "org.robolectric", name = "robolectric", version.ref = "robolectric" }
++androidx-test-core-ktx = { group = "androidx.test", name = "core-ktx", version.ref = "androidxTestCore" }
++androidx-test-ext-junit-ktx = { group = "androidx.test.ext", name = "junit-ktx", version.ref = "androidxTestExtJunit" }
++androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
++kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinxCoroutinesAndroid" }
+ 
+ 
+ [plugins]
++kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlinGradlePlugin" }
+ android-application = { id = "com.android.application", version.ref = "gradle" }
+ kotlin-android = { id = "org.jetbrains.kotlin.android", version.ref = "kotlinGradlePlugin" }
+ androidx-navigation-safeargs = { id = "androidx.navigation.safeargs.kotlin", version.ref = "navigation_version" }

@@ -1,0 +1,18 @@
+// The start resolves three modules from https://jitpack.io (dav4jvm, cert4android and the bitfireAT ical4j fork).
+// They are shipped with the environment as a Maven folder (/opt/bench/jitpack-m2): this script points the project's
+// jitpack repository there, so no build ever needs jitpack.io. It runs before the build kit's zz-bench-mirrors.gradle,
+// which then leaves the (no longer http) repository alone. The start's build files are not touched.
+def benchJitpackDir = new File('/opt/bench/jitpack-m2').toURI().toString()
+def benchJitpack = { repo ->
+    if (!(repo instanceof MavenArtifactRepository)) return
+    def rest = repo.url.toString().replaceFirst('^https?://(www\\.)?', '')
+    if (rest == 'jitpack.io' || rest.startsWith('jitpack.io/')) repo.url = benchJitpackDir
+}
+gradle.settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.all(benchJitpack)
+    settings.dependencyResolutionManagement.repositories.all(benchJitpack)
+}
+allprojects {
+    buildscript.repositories.all(benchJitpack)
+    repositories.all(benchJitpack)
+}

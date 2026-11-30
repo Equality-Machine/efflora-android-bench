@@ -1,0 +1,124 @@
+{
+  "formatVersion": "1.1",
+  "component": {
+    "group": "org.sessionfoundation",
+    "module": "libsession-util-android",
+    "version": "1.1.0-58-gc5c6c89",
+    "attributes": {
+      "org.gradle.status": "release"
+    }
+  },
+  "createdBy": {
+    "gradle": {
+      "version": "9.4.1"
+    }
+  },
+  "variants": [
+    {
+      "name": "releaseVariantReleaseApiPublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-api"
+      },
+      "dependencies": [
+        {
+          "group": "com.google.protobuf",
+          "module": "protobuf-java",
+          "version": {
+            "requires": "4.34.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "libsession-util-android-1.1.0-58-gc5c6c89.aar",
+          "url": "libsession-util-android-1.1.0-58-gc5c6c89.aar",
+          "size": 22932093,
+          "sha512": "692f9d45e98879e1aebdef7e5759b3e442a599750cdcc93ee957110081855d9be98ba4d5878e036ada42486cbf1f529aa2ae6f8544ce8062a30a8e3309246898",
+          "sha256": "6462c2513ccb89ca79a0232df6dc9c13f820374eb4f5fc1cfc397a354ff02c6b",
+          "sha1": "7da3bb0f16ca00c1f32fe788c591ff3d94030074",
+          "md5": "fb594e0a11c1409180e2b8fd7289e57a"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseRuntimePublication",
+      "attributes": {
+        "org.gradle.category": "library",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.libraryelements": "aar",
+        "org.gradle.usage": "java-runtime"
+      },
+      "dependencies": [
+        {
+          "group": "androidx.annotation",
+          "module": "annotation",
+          "version": {
+            "requires": "1.9.1"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlinx",
+          "module": "kotlinx-serialization-core",
+          "version": {
+            "requires": "1.10.0"
+          }
+        },
+        {
+          "group": "com.google.protobuf",
+          "module": "protobuf-java",
+          "version": {
+            "requires": "4.34.0"
+          }
+        },
+        {
+          "group": "org.jetbrains.kotlin",
+          "module": "kotlin-stdlib",
+          "version": {
+            "requires": "2.3.20"
+          }
+        }
+      ],
+      "files": [
+        {
+          "name": "libsession-util-android-1.1.0-58-gc5c6c89.aar",
+          "url": "libsession-util-android-1.1.0-58-gc5c6c89.aar",
+          "size": 22932093,
+          "sha512": "692f9d45e98879e1aebdef7e5759b3e442a599750cdcc93ee957110081855d9be98ba4d5878e036ada42486cbf1f529aa2ae6f8544ce8062a30a8e3309246898",
+          "sha256": "6462c2513ccb89ca79a0232df6dc9c13f820374eb4f5fc1cfc397a354ff02c6b",
+          "sha1": "7da3bb0f16ca00c1f32fe788c591ff3d94030074",
+          "md5": "fb594e0a11c1409180e2b8fd7289e57a"
+        }
+      ]
+    },
+    {
+      "name": "releaseVariantReleaseSourcePublication",
+      "attributes": {
+        "org.gradle.category": "documentation",
+        "org.gradle.dependency.bundling": "external",
+        "org.gradle.docstype": "sources",
+        "org.gradle.usage": "java-runtime"
+      },
+      "files": [
+        {
+          "name": "libsession-util-android-1.1.0-58-gc5c6c89-sources.jar",
+          "url": "libsession-util-android-1.1.0-58-gc5c6c89-sources.jar",
+          "size": 167574,
+          "sha512": "3295e65c17c1743d8a37464d567cb881842f377be510ee2e6108c2f6d57e1bc60a0ece67897f1f639f17c8e54ba119fd409cea56459d3b8f5c2c16e7e19f7c2f",
+          "sha256": "932b9b4c897b60d8e48e1f0e92f93ca07825971f6efe64679275013f1133dac6",
+          "sha1": "c75055c74cd4eb4558a9c90c6240e7621bd50a8f",
+          "md5": "079a495a2f5efed527e394afe72587cb"
+        }
+      ]
+    }
+  ]
+}

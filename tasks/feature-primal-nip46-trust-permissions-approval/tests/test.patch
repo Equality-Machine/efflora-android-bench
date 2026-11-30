@@ -1,0 +1,3423 @@
+diff --git a/app/src/test/kotlin/bench/hidden/signer/ApprovalSheetTest.kt b/app/src/test/kotlin/bench/hidden/signer/ApprovalSheetTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a240c0519152251f81e346765f2bae7b2c6091b
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/ApprovalSheetTest.kt
+@@ -0,0 +1,368 @@
++package bench.hidden.signer
++
++import androidx.compose.ui.state.ToggleableState
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.signer.harness.ApprovalSheetDriver
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.ALLOW_ONCE
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.DESELECT_ALL
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.REJECT_ONCE
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.SELECT_ALL
++import bench.hidden.signer.harness.Labels
++import bench.hidden.signer.harness.SignerTestBase
++import bench.hidden.signer.harness.UiQueries.toggleState
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import net.primal.android.nostrconnect.NostrConnectContract.TrustLevel
++import net.primal.android.settings.connected.details.ConnectedAppDetailsContract.UiEvent
++import net.primal.domain.account.model.RequestState
++import net.primal.domain.nostr.cryptography.utils.CryptoUtils
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/** The "Pending Requests" approval sheet of the app: when it shows, how it groups and how selection works. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class ApprovalSheetTest : SignerTestBase() {
++
++    // SHEET-01: the app is open with nothing waiting; a request starts waiting -> the sheet opens by itself.
++    @Test
++    fun SHEET_01_sheetOpensByItselfWhenARequestStartsWaitingWhileTheAppIsOpen() {
++        val check = "SHEET-01"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        openApp()
++        sheet.assertNotShown(check, "app open, nothing waiting")
++
++        val id = alpha.signEvent(kind = 1)
++        awaitEntry(session, id, check, "request arrives while the app is open")
++        sheet.awaitShown(check, "a request started waiting while the app is open")
++        val row = sheet.row(Labels.signEvent(1), check)
++        assertEquals("[$check] a new row is unchecked", ToggleableState.Off, row.toggleState())
++        assertTrue("[$check] the row is headed by the app name", sheet.showsText("Alpha"))
++        assertTrue("[$check] no reply was sent by showing the sheet", alpha.repliesTo(id).isEmpty())
++    }
++
++    // TRUST-06: three apps, three trust levels, same request: only the Full one is answered, the others are listed.
++    @Test
++    fun TRUST_06_eachAppIsHandledByItsOwnSavedTrustLevel() {
++        val check = "TRUST-06"
++        val shared = relay("shared")
++        val alpha = clientApp("Alpha", shared)
++        val beta = clientApp("Beta", shared)
++        val gamma = clientApp("Gamma", shared)
++        val a = connect(alpha, trust = TrustLevel.FULL)
++        val b = connect(beta, trust = TrustLevel.MEDIUM)
++        val c = connect(gamma, trust = TrustLevel.LOW)
++        val sa = ongoingSession(a.connectionId, check).sessionId
++        val sb = ongoingSession(b.connectionId, check).sessionId
++        val sc = ongoingSession(c.connectionId, check).sessionId
++
++        val ra = alpha.signEvent(kind = 1, content = "from alpha")
++        val rb = beta.signEvent(kind = 1, content = "from beta")
++        val rc = gamma.signEvent(kind = 1, content = "from gamma")
++
++        expectAnswered(alpha, ra, sa, success = true, check, "Full app")
++        expectWaiting(beta, listOf(rb), sb, check, "Medium app without permission")
++        expectWaiting(gamma, listOf(rc), sc, check, "Low app")
++
++        openApp()
++        sheet.awaitShown(check, "two apps have waiting requests")
++        waitFor("[$check] two waiting rows are listed") { sheet.rowCount(Labels.signEvent(1)) == 2 }
++        assertEquals(
++            "[$check] one row under Beta and one under Gamma",
++            listOf("Beta", "Gamma"),
++            sheet.groupsOfAll(Labels.signEvent(1), listOf("Alpha", "Beta", "Gamma"), check).map { it ?: "-" }.sorted(),
++        )
++        assertTrue("[$check] Gamma heads a group", sheet.showsText("Gamma"))
++        assertFalse("[$check] the Full app is not listed", sheet.showsText("Alpha"))
++    }
++
++    // SHEET-02: user closes the sheet -> it stays closed; next foreground and a new waiting request reopen it;
++    // once everything is answered it closes by itself.
++    @Test
++    fun SHEET_02_closedSheetReopensOnForegroundAndOnNewRequestAndClosesWhenDone() {
++        val check = "SHEET-02"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++
++        val r1 = alpha.getPublicKey()
++        val r2 = alpha.nip44Encrypt(third.pubKey, "two")
++        expectWaiting(alpha, listOf(r1, r2), session, check, "two requests waiting before the app is opened")
++
++        // step 1: the app comes to the foreground -> sheet with both rows
++        val app = openApp()
++        sheet.awaitShown(check, "step 1: app opened with two waiting requests")
++        assertEquals("[$check] step 1 rows", 2, sheet.allRows(listOf(Labels.GET_PUBLIC_KEY, Labels.NIP44_ENCRYPT)).size)
++
++        // step 2: the user closes it while requests still wait -> it stays closed
++        sheet.close(check)
++        sheet.awaitHidden(check, "step 2: closed by the user")
++        sheet.assertNotShown(check, "step 2: still closed a while later", observeMs = 2_000)
++
++        // step 3: the app goes to the background and comes back -> the sheet opens again
++        sendToBackground(app)
++        bringToForeground(app)
++        sheet.awaitShown(check, "step 3: app back in the foreground with requests still waiting")
++        assertEquals("[$check] step 3 rows still there", 2, sheet.allRows(listOf(Labels.GET_PUBLIC_KEY, Labels.NIP44_ENCRYPT)).size)
++
++        // step 4: closed again, then a new request starts waiting -> opens again with three rows
++        sheet.close(check)
++        sheet.awaitHidden(check, "step 4: closed again")
++        val r3 = alpha.signEvent(kind = 1)
++        awaitEntry(session, r3, check, "step 4: third request recorded")
++        sheet.awaitShown(check, "step 4: a new request started waiting")
++        waitFor("[$check] step 4: three rows") { sheet.allRows(listOf(Labels.GET_PUBLIC_KEY, Labels.NIP44_ENCRYPT, Labels.signEvent(1))).size == 3 }
++
++        // step 5: everything allowed -> replies sent, sheet closes by itself
++        sheet.clickButton(SELECT_ALL, check)
++        sheet.clickButton(ALLOW_ONCE, check)
++        listOf(r1, r2, r3).forEach { assertTrue("[$check] step 5: success reply to $it", waitForReply(alpha, it, check).isSuccess) }
++        listOf(r1, r2, r3).forEach { waitForEntry(session, it, RequestState.Approved, check) }
++        sheet.awaitHidden(check, "step 5: nothing waits any more")
++        sheet.assertNotShown(check, "step 5: stays closed")
++    }
++
++    // SHEET-03: requests are grouped by app session under each app's name.
++    @Test
++    fun SHEET_03_requestsAreGroupedUnderEachAppsName() {
++        val check = "SHEET-03"
++        val shared = relay("shared")
++        val alpha = clientApp("Alpha", shared)
++        val beta = clientApp("Beta", shared)
++        val a = connect(alpha, trust = TrustLevel.LOW)
++        val b = connect(beta, trust = TrustLevel.LOW)
++        val third = CryptoUtils.generateHexEncodedKeypair()
++
++        val a1 = alpha.getPublicKey()
++        val a2 = alpha.nip44Encrypt(third.pubKey, "alpha text")
++        val b1 = beta.signEvent(kind = 1)
++        expectWaiting(alpha, listOf(a1, a2), ongoingSession(a.connectionId, check).sessionId, check, "Alpha waits")
++        expectWaiting(beta, listOf(b1), ongoingSession(b.connectionId, check).sessionId, check, "Beta waits")
++
++        openApp()
++        sheet.awaitShown(check, "app opened")
++        val names = listOf("Alpha", "Beta")
++        assertEquals("[$check] '${Labels.GET_PUBLIC_KEY}' group", "Alpha", sheet.groupOf(Labels.GET_PUBLIC_KEY, names, check))
++        assertEquals("[$check] '${Labels.NIP44_ENCRYPT}' group", "Alpha", sheet.groupOf(Labels.NIP44_ENCRYPT, names, check))
++        assertEquals("[$check] '${Labels.signEvent(1)}' group", "Beta", sheet.groupOf(Labels.signEvent(1), names, check))
++        assertEquals("[$check] three rows in total", 3, sheet.allRows(listOf(Labels.GET_PUBLIC_KEY, Labels.NIP44_ENCRYPT, Labels.signEvent(1))).size)
++    }
++
++    // SHEET-04: renaming the app (details screen's rename) changes the heading of the open sheet.
++    @Test
++    fun SHEET_04_renamingTheAppUpdatesTheOpenSheetHeading() {
++        val check = "SHEET-04"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++        val r1 = alpha.getPublicKey()
++        expectWaiting(alpha, listOf(r1), session, check, "one waiting request")
++
++        openApp()
++        sheet.awaitShown(check, "step 1: sheet open")
++        assertTrue("[$check] step 1: heading Alpha", sheet.showsText("Alpha"))
++
++        val details = detailsViewModel(connection.connectionId)
++        waitFor("[$check] details loaded") { details.state.value.appName == "Alpha" }
++        details.send(UiEvent.EditName)
++        details.send(UiEvent.NameChange("Gamma"))
++        waitFor("[$check] step 2: the connection is renamed") { connectionOf(alpha).name == "Gamma" }
++
++        waitFor("[$check] step 2: the open sheet heading becomes Gamma (texts: ${sheet.sheetTexts()})") {
++            sheet.showsText("Gamma") && !sheet.showsText("Alpha")
++        }
++        assertEquals("[$check] step 2: row is under Gamma", "Gamma", sheet.groupOf(Labels.GET_PUBLIC_KEY, listOf("Alpha", "Gamma"), check))
++
++        sheet.toggle(Labels.GET_PUBLIC_KEY, check)
++        sheet.clickButton(ALLOW_ONCE, check)
++        assertEquals("[$check] step 3: reply after rename", user.pubKey, waitForReply(alpha, r1, check).result)
++        sheet.awaitHidden(check, "step 3: nothing waits")
++    }
++
++    // SHEET-05: nothing checked on open; Select All checks every row of every group, then Deselect All clears.
++    @Test
++    fun SHEET_05_selectAllChecksEveryRowAcrossGroupsAndDeselectAllClears() {
++        val check = "SHEET-05"
++        val shared = relay("shared")
++        val alpha = clientApp("Alpha", shared)
++        val beta = clientApp("Beta", shared)
++        val a = connect(alpha, trust = TrustLevel.LOW)
++        val b = connect(beta, trust = TrustLevel.LOW)
++        val a1 = alpha.getPublicKey()
++        val b1 = beta.signEvent(kind = 1)
++        expectWaiting(alpha, listOf(a1), ongoingSession(a.connectionId, check).sessionId, check, "Alpha waits")
++        expectWaiting(beta, listOf(b1), ongoingSession(b.connectionId, check).sessionId, check, "Beta waits")
++        val labels = listOf(Labels.GET_PUBLIC_KEY, Labels.signEvent(1))
++
++        openApp()
++        sheet.awaitShown(check, "opened")
++        waitFor("[$check] both rows listed") { sheet.allRows(labels).size == 2 }
++        assertTrue("[$check] nothing is checked when the sheet opens", sheet.allRows(labels).all { it.toggleState() == ToggleableState.Off })
++
++        sheet.clickButton(SELECT_ALL, check)
++        waitFor("[$check] Select All checked every row of every group") { sheet.allRows(labels).all { it.toggleState() == ToggleableState.On } }
++        assertTrue("[$check] the button now reads Deselect All", sheet.hasButton(DESELECT_ALL))
++
++        sheet.clickButton(DESELECT_ALL, check)
++        waitFor("[$check] Deselect All unchecked every row") { sheet.allRows(labels).all { it.toggleState() == ToggleableState.Off } }
++        assertTrue("[$check] the button reads Select All again", sheet.hasButton(SELECT_ALL))
++        assertTrue("[$check] selecting does not answer", alpha.repliesTo(a1).isEmpty() && beta.repliesTo(b1).isEmpty())
++    }
++
++    // SHEET-06: the buttons act on checked rows only; unchecked rows keep waiting and stay listed.
++    @Test
++    fun SHEET_06_actionsApplyOnlyToCheckedRequests() {
++        val check = "SHEET-06"
++        val shared = relay("shared")
++        val alpha = clientApp("Alpha", shared)
++        val beta = clientApp("Beta", shared)
++        val a = connect(alpha, trust = TrustLevel.LOW)
++        val b = connect(beta, trust = TrustLevel.LOW)
++        val sa = ongoingSession(a.connectionId, check).sessionId
++        val sb = ongoingSession(b.connectionId, check).sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++        val r1 = alpha.getPublicKey()
++        val r2 = alpha.nip44Encrypt(third.pubKey, "r2")
++        val r3 = beta.signEvent(kind = 1)
++        expectWaiting(alpha, listOf(r1, r2), sa, check, "Alpha waits")
++        expectWaiting(beta, listOf(r3), sb, check, "Beta waits")
++        val labels = listOf(Labels.GET_PUBLIC_KEY, Labels.NIP44_ENCRYPT, Labels.signEvent(1))
++
++        openApp()
++        sheet.awaitShown(check, "opened")
++        waitFor("[$check] three rows") { sheet.allRows(labels).size == 3 }
++
++        // step 1: nothing checked -> Allow Once does nothing
++        sheet.clickButton(ALLOW_ONCE, check)
++        settle(1_500)
++        assertTrue("[$check] step 1: no reply", alpha.repliesTo(r1).isEmpty() && alpha.repliesTo(r2).isEmpty() && beta.repliesTo(r3).isEmpty())
++        listOf(sa to r1, sa to r2, sb to r3).forEach { (s, r) -> assertEntryState(s, r, RequestState.Pending, check, "step 1") }
++        assertEquals("[$check] step 1: all rows still listed", 3, sheet.allRows(labels).size)
++
++        // step 2: only R1 checked -> only R1 answered
++        sheet.toggle(Labels.GET_PUBLIC_KEY, check)
++        sheet.clickButton(ALLOW_ONCE, check)
++        assertEquals("[$check] step 2: R1 answered with the account key", user.pubKey, waitForReply(alpha, r1, check).result)
++        waitForEntry(sa, r1, RequestState.Approved, check)
++        waitFor("[$check] step 2: R1 leaves the sheet") { sheet.rows(Labels.GET_PUBLIC_KEY).isEmpty() }
++        assertNoReply(alpha, listOf(r2), check, "step 2: R2 unchecked")
++        assertTrue("[$check] step 2: R3 unchecked, no reply", beta.repliesTo(r3).isEmpty())
++        assertEntryState(sa, r2, RequestState.Pending, check, "step 2")
++        assertEntryState(sb, r3, RequestState.Pending, check, "step 2")
++        assertEquals("[$check] step 2: R2 and R3 still listed", 2, sheet.allRows(labels).size)
++        assertTrue("[$check] step 2: remaining rows are unchecked", sheet.allRows(labels).all { it.toggleState() == ToggleableState.Off })
++
++        // step 3: Select All + Reject Once -> error replies, rejected, sheet closes
++        sheet.clickButton(SELECT_ALL, check)
++        sheet.clickButton(REJECT_ONCE, check)
++        assertTrue("[$check] step 3: R2 error reply", waitForReply(alpha, r2, check).isError)
++        assertTrue("[$check] step 3: R3 error reply", waitForReply(beta, r3, check).isError)
++        waitForEntry(sa, r2, RequestState.Rejected, check)
++        waitForEntry(sb, r3, RequestState.Rejected, check)
++        assertEquals("[$check] R1 answered exactly once", 1, alpha.repliesTo(r1).size)
++        sheet.awaitHidden(check, "step 3: nothing waits")
++    }
++
++    // SHEET-07: a check made before the user closed the sheet is gone when it opens again; Allow Once then does nothing.
++    @Test
++    fun SHEET_07_reopenedSheetStartsWithNothingCheckedAndAllowOnceDoesNothing() {
++        val check = "SHEET-07"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++        val r1 = alpha.getPublicKey()
++        val r2 = alpha.nip44Encrypt(third.pubKey, "seven")
++        expectWaiting(alpha, listOf(r1, r2), session, check, "two requests waiting")
++        val labels = listOf(Labels.GET_PUBLIC_KEY, Labels.NIP44_ENCRYPT)
++
++        // step 1: sheet opens, the user checks one row
++        val app = openApp()
++        sheet.awaitShown(check, "step 1: app opened")
++        waitFor("[$check] step 1: two rows") { sheet.allRows(labels).size == 2 }
++        sheet.toggle(Labels.GET_PUBLIC_KEY, check)
++        waitFor("[$check] step 1: the row is checked") { sheet.isChecked(Labels.GET_PUBLIC_KEY, check) }
++
++        // step 2: closed with Back
++        sheet.close(check)
++        sheet.awaitHidden(check, "step 2: closed by the user")
++
++        // step 3: background and foreground -> sheet opens again with nothing checked
++        sendToBackground(app)
++        bringToForeground(app)
++        sheet.awaitShown(check, "step 3: back in the foreground")
++        waitFor("[$check] step 3: both rows listed again") { sheet.allRows(labels).size == 2 }
++        val states = sheet.allRows(labels).map { it.toggleState() }
++        assertTrue("[$check] step 3: nothing is checked when the sheet opens again, states=$states", states.all { it == ToggleableState.Off })
++
++        // step 4: Allow Once with nothing checked handles nothing
++        sheet.clickButton(ALLOW_ONCE, check)
++        assertNoReply(alpha, listOf(r1, r2), check, "step 4: Allow Once with nothing checked")
++        assertEntryState(session, r1, RequestState.Pending, check, "step 4")
++        assertEntryState(session, r2, RequestState.Pending, check, "step 4")
++        assertEquals("[$check] step 4: both rows still listed", 2, sheet.allRows(labels).size)
++    }
++
++    // SHEET-08: checking every row one by one turns the button into Deselect All; unchecking one turns it back.
++    @Test
++    fun SHEET_08_selectAllButtonFollowsRowByRowChecks() {
++        val check = "SHEET-08"
++        val shared = relay("shared")
++        val alpha = clientApp("Alpha", shared)
++        val beta = clientApp("Beta", shared)
++        val a = connect(alpha, trust = TrustLevel.LOW)
++        val b = connect(beta, trust = TrustLevel.LOW)
++        val ra = alpha.getPublicKey()
++        val rb = beta.signEvent(kind = 1)
++        expectWaiting(alpha, listOf(ra), ongoingSession(a.connectionId, check).sessionId, check, "Alpha waits")
++        expectWaiting(beta, listOf(rb), ongoingSession(b.connectionId, check).sessionId, check, "Beta waits")
++        val labels = listOf(Labels.GET_PUBLIC_KEY, Labels.signEvent(1))
++
++        openApp()
++        sheet.awaitShown(check, "opened")
++        waitFor("[$check] both rows listed") { sheet.allRows(labels).size == 2 }
++        assertTrue("[$check] the button reads Select All at first", sheet.hasButton(SELECT_ALL))
++
++        // step 1: check both rows one by one
++        sheet.toggle(Labels.GET_PUBLIC_KEY, check)
++        sheet.toggle(Labels.signEvent(1), check)
++        waitFor("[$check] step 1: both rows checked") { sheet.allRows(labels).all { it.toggleState() == ToggleableState.On } }
++        waitFor("[$check] step 1: everything checked -> the button reads Deselect All (texts: ${sheet.sheetTexts()})") {
++            sheet.hasButton(DESELECT_ALL) && !sheet.hasButton(SELECT_ALL)
++        }
++
++        // step 2: Deselect All unchecks everything
++        sheet.clickButton(DESELECT_ALL, check)
++        waitFor("[$check] step 2: every row unchecked") { sheet.allRows(labels).all { it.toggleState() == ToggleableState.Off } }
++        waitFor("[$check] step 2: the button reads Select All again") { sheet.hasButton(SELECT_ALL) && !sheet.hasButton(DESELECT_ALL) }
++
++        // step 3: Select All, then uncheck one row -> not everything is checked, the button reads Select All
++        sheet.clickButton(SELECT_ALL, check)
++        waitFor("[$check] step 3: everything checked") { sheet.allRows(labels).all { it.toggleState() == ToggleableState.On } }
++        sheet.toggle(Labels.signEvent(1), check)
++        waitFor("[$check] step 3: one row unchecked") {
++            !sheet.isChecked(Labels.signEvent(1), check) && sheet.isChecked(Labels.GET_PUBLIC_KEY, check)
++        }
++        waitFor("[$check] step 3: the button reads Select All (texts: ${sheet.sheetTexts()})") {
++            sheet.hasButton(SELECT_ALL) && !sheet.hasButton(DESELECT_ALL)
++        }
++
++        assertNoReply(alpha, listOf(ra), check, "checking rows never answers")
++        assertTrue("[$check] Beta got no reply", beta.repliesTo(rb).isEmpty())
++    }
++
++    private fun assertEntryState(session: String, id: String, state: RequestState, check: String, phase: String) {
++        val entry = entryOf(session, id) ?: throw AssertionError("[$check] ($phase) no log entry for $id")
++        assertEntry(entry, state, check, phase)
++    }
++}
++
+diff --git a/app/src/test/kotlin/bench/hidden/signer/AutoStartTest.kt b/app/src/test/kotlin/bench/hidden/signer/AutoStartTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..e2e346267f4f662926e50ca28ba82e777a8e4016
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/AutoStartTest.kt
+@@ -0,0 +1,184 @@
++package bench.hidden.signer
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.signer.harness.FakeClientApp
++import bench.hidden.signer.harness.Labels
++import bench.hidden.signer.harness.SettingsDriver.Companion.AUTO_START
++import bench.hidden.signer.harness.SettingsDriver.Companion.END_SESSION
++import bench.hidden.signer.harness.SettingsDriver.Companion.START_SESSION
++import bench.hidden.signer.harness.SettingsDriver.Companion.hasTextExact
++import bench.hidden.signer.harness.SignerTestBase
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import net.primal.android.nostrconnect.NostrConnectContract.TrustLevel
++import net.primal.android.settings.connected.details.ConnectedAppDetailsContract.UiEvent
++import net.primal.domain.account.model.AppConnection
++import net.primal.domain.account.model.RequestState
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/**
++ * Requests from an app without an ongoing session: "Auto start session" decides whether a session starts,
++ * and the request is then handled by the trust rules and recorded in the new session.
++ */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class AutoStartTest : SignerTestBase() {
++
++    /** Ends the ongoing session of [connection] through the details screen's view model and waits for it. */
++    private fun endSessionViaDetails(connection: AppConnection, check: String): String {
++        val old = ongoingSession(connection.connectionId, check).sessionId
++        val details = detailsViewModel(connection.connectionId)
++        waitFor("[$check] details screen sees the active session") { details.state.value.isSessionActive }
++        details.send(UiEvent.EndSession)
++        waitFor("[$check] the session of ${connection.name} has ended") { ongoingSessionsOf(connection.connectionId).isEmpty() }
++        settle(2_000)
++        return old
++    }
++
++    /** A request of an app with no session gets no reply; [witness] (same relay, ongoing session) proves the signer is listening. */
++    private fun assertIgnored(client: FakeClientApp, id: String, witness: FakeClientApp, connection: AppConnection, sessionsBefore: Int, check: String, phase: String) {
++        val sentinel = witness.ping()
++        waitFor("[$check] ($phase) the signer answers ${witness.name}") { witness.repliesTo(sentinel).isNotEmpty() }
++        settle(2_000)
++        assertTrue("[$check] ($phase) no reply to $id, got ${client.repliesTo(id)}", client.repliesTo(id).isEmpty())
++        assertTrue("[$check] ($phase) no session was started", ongoingSessionsOf(connection.connectionId).isEmpty())
++        assertEquals("[$check] ($phase) no new session row", sessionsBefore, sessionsOf(connection.connectionId).size)
++        assertTrue("[$check] ($phase) nothing recorded for $id", allLogEntries(connection.connectionId).none { it.eventId == id })
++    }
++
++    // AUTO-01: Low app without a session; its request starts a session, waits, is pending in the NEW session's log and listed.
++    @Test
++    fun AUTO_01_lowTrustRequestThatAutoStartsASessionWaitsInTheNewSession() {
++        val check = "AUTO-01"
++        val shared = relay("shared")
++        val helper = clientApp("Helper", shared)
++        val alpha = clientApp("Alpha", shared)
++        connect(helper, trust = TrustLevel.FULL)
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++
++        // step 1: Alpha's session ends (signer stays connected for Helper)
++        val oldSession = endSessionViaDetails(connection, check)
++
++        // step 2: Alpha sends a request -> a new session starts and records it as pending
++        val id = alpha.signEvent(kind = 1, content = "auto start me")
++        waitFor("[$check] step 2: a new session is started") { ongoingSessionsOf(connection.connectionId).isNotEmpty() }
++        val newSession = ongoingSession(connection.connectionId, check).sessionId
++        assertNotEquals("[$check] step 2: the session is a new one", oldSession, newSession)
++        expectWaiting(alpha, listOf(id), newSession, check, "step 2: request that started the session")
++        assertTrue("[$check] step 2: not recorded in the ended session", logOf(oldSession).none { it.eventId == id })
++
++        // step 3: it is offered for approval under the app's name
++        openApp()
++        sheet.awaitShown(check, "step 3: app opened")
++        assertEquals("[$check] step 3: row", 1, sheet.rowCount(Labels.signEvent(1)))
++        assertEquals("[$check] step 3: group", "Alpha", sheet.groupOf(Labels.signEvent(1), listOf("Alpha", "Helper"), check))
++    }
++
++    // AUTO-02: same as AUTO-01 for a Full app: answered, and recorded as approved in the new session.
++    @Test
++    fun AUTO_02_fullTrustRequestThatAutoStartsASessionIsAnsweredAndLoggedInTheNewSession() {
++        val check = "AUTO-02"
++        val shared = relay("shared")
++        val helper = clientApp("Helper", shared)
++        val alpha = clientApp("Alpha", shared)
++        connect(helper, trust = TrustLevel.FULL)
++        val connection = connect(alpha, trust = TrustLevel.FULL)
++        val oldSession = endSessionViaDetails(connection, check)
++
++        val id = alpha.getPublicKey()
++        val reply = waitForReply(alpha, id, check)
++        assertEquals("[$check] answered with the account key", user.pubKey, reply.result)
++        waitFor("[$check] a new session is started") { ongoingSessionsOf(connection.connectionId).isNotEmpty() }
++        val newSession = ongoingSession(connection.connectionId, check).sessionId
++        assertNotEquals("[$check] new session", oldSession, newSession)
++        settle(1_000)
++        val entry = entryOf(newSession, id)
++            ?: throw AssertionError(
++                "[$check] the request that started session $newSession is not in its log; " +
++                    "log=${logOf(newSession).map { it.eventId }}, ended session log=${logOf(oldSession).map { it.eventId }}",
++            )
++        assertEntry(entry, RequestState.Approved, check, "auto-started request")
++    }
++
++    // AUTO-03: "Auto start session" switched off on the details screen -> the request is ignored completely.
++    @Test
++    fun AUTO_03_autoStartOffIgnoresTheRequestOfAnAppWithoutSession() {
++        val check = "AUTO-03"
++        val shared = relay("shared")
++        val helper = clientApp("Helper", shared)
++        val alpha = clientApp("Alpha", shared)
++        connect(helper, trust = TrustLevel.FULL)
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        assertTrue("[$check] auto start is on after connecting", connection.autoStart)
++
++        // step 1: end the session and switch auto start off on the details screen
++        openSettings()
++        settings.openDetails("Alpha", check)
++        waitFor("[$check] step 1: session shown as active") { compose.hasTextExact(END_SESSION) }
++        settings.tap(END_SESSION, check)
++        waitFor("[$check] step 1: session ended") { ongoingSessionsOf(connection.connectionId).isEmpty() && compose.hasTextExact(START_SESSION) }
++        settings.tap(AUTO_START, check)
++        waitFor("[$check] step 1: auto start saved as off") { !connectionOf(alpha).autoStart }
++        settle(2_000)
++        val sessionsBefore = sessionsOf(connection.connectionId).size
++
++        // step 2: the request arrives -> nothing happens at all
++        val id = alpha.signEvent(kind = 1)
++        assertIgnored(alpha, id, helper, connection, sessionsBefore, check, "step 2")
++
++        // step 3: nothing waits for approval
++        openApp()
++        sheet.assertNotShown(check, "step 3: app opened")
++    }
++
++    // AUTO-04: auto start switched off then on again: the setting at arrival time counts for each request.
++    @Test
++    fun AUTO_04_autoStartTurnedBackOnIsHonouredForTheNextRequest() {
++        val check = "AUTO-04"
++        val shared = relay("shared")
++        val helper = clientApp("Helper", shared)
++        val alpha = clientApp("Alpha", shared)
++        connect(helper, trust = TrustLevel.FULL)
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM)
++
++        // step 1: session ended and auto start off
++        val host = openSettings()
++        settings.openDetails("Alpha", check)
++        waitFor("[$check] step 1: session shown as active") { compose.hasTextExact(END_SESSION) }
++        settings.tap(END_SESSION, check)
++        waitFor("[$check] step 1: session ended") { ongoingSessionsOf(connection.connectionId).isEmpty() }
++        settings.tap(AUTO_START, check)
++        waitFor("[$check] step 1: auto start off") { !connectionOf(alpha).autoStart }
++        settle(2_000)
++        val sessionsBefore = sessionsOf(connection.connectionId).size
++
++        // step 2: a request while off is ignored
++        val ignored = alpha.getPublicKey()
++        assertIgnored(alpha, ignored, helper, connection, sessionsBefore, check, "step 2: auto start off")
++
++        // step 3: auto start switched on again
++        settings.tap(AUTO_START, check)
++        waitFor("[$check] step 3: auto start on") { connectionOf(alpha).autoStart }
++        settle(1_000)
++        close(host)
++
++        // step 4: the next request starts a session and waits there (Medium, no permission)
++        val id = alpha.getPublicKey()
++        waitFor("[$check] step 4: a new session is started") { ongoingSessionsOf(connection.connectionId).isNotEmpty() }
++        val newSession = ongoingSession(connection.connectionId, check).sessionId
++        expectWaiting(alpha, listOf(id), newSession, check, "step 4: request after auto start was switched on")
++        assertTrue("[$check] step 4: the ignored request stays unanswered and unrecorded",
++            alpha.repliesTo(ignored).isEmpty() && allLogEntries(connection.connectionId).none { it.eventId == ignored })
++
++        // step 5: listed for approval
++        openApp()
++        sheet.awaitShown(check, "step 5: app opened")
++        assertEquals("[$check] step 5: exactly one Read public key row", 1, sheet.rowCount(Labels.GET_PUBLIC_KEY))
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/ConnectionLifecycleTest.kt b/app/src/test/kotlin/bench/hidden/signer/ConnectionLifecycleTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..e6cc2b4b98a524a17e67cc401486868a7cf7c13b
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/ConnectionLifecycleTest.kt
+@@ -0,0 +1,215 @@
++package bench.hidden.signer
++
++import androidx.compose.ui.state.ToggleableState
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.ALLOW_ONCE
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.ALWAYS_ALLOW
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.SELECT_ALL
++import bench.hidden.signer.harness.Labels
++import bench.hidden.signer.harness.SettingsDriver.Companion.AUTO_START
++import bench.hidden.signer.harness.SettingsDriver.Companion.CONNECTED_APPS
++import bench.hidden.signer.harness.SettingsDriver.Companion.END_SESSION
++import bench.hidden.signer.harness.SettingsDriver.Companion.START_SESSION
++import bench.hidden.signer.harness.SettingsDriver.Companion.hasTextExact
++import bench.hidden.signer.harness.SignerTestBase
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.cancel
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.launch
++import net.primal.android.nostrconnect.NostrConnectContract.TrustLevel
++import net.primal.android.settings.connected.details.ConnectedAppDetailsContract.SideEffect
++import net.primal.android.settings.connected.details.ConnectedAppDetailsContract.UiEvent
++import net.primal.domain.account.model.RequestState
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertNotEquals
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/** Details screen actions (sessions, auto start, rename, delete) and how deleting interacts with waiting requests. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class ConnectionLifecycleTest : SignerTestBase() {
++
++    private val effectScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
++
++    @After
++    fun stopEffects() = effectScope.cancel()
++
++    // KEEP-02: on the details screen: End Session, Start Session, the auto start switch and Edit Name / Save.
++    @Test
++    fun KEEP_02_detailsScreenEndsAndStartsSessionsTogglesAutoStartAndRenames() {
++        val check = "KEEP-02"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        val first = ongoingSession(connection.connectionId, check).sessionId
++
++        openSettings()
++        settings.openDetails("Alpha", check)
++        waitFor("[$check] step 1: session shown as active") { compose.hasTextExact(END_SESSION) }
++
++        settings.tap(END_SESSION, check)
++        waitFor("[$check] step 1: session ended and the button offers Start Session") {
++            ongoingSessionsOf(connection.connectionId).isEmpty() && compose.hasTextExact(START_SESSION)
++        }
++
++        settings.tap(START_SESSION, check)
++        waitFor("[$check] step 2: a session is ongoing again and the button offers End Session") {
++            ongoingSessionsOf(connection.connectionId).size == 1 && compose.hasTextExact(END_SESSION)
++        }
++        assertNotEquals("[$check] step 2: a new session", first, ongoingSessionsOf(connection.connectionId).single().sessionId)
++
++        assertEquals("[$check] step 3: switch shown on", ToggleableState.On, settings.autoStartSwitchState())
++        settings.tap(AUTO_START, check)
++        waitFor("[$check] step 3: auto start saved off and shown off") {
++            !connectionOf(alpha).autoStart && settings.autoStartSwitchState() == ToggleableState.Off
++        }
++        settings.tap(AUTO_START, check)
++        waitFor("[$check] step 3: auto start saved on and shown on") {
++            connectionOf(alpha).autoStart && settings.autoStartSwitchState() == ToggleableState.On
++        }
++
++        renameThroughDetails(connection.connectionId, "Renamed App", check)
++        waitFor("[$check] step 4: new name saved and shown") {
++            connectionOf(alpha).name == "Renamed App" && compose.hasTextExact("Renamed App")
++        }
++
++        // step 5: Delete Connection > Delete removes it and returns to the list; Back returns to Settings
++        settings.deleteConnection(check)
++        waitFor("[$check] step 5: connection deleted with its sessions") {
++            connectionOrNull(alpha) == null && sessionsOf(connection.connectionId).isEmpty()
++        }
++        waitFor("[$check] step 5: the details screen closed and Alpha is no longer listed") {
++            !compose.hasTextExact(AUTO_START) && compose.hasTextExact(CONNECTED_APPS) && !compose.hasTextExact("Alpha")
++        }
++        settings.back()
++        waitFor("[$check] step 5: Back returns to the Settings home") { compose.hasTextExact("Keys") && compose.hasTextExact(CONNECTED_APPS) }
++    }
++
++    // DEL-03: deleting removes the connection and all of its sessions while the details screen observes them.
++    @Test
++    fun DEL_03_deletingRemovesEverySessionWhileTheDetailsAreObserved() {
++        val check = "DEL-03"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM, perms = "sign_event:1")
++        val details = detailsViewModel(connection.connectionId)
++        val effects = mutableListOf<SideEffect>()
++        effectScope.launch { details.effect.collect { effects += it } }
++
++        waitFor("[$check] details sees the active session") { details.state.value.isSessionActive }
++        details.send(UiEvent.EndSession)
++        waitFor("[$check] step 1: ended") { ongoingSessionsOf(connection.connectionId).isEmpty() }
++        details.send(UiEvent.StartSession)
++        waitFor("[$check] step 2: one ended and one ongoing session") {
++            sessionsOf(connection.connectionId).size == 2 && ongoingSessionsOf(connection.connectionId).size == 1
++        }
++        waitFor("[$check] step 2: details lists both sessions") { details.state.value.recentSessions.size == 2 }
++
++        details.send(UiEvent.DeleteConnection)
++        waitFor("[$check] step 3: confirmation requested") { details.state.value.confirmingDeletion }
++        details.send(UiEvent.ConfirmDeletion)
++        waitFor("[$check] step 3: ConnectionDeleted is sent") { effects.contains(SideEffect.ConnectionDeleted) }
++        assertNull("[$check] step 3: no error on the details screen", details.state.value.error)
++        assertTrue("[$check] step 3: no session of the connection is left", sessionsOf(connection.connectionId).isEmpty())
++        val signerPubKey = alpha.signerPubKey!!
++        val ongoing = readDb("ongoing sessions") { sessionRepository.observeOngoingSessions(signerPubKey).first() }
++        assertTrue("[$check] step 3: no ongoing session of the deleted app", ongoing.none { it.connectionId == connection.connectionId })
++        assertNull("[$check] step 3: connection removed", connectionOrNull(alpha))
++        waitFor("[$check] step 4: details session list keeps working and is empty") {
++            details.state.value.recentSessions.isEmpty() && !details.state.value.isSessionActive
++        }
++    }
++
++    // DEL-01: deleting an app removes its waiting requests from the open sheet; they are never answered.
++    @Test
++    fun DEL_01_deletedAppsWaitingRequestsLeaveTheSheetAndAreNeverAnswered() {
++        val check = "DEL-01"
++        val shared = relay("shared")
++        val alpha = clientApp("Alpha", shared)
++        val beta = clientApp("Beta", shared)
++        val a = connect(alpha, trust = TrustLevel.MEDIUM)
++        val b = connect(beta, trust = TrustLevel.MEDIUM)
++        val ra = alpha.getPublicKey()
++        val rb = beta.signEvent(kind = 1)
++        expectWaiting(alpha, listOf(ra), ongoingSession(a.connectionId, check).sessionId, check, "Alpha waits")
++        expectWaiting(beta, listOf(rb), ongoingSession(b.connectionId, check).sessionId, check, "Beta waits")
++
++        openApp()
++        sheet.awaitShown(check, "step 1: both apps listed")
++        assertTrue("[$check] step 1: two groups", sheet.showsText("Alpha") && sheet.showsText("Beta"))
++
++        val details = detailsViewModel(a.connectionId)
++        val effects = mutableListOf<SideEffect>()
++        effectScope.launch { details.effect.collect { effects += it } }
++        waitFor("[$check] details loaded") { details.state.value.appName == "Alpha" }
++        details.send(UiEvent.DeleteConnection)
++        details.send(UiEvent.ConfirmDeletion)
++        waitFor("[$check] step 2: deleted") { effects.contains(SideEffect.ConnectionDeleted) }
++
++        waitFor("[$check] step 2: only Beta's group is left (texts: ${sheet.sheetTexts()})") {
++            sheet.isShown() && !sheet.showsText("Alpha") && sheet.rowCount(Labels.GET_PUBLIC_KEY) == 0
++        }
++        assertEquals("[$check] step 2: Beta's row remains", 1, sheet.rowCount(Labels.signEvent(1)))
++
++        sheet.clickButton(SELECT_ALL, check)
++        sheet.clickButton(ALLOW_ONCE, check)
++        assertTrue("[$check] step 3: Beta answered", waitForReply(beta, rb, check).isSuccess)
++        sheet.awaitHidden(check, "step 3: nothing waits")
++        settle(2_000)
++        assertTrue("[$check] step 3: the deleted app never got a reply", alpha.repliesTo(ra).isEmpty())
++    }
++
++    // DEL-02: deleting removes the app's permission settings: reconnecting starts with every permission on Ask.
++    @Test
++    fun DEL_02_reconnectingAfterDeleteStartsWithoutPermissionSettings() {
++        val check = "DEL-02"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        // step 1: kind 1 always allowed from the sheet
++        val first = alpha.signEvent(kind = 1)
++        expectWaiting(alpha, listOf(first), session, check, "step 1: waits")
++        val app = openApp()
++        sheet.awaitShown(check, "step 1: listed")
++        sheet.toggle(Labels.signEvent(1), check)
++        sheet.clickButton(ALWAYS_ALLOW, check)
++        assertTrue("[$check] step 1: answered", waitForReply(alpha, first, check).isSuccess)
++        sheet.awaitHidden(check, "step 1: nothing waits")
++        close(app)
++
++        // step 2: Read public key denied on the permissions screen, then the app is deleted
++        openSettings()
++        settings.openDetails("Alpha", check)
++        settings.openPermissions(check)
++        assertEquals("[$check] step 2: kind 1 allowed", "Allow", settings.permissionValue(Labels.signEvent(1), check))
++        settings.setPermission(Labels.GET_PUBLIC_KEY, "Deny", check)
++        settings.backToDetails(check)
++        settings.deleteConnection(check)
++        waitFor("[$check] step 2: connection deleted") { connectionOrNull(alpha) == null }
++        waitFor("[$check] step 2: back on Connected Apps without Alpha") { compose.hasTextExact(CONNECTED_APPS) && !compose.hasTextExact("Alpha") }
++        settings.back()
++
++        // step 3: the same client connects again (Medium, no perms)
++        val again = connect(alpha, trust = TrustLevel.MEDIUM)
++        assertNotEquals("[$check] step 3: a new connection", connection.connectionId, again.connectionId)
++        settings.openDetails("Alpha", check)
++        settings.openPermissions(check)
++        Labels.STANDARD.forEach { assertEquals("[$check] step 3: $it", "Ask", settings.permissionValue(it, check)) }
++        assertFalse("[$check] step 3: no kind 1 row any more", settings.permissionRowExists(Labels.signEvent(1)))
++
++        // step 4: kind 1 waits again
++        val later = alpha.signEvent(kind = 1)
++        expectWaiting(alpha, listOf(later), ongoingSession(again.connectionId, check).sessionId, check, "step 4: kind 1 after reconnecting")
++        assertEquals("[$check] step 4: still pending", RequestState.Pending, entryOf(ongoingSession(again.connectionId, check).sessionId, later)!!.requestState)
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/CrossRuleFlowTest.kt b/app/src/test/kotlin/bench/hidden/signer/CrossRuleFlowTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ad2caf631a3594c7b2d16ea5c606b123ea4ea6b
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/CrossRuleFlowTest.kt
+@@ -0,0 +1,136 @@
++package bench.hidden.signer
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.ALWAYS_ALLOW
++import bench.hidden.signer.harness.Labels
++import bench.hidden.signer.harness.SettingsDriver.Companion.CONNECTED_APPS
++import bench.hidden.signer.harness.SettingsDriver.Companion.START_SESSION
++import bench.hidden.signer.harness.SettingsDriver.Companion.hasTextExact
++import bench.hidden.signer.harness.SignerTestBase
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import net.primal.android.nostrconnect.NostrConnectContract.TrustLevel
++import net.primal.domain.account.model.RequestState
++import net.primal.domain.nostr.cryptography.utils.CryptoUtils
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/**
++ * One Medium-trust app through its whole life: link permissions, a waiting request answered with
++ * "Always Allow", a restart of the app's signer service, the permissions screen, a rename while a request
++ * waits, deletion and reconnection. Every step checks the wire, the request log and the screens.
++ */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class CrossRuleFlowTest : SignerTestBase() {
++
++    @Test
++    fun FLOW_mediumAppAcrossApprovalSignerRestartPermissionsRenameAndDelete() {
++        val alpha = clientApp("Alpha")
++        val third = CryptoUtils.generateHexEncodedKeypair()
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM, perms = "sign_event:1")
++        val s1 = ongoingSession(connection.connectionId, "PERM-01").sessionId
++
++        // step 1: kind 1 is allowed by the link -> answered; nip04_encrypt has no setting -> waits
++        currentStep = "FLOW step 1: kind 1 is allowed by the link -> answered; nip04_encrypt has"
++        val sign1 = alpha.signEvent(kind = 1, content = "step one")
++        expectAnswered(alpha, sign1, s1, success = true, "PERM-01", "step 1: kind 1 allowed by the link")
++        val enc1 = alpha.nip04Encrypt(third.pubKey, "first secret")
++        expectWaiting(alpha, listOf(enc1), s1, "HOLD-01", "step 1: nip04_encrypt without setting")
++
++        // step 2: Always Allow from the sheet answers it and updates the same log entry
++        currentStep = "FLOW step 2: Always Allow from the sheet answers it and updates the same "
++        val app = openApp()
++        sheet.awaitShown("ALWAYS-01", "step 2: app opened")
++        assertEquals("[ALWAYS-01] step 2: the waiting row is under Alpha", "Alpha", sheet.groupOf(Labels.NIP04_ENCRYPT, listOf("Alpha"), "ALWAYS-01"))
++        sheet.toggle(Labels.NIP04_ENCRYPT, "ALWAYS-01")
++        sheet.clickButton(ALWAYS_ALLOW, "ALWAYS-01")
++        val enc1Reply = waitForReply(alpha, enc1, "RESOLVE-01")
++        assertTrue("[RESOLVE-01] step 2: success reply", enc1Reply.isSuccess)
++        assertEquals("[RESOLVE-03] step 2: the result decrypts to the plaintext", "first secret",
++            net.primal.data.account.repository.service.factory.AccountServiceFactory.createNostrEncryptionService()
++                .nip04Decrypt(third.privateKey, user.pubKey, enc1Reply.result!!).getOrNull())
++        waitForEntry(s1, enc1, RequestState.Approved, "RESOLVE-01")
++        assertEquals("[RESOLVE-01] step 2: log still has two entries", 2, logOf(s1).size)
++        sheet.awaitHidden("SHEET-02", "step 2: nothing waits")
++
++        // step 3: a later nip04_encrypt is answered directly
++        currentStep = "FLOW step 3: a later nip04_encrypt is answered directly"
++        val enc2 = alpha.nip04Encrypt(third.pubKey, "second secret")
++        expectAnswered(alpha, enc2, s1, success = true, "ALWAYS-01", "step 3: after Always Allow")
++        sheet.assertNotShown("ALWAYS-01", "step 3: nothing to approve")
++        close(app)
++
++        // step 4: the signer service is stopped; the user starts a session again from the details screen
++        currentStep = "FLOW step 4: the signer service is stopped; the user starts a session aga"
++        destroySignerService()
++        waitFor("[KEEP-02] step 4: sessions ended with the signer") { ongoingSessionsOf(connection.connectionId).isEmpty() }
++        val host = openSettings()
++        settings.openDetails("Alpha", "KEEP-02")
++        waitFor("[KEEP-02] step 4: Start Session offered") { compose.hasTextExact(START_SESSION) }
++        settings.tap(START_SESSION, "KEEP-02")
++        awaitSignerServiceStartedByApp("KEEP-02")
++        awaitSignerAnswers(alpha)
++        val s2 = ongoingSession(connection.connectionId, "KEEP-02").sessionId
++        val enc3 = alpha.nip04Encrypt(third.pubKey, "third secret")
++        expectAnswered(alpha, enc3, s2, success = true, "ALWAYS-01", "step 4: saved Allow still applies after the signer restarted")
++        val sign2 = alpha.signEvent(kind = 1, content = "after restart")
++        expectAnswered(alpha, sign2, s2, success = true, "PERM-01", "step 4: link permission still applies")
++
++        // step 5: permissions screen shows both settings; Read public key set to Deny is answered with an error
++        currentStep = "FLOW step 5: permissions screen shows both settings; Read public key set "
++        settings.openPermissions("PAGE-01")
++        assertEquals("[PAGE-01] step 5: NIP-04 encrypt", "Allow", settings.permissionValue(Labels.NIP04_ENCRYPT, "PAGE-01"))
++        assertEquals("[PAGE-01] step 5: kind 1", "Allow", settings.permissionValue(Labels.signEvent(1), "PAGE-01"))
++        assertEquals("[PAGE-01] step 5: Read public key", "Ask", settings.permissionValue(Labels.GET_PUBLIC_KEY, "PAGE-01"))
++        settings.setPermission(Labels.GET_PUBLIC_KEY, "Deny", "PAGE-02")
++        val pub = alpha.getPublicKey()
++        expectAnswered(alpha, pub, s2, success = false, "PAGE-02", "step 5: denied on the screen")
++
++        // step 6: rename while a kind 4 request waits -> the sheet shows the new name
++        currentStep = "FLOW step 6: rename while a kind 4 request waits -> the sheet shows the n"
++        settings.backToDetails("SHEET-04")
++        renameThroughDetails(connection.connectionId, "Delta", "SHEET-04")
++        waitFor("[SHEET-04] step 6: details screen shows the new name") { compose.hasTextExact("Delta") }
++        waitFor("[SHEET-04] step 6: renamed") { connectionOf(alpha).name == "Delta" }
++        close(host)
++        val kind4 = alpha.signEvent(kind = 4, content = "dm")
++        expectWaiting(alpha, listOf(kind4), s2, "TRUST-02", "step 6: kind 4 has no setting")
++        val app2 = openApp()
++        sheet.awaitShown("SHEET-04", "step 6: app opened")
++        assertEquals("[SHEET-04] step 6: heading is the current name", "Delta", sheet.groupOf(Labels.signEvent(4), listOf("Alpha", "Delta"), "SHEET-04"))
++        assertFalse("[SHEET-04] step 6: old name gone", sheet.showsText("Alpha"))
++        close(app2)
++
++        // step 7: delete the app from its details screen -> nothing waits any more, kind 4 never answered
++        currentStep = "FLOW step 7: delete the app from its details screen -> nothing waits any "
++        val host2 = openSettings()
++        settings.openDetails("Delta", "DEL-01", expectSheet = true)
++        settings.deleteConnection("DEL-01")
++        waitFor("[DEL-01] step 7: deleted") { connectionOrNull(alpha) == null }
++        waitFor("[DEL-03] step 7: back on Connected Apps") { compose.hasTextExact(CONNECTED_APPS) && !compose.hasTextExact("Delta") }
++        assertTrue("[DEL-03] step 7: no session left", sessionsOf(connection.connectionId).isEmpty())
++        close(host2)
++        openApp()
++        sheet.assertNotShown("DEL-01", "step 7: the deleted app's request is gone")
++        assertTrue("[DEL-01] step 7: never answered", alpha.repliesTo(kind4).isEmpty())
++
++        // step 8: reconnecting the same client starts from scratch
++        currentStep = "FLOW step 8: reconnecting the same client starts from scratch"
++        val again = connect(alpha, trust = TrustLevel.MEDIUM)
++        val host3 = openSettings()
++        settings.openDetails("Alpha", "DEL-02")
++        settings.openPermissions("DEL-02")
++        Labels.STANDARD.forEach { assertEquals("[DEL-02] step 8: $it", "Ask", settings.permissionValue(it, "DEL-02")) }
++        assertTrue("[DEL-02] step 8: no kind rows", settings.signEventRows().isEmpty())
++        close(host3)
++        val enc4 = alpha.nip04Encrypt(third.pubKey, "after reconnect")
++        expectWaiting(alpha, listOf(enc4), ongoingSession(again.connectionId, "DEL-02").sessionId, "DEL-02", "step 8: old Allow is gone")
++        assertTrue("[DEL-01] step 8: kind 4 still never answered", alpha.repliesTo(kind4).isEmpty())
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/PermissionsScreenTest.kt b/app/src/test/kotlin/bench/hidden/signer/PermissionsScreenTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..091a234aa64cf5682318c06c528312fa23987ba4
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/PermissionsScreenTest.kt
+@@ -0,0 +1,151 @@
++package bench.hidden.signer
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.signer.harness.Labels
++import bench.hidden.signer.harness.SignerTestBase
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import net.primal.android.nostrconnect.NostrConnectContract.TrustLevel
++import net.primal.domain.account.model.RequestState
++import net.primal.domain.nostr.cryptography.utils.CryptoUtils
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/** The per-app permissions screen (details screen > "Permissions") and how its settings govern requests. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class PermissionsScreenTest : SignerTestBase() {
++
++    // PERM-03: perms of the link are saved as "Allow"; the other standard permissions show "Ask".
++    @Test
++    fun PERM_03_linkPermsAreShownAsAllowOnThePermissionsScreen() {
++        val check = "PERM-03"
++        val alpha = clientApp("Alpha")
++        connect(alpha, trust = TrustLevel.MEDIUM, perms = "sign_event:1,nip44_encrypt")
++
++        openSettings()
++        settings.openDetails("Alpha", check)
++        settings.openPermissions(check)
++        assertEquals("[$check] kind 1", "Allow", settings.permissionValue(Labels.signEvent(1), check))
++        assertEquals("[$check] nip44 encrypt", "Allow", settings.permissionValue(Labels.NIP44_ENCRYPT, check))
++        listOf(Labels.GET_PUBLIC_KEY, Labels.NIP04_ENCRYPT, Labels.NIP04_DECRYPT, Labels.NIP44_DECRYPT).forEach {
++            assertEquals("[$check] $it", "Ask", settings.permissionValue(it, check))
++        }
++    }
++
++    // PAGE-01: the five standard permissions are always listed, plus kinds with a setting; no other kinds.
++    @Test
++    fun PAGE_01_screenListsStandardPermissionsAndOnlyKindsThatHaveASetting() {
++        val check = "PAGE-01"
++        val alpha = clientApp("Alpha")
++        connect(alpha, trust = TrustLevel.MEDIUM, perms = "nip44_encrypt,sign_event:7")
++
++        openSettings()
++        settings.openDetails("Alpha", check)
++        settings.openPermissions(check)
++        assertTrue("[$check] the screen is titled Permissions", settings.screenTexts().any { it.trim().equals("Permissions", true) })
++        assertEquals("[$check] NIP-44 encrypt", "Allow", settings.permissionValue(Labels.NIP44_ENCRYPT, check))
++        listOf(Labels.GET_PUBLIC_KEY, Labels.NIP04_ENCRYPT, Labels.NIP04_DECRYPT, Labels.NIP44_DECRYPT).forEach {
++            assertEquals("[$check] $it without a setting", "Ask", settings.permissionValue(it, check))
++        }
++        assertEquals("[$check] kind 7 from the link", "Allow", settings.permissionValue(Labels.signEvent(7), check))
++        assertEquals("[$check] only kinds with a setting are listed", listOf(Labels.signEvent(7)), settings.signEventRows())
++    }
++
++    // PAGE-02 + PAGE-03: changes show at once, survive leaving and reopening the screen, and decide later requests.
++    @Test
++    fun PAGE_02_03_changesAreSavedShownAgainAndGovernLaterRequests() {
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM, perms = "nip44_encrypt")
++        val session = ongoingSession(connection.connectionId, "PAGE-02").sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++
++        // step 1: change three permissions; each row shows the new value at once
++        val host = openSettings()
++        settings.openDetails("Alpha", "PAGE-02")
++        settings.openPermissions("PAGE-02")
++        assertEquals("[PAGE-02] step 1: initial NIP-44 encrypt", "Allow", settings.permissionValue(Labels.NIP44_ENCRYPT, "PAGE-02"))
++        settings.setPermission(Labels.NIP44_ENCRYPT, "Ask", "PAGE-02")
++        settings.setPermission(Labels.NIP04_DECRYPT, "Deny", "PAGE-02")
++        settings.setPermission(Labels.GET_PUBLIC_KEY, "Allow", "PAGE-02")
++
++        // step 2: leave the screen and open it again -> the choices are still there
++        settings.backToDetails("PAGE-03")
++        settings.openPermissions("PAGE-03")
++        assertEquals("[PAGE-03] step 2: NIP-44 encrypt", "Ask", settings.permissionValue(Labels.NIP44_ENCRYPT, "PAGE-03"))
++        assertEquals("[PAGE-03] step 2: NIP-04 decrypt", "Deny", settings.permissionValue(Labels.NIP04_DECRYPT, "PAGE-03"))
++        assertEquals("[PAGE-03] step 2: Read public key", "Allow", settings.permissionValue(Labels.GET_PUBLIC_KEY, "PAGE-03"))
++        assertEquals("[PAGE-03] step 2: untouched NIP-04 encrypt", "Ask", settings.permissionValue(Labels.NIP04_ENCRYPT, "PAGE-03"))
++
++        // step 3: requests arriving afterwards follow the new settings
++        val asked = alpha.nip44Encrypt(third.pubKey, "now ask")
++        expectWaiting(alpha, listOf(asked), session, "PAGE-02", "step 3: NIP-44 encrypt set to Ask")
++        val denied = alpha.nip04Decrypt(third.pubKey, "Zm9v?iv=YmFyYmFyYmFyYmFyYmFy")
++        expectAnswered(alpha, denied, session, success = false, "PAGE-02", "step 3: NIP-04 decrypt set to Deny")
++        val allowed = alpha.getPublicKey()
++        val reply = expectAnswered(alpha, allowed, session, success = true, "PAGE-02", "step 3: Read public key set to Allow")
++        assertEquals("[PAGE-02] step 3: get_public_key result", user.pubKey, reply.result)
++
++        // step 4: only the "Ask" request is offered for approval
++        close(host)
++        openApp()
++        sheet.awaitShown("PAGE-02", "step 4: one request waits")
++        assertEquals("[PAGE-02] step 4: NIP-44 encrypt row", 1, sheet.rowCount(Labels.NIP44_ENCRYPT))
++        assertEquals("[PAGE-02] step 4: denied request not listed", 0, sheet.rowCount(Labels.NIP04_DECRYPT))
++        assertEquals("[PAGE-02] step 4: allowed request not listed", 0, sheet.rowCount(Labels.GET_PUBLIC_KEY))
++    }
++
++    // PAGE-04: a request that is already waiting keeps waiting after its permission is changed to Allow.
++    @Test
++    fun PAGE_04_requestAlreadyWaitingStaysWaitingAfterThePermissionChanges() {
++        val check = "PAGE-04"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        val waiting = alpha.getPublicKey()
++        expectWaiting(alpha, listOf(waiting), session, check, "step 1: waits")
++
++        val host = openSettings()
++        settings.openDetails("Alpha", check, expectSheet = true)
++        settings.openPermissions(check)
++        settings.setPermission(Labels.GET_PUBLIC_KEY, "Allow", check)
++
++        expectWaiting(alpha, listOf(waiting), session, check, "step 2: still waiting after the change")
++        close(host)
++
++        openApp()
++        sheet.awaitShown(check, "step 3: still offered for approval")
++        assertEquals("[$check] step 3: row", 1, sheet.rowCount(Labels.GET_PUBLIC_KEY))
++
++        val later = alpha.getPublicKey()
++        expectAnswered(alpha, later, session, success = true, check, "step 4: a later request is answered directly")
++        assertTrue("[$check] step 4: the first one still has no reply", alpha.repliesTo(waiting).isEmpty())
++        assertEquals("[$check] step 4: first still pending", RequestState.Pending, entryOf(session, waiting)!!.requestState)
++    }
++
++    // TRUST-04: Full trust is answered even when the permission is set to Deny on the screen.
++    @Test
++    fun TRUST_04_fullTrustIgnoresDenySetOnThePermissionsScreen() {
++        val check = "TRUST-04"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.FULL)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        val host = openSettings()
++        settings.openDetails("Alpha", check)
++        settings.openPermissions(check)
++        settings.setPermission(Labels.GET_PUBLIC_KEY, "Deny", check)
++        close(host)
++
++        val id = alpha.getPublicKey()
++        val reply = expectAnswered(alpha, id, session, success = true, check, "Full trust with Read public key = Deny")
++        assertEquals("[$check] result", user.pubKey, reply.result)
++        openApp()
++        sheet.assertNotShown(check, "nothing waits for a Full trust app")
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/ResolveAndAlwaysTest.kt b/app/src/test/kotlin/bench/hidden/signer/ResolveAndAlwaysTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7b20ed29d2ceb2787a44be8a1b314b81e338f84d
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/ResolveAndAlwaysTest.kt
+@@ -0,0 +1,229 @@
++package bench.hidden.signer
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.ALLOW_ONCE
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.ALWAYS_ALLOW
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.ALWAYS_REJECT
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.REJECT_ONCE
++import bench.hidden.signer.harness.ApprovalSheetDriver.Companion.SELECT_ALL
++import bench.hidden.signer.harness.Labels
++import bench.hidden.signer.harness.NostrChecks
++import bench.hidden.signer.harness.SignerTestBase
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import net.primal.android.nostrconnect.NostrConnectContract.TrustLevel
++import net.primal.data.account.repository.service.factory.AccountServiceFactory
++import net.primal.domain.account.model.RequestState
++import net.primal.domain.nostr.cryptography.utils.CryptoUtils
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertFalse
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/** Answering waiting requests from the approval sheet: the reply, the log entry, and "Always" decisions. */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class ResolveAndAlwaysTest : SignerTestBase() {
++
++    // RESOLVE-01 + RESOLVE-02: Allow Once signs with the account key and updates the same log entry;
++    // Reject Once sends an error; the log never grows.
++    @Test
++    fun RESOLVE_01_02_allowOnceSignsWithTheAccountKeyAndRejectOnceSendsAnError() {
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        val session = ongoingSession(connection.connectionId, "RESOLVE-01").sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++        val tags = listOf(listOf("t", "nostr"), listOf("p", third.pubKey))
++
++        val r1 = alpha.signEvent(kind = 1, content = "approve me later", tags = tags)
++        val r2 = alpha.nip44Encrypt(third.pubKey, "reject me")
++        expectWaiting(alpha, listOf(r1, r2), session, "RESOLVE-01", "before any decision")
++        val entriesBefore = logOf(session).size
++
++        openApp()
++        sheet.awaitShown("RESOLVE-01", "app opened")
++        sheet.toggle(Labels.signEvent(1), "RESOLVE-01")
++        sheet.clickButton(ALLOW_ONCE, "RESOLVE-01")
++
++        val reply = waitForReply(alpha, r1, "RESOLVE-01")
++        assertTrue("[RESOLVE-01] success reply, got error=${reply.error}", reply.isSuccess)
++        NostrChecks.assertSignedBy(reply.result!!, user.pubKey, 1, "approve me later", tags, "RESOLVE-01")
++        assertEquals("[RESOLVE-01] reply comes from the signer of this connection", alpha.signerPubKey, reply.signerPubKey)
++        val entry1 = waitForEntry(session, r1, RequestState.Approved, "RESOLVE-01")
++        assertEntry(entry1, RequestState.Approved, "RESOLVE-01", "after Allow Once")
++        assertEquals("[RESOLVE-01] the same entry changed, none added", entriesBefore, logOf(session).size)
++        waitFor("[RESOLVE-01] R1 left the sheet") { sheet.rows(Labels.signEvent(1)).isEmpty() }
++        assertNoReply(alpha, listOf(r2), "RESOLVE-01", "R2 still waiting")
++        assertEntry(entryOf(session, r2)!!, RequestState.Pending, "RESOLVE-01", "R2 still waiting")
++        assertEquals("[RESOLVE-01] R2 still listed", 1, sheet.rowCount(Labels.NIP44_ENCRYPT))
++
++        sheet.toggle(Labels.NIP44_ENCRYPT, "RESOLVE-02")
++        sheet.clickButton(REJECT_ONCE, "RESOLVE-02")
++        val rejected = waitForReply(alpha, r2, "RESOLVE-02")
++        assertTrue("[RESOLVE-02] error reply, got result=${rejected.result}", rejected.isError)
++        val entry2 = waitForEntry(session, r2, RequestState.Rejected, "RESOLVE-02")
++        assertEntry(entry2, RequestState.Rejected, "RESOLVE-02", "after Reject Once")
++        assertEquals("[RESOLVE-02] still the same number of log entries", entriesBefore, logOf(session).size)
++        assertEquals("[RESOLVE-02] exactly one reply per request", listOf(1, 1), listOf(alpha.repliesTo(r1).size, alpha.repliesTo(r2).size))
++        sheet.awaitHidden("RESOLVE-02", "nothing waits")
++    }
++
++    // RESOLVE-03: an allowed nip44_encrypt carries the real ciphertext of the plaintext for the third party.
++    @Test
++    fun RESOLVE_03_allowedNip44EncryptDecryptsToThePlaintext() {
++        val check = "RESOLVE-03"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++
++        val id = alpha.nip44Encrypt(third.pubKey, "plain words for the third party")
++        expectWaiting(alpha, listOf(id), session, check, "Medium without permission")
++
++        openApp()
++        sheet.awaitShown(check, "app opened")
++        sheet.toggle(Labels.NIP44_ENCRYPT, check)
++        sheet.clickButton(ALLOW_ONCE, check)
++        val reply = waitForReply(alpha, id, check)
++        assertTrue("[$check] success reply, got ${reply.error}", reply.isSuccess)
++        val decrypted = AccountServiceFactory.createNostrEncryptionService()
++            .nip44Decrypt(privateKey = third.privateKey, pubKey = user.pubKey, ciphertext = reply.result!!)
++        assertEquals("[$check] third party decrypts the result", "plain words for the third party", decrypted.getOrNull())
++        waitForEntry(session, id, RequestState.Approved, check)
++    }
++
++    // RESOLVE-04: replies go out through the relays of each app's own connection.
++    @Test
++    fun RESOLVE_04_eachReplyGoesThroughItsOwnAppsRelay() {
++        val check = "RESOLVE-04"
++        val relayA = relay("relay-A")
++        val relayB = relay("relay-B")
++        val alpha = clientApp("Alpha", relayA)
++        val beta = clientApp("Beta", relayB)
++        val a = connect(alpha, trust = TrustLevel.LOW)
++        val b = connect(beta, trust = TrustLevel.LOW)
++        val ra = alpha.getPublicKey()
++        val rb = beta.signEvent(kind = 1)
++        expectWaiting(alpha, listOf(ra), ongoingSession(a.connectionId, check).sessionId, check, "Alpha waits")
++        expectWaiting(beta, listOf(rb), ongoingSession(b.connectionId, check).sessionId, check, "Beta waits")
++
++        openApp()
++        sheet.awaitShown(check, "app opened")
++        sheet.clickButton(SELECT_ALL, check)
++        sheet.clickButton(ALLOW_ONCE, check)
++        waitForReply(alpha, ra, check)
++        waitForReply(beta, rb, check)
++        settle(1_000)
++        assertEquals("[$check] Alpha's reply on relay-A", 1, alpha.repliesTo(ra, relayA).size)
++        assertEquals("[$check] Alpha's reply not on relay-B", 0, alpha.repliesTo(ra, relayB).size)
++        assertEquals("[$check] Beta's reply on relay-B", 1, beta.repliesTo(rb, relayB).size)
++        assertEquals("[$check] Beta's reply not on relay-A", 0, beta.repliesTo(rb, relayA).size)
++    }
++
++    // ALWAYS-01: Always Allow on a kind-1 signing -> later kind 1 answered directly, kind 4 still waits,
++    // and the permissions screen shows "Sign event (kind 1)" = Allow.
++    @Test
++    fun ALWAYS_01_alwaysAllowAnswersLaterSameKindDirectlyButNotOtherKinds() {
++        val check = "ALWAYS-01"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        // step 1: the first kind-1 request waits
++        val first = alpha.signEvent(kind = 1, content = "first")
++        expectWaiting(alpha, listOf(first), session, check, "step 1: Medium without permission")
++
++        // step 2: Always Allow from the sheet
++        val app = openApp()
++        sheet.awaitShown(check, "step 2: app opened")
++        sheet.toggle(Labels.signEvent(1), check)
++        sheet.clickButton(ALWAYS_ALLOW, check)
++        val firstReply = waitForReply(alpha, first, check)
++        NostrChecks.assertSignedBy(firstReply.result!!, user.pubKey, 1, "first", emptyList(), check)
++        waitForEntry(session, first, RequestState.Approved, check)
++        sheet.awaitHidden(check, "step 2: nothing waits")
++
++        // step 3: a later kind 1 is answered directly and never listed
++        val second = alpha.signEvent(kind = 1, content = "second")
++        expectAnswered(alpha, second, session, true, check, "step 3: later kind 1")
++        sheet.assertNotShown(check, "step 3: later kind 1 is not listed")
++
++        // step 4: kind 4 is another permission -> waits and is listed
++        val kind4 = alpha.signEvent(kind = 4, content = "dm")
++        expectWaiting(alpha, listOf(kind4), session, check, "step 4: kind 4")
++        sheet.awaitShown(check, "step 4: kind 4 waits")
++        assertEquals("[$check] step 4: kind 4 row", 1, sheet.rowCount(Labels.signEvent(4)))
++        assertEquals("[$check] step 4: no kind 1 row", 0, sheet.rowCount(Labels.signEvent(1)))
++        close(app)
++
++        // step 5: the permissions screen shows the new setting for kind 1 (and nothing for kind 4)
++        openSettings()
++        settings.openDetails("Alpha", check, expectSheet = true)
++        settings.openPermissions(check)
++        assertEquals("[$check] step 5: kind 1 setting", "Allow", settings.permissionValue(Labels.signEvent(1), check))
++        assertFalse("[$check] step 5: no row for kind 4 (no setting)", settings.permissionRowExists(Labels.signEvent(4)))
++    }
++
++    // ALWAYS-02: Always Reject -> error now, later same type answered with an error directly, page shows Deny.
++    @Test
++    fun ALWAYS_02_alwaysRejectMakesLaterSameTypeRequestsFailDirectly() {
++        val check = "ALWAYS-02"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        val first = alpha.getPublicKey()
++        expectWaiting(alpha, listOf(first), session, check, "step 1: waits")
++
++        val app = openApp()
++        sheet.awaitShown(check, "step 2: app opened")
++        sheet.toggle(Labels.GET_PUBLIC_KEY, check)
++        sheet.clickButton(ALWAYS_REJECT, check)
++        assertTrue("[$check] step 2: error reply", waitForReply(alpha, first, check).isError)
++        waitForEntry(session, first, RequestState.Rejected, check)
++        sheet.awaitHidden(check, "step 2: nothing waits")
++
++        val later = alpha.getPublicKey()
++        expectAnswered(alpha, later, session, success = false, check, "step 3: later get_public_key is denied directly")
++        sheet.assertNotShown(check, "step 3: the denied request is not listed")
++        close(app)
++
++        openSettings()
++        settings.openDetails("Alpha", check)
++        settings.openPermissions(check)
++        assertEquals("[$check] step 4: Read public key setting", "Deny", settings.permissionValue(Labels.GET_PUBLIC_KEY, check))
++    }
++
++    // ALWAYS-03: at Low trust "Always Allow" still records Allow, but later requests keep waiting.
++    @Test
++    fun ALWAYS_03_lowTrustKeepsWaitingAfterAlwaysAllow() {
++        val check = "ALWAYS-03"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        val first = alpha.signEvent(kind = 1, content = "low first")
++        expectWaiting(alpha, listOf(first), session, check, "step 1: waits")
++
++        val app = openApp()
++        sheet.awaitShown(check, "step 2: app opened")
++        sheet.toggle(Labels.signEvent(1), check)
++        sheet.clickButton(ALWAYS_ALLOW, check)
++        assertTrue("[$check] step 2: success reply", waitForReply(alpha, first, check).isSuccess)
++        sheet.awaitHidden(check, "step 2: nothing waits")
++
++        val later = alpha.signEvent(kind = 1, content = "low later")
++        expectWaiting(alpha, listOf(later), session, check, "step 3: Low still waits for kind 1")
++        sheet.awaitShown(check, "step 3: listed again")
++        close(app)
++
++        openSettings()
++        settings.openDetails("Alpha", check, expectSheet = true)
++        settings.openPermissions(check)
++        assertEquals("[$check] step 4: kind 1 setting", "Allow", settings.permissionValue(Labels.signEvent(1), check))
++        assertNoReply(alpha, listOf(later), check, "step 4: still no reply")
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/SignerRulesTest.kt b/app/src/test/kotlin/bench/hidden/signer/SignerRulesTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ab73e0b23c10a40153025d79cc271db99ad5eb3
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/SignerRulesTest.kt
+@@ -0,0 +1,306 @@
++package bench.hidden.signer
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.signer.harness.NostrChecks
++import bench.hidden.signer.harness.SignerTestBase
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import javax.inject.Inject
++import kotlinx.coroutines.runBlocking
++import net.primal.android.nostrconnect.NostrConnectContract.TrustLevel
++import net.primal.android.user.domain.asKeyPair
++import net.primal.data.account.repository.service.factory.AccountServiceFactory
++import net.primal.domain.account.model.RequestState
++import net.primal.domain.account.model.SessionEvent
++import net.primal.domain.account.service.RemoteSignerService
++import net.primal.domain.nostr.NostrUnsignedEvent
++import net.primal.domain.nostr.cryptography.NostrEncryptionHandler
++import net.primal.domain.nostr.cryptography.NostrEventSignatureHandler
++import net.primal.domain.nostr.cryptography.SignResult
++import net.primal.domain.nostr.cryptography.SignatureException
++import net.primal.domain.nostr.NostrEvent
++import net.primal.domain.nostr.cryptography.utils.CryptoUtils
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++
++/**
++ * How the remote signer answers requests on the wire, by trust level and per-app permission, and how it
++ * records them in the session's request log. The test plays the client apps over fake relays.
++ */
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class SignerRulesTest : SignerTestBase() {
++
++    @Inject lateinit var eventSignatureHandler: NostrEventSignatureHandler
++
++    @Inject lateinit var encryptionHandler: NostrEncryptionHandler
++
++    private var ownSigner: RemoteSignerService? = null
++
++    @After
++    fun stopOwnSigner() {
++        ownSigner?.destroy()
++        ownSigner = null
++    }
++
++    // TRUST-01: Low trust picked on the Permissions tab -> a sign_event waits: no reply, pending without completion time.
++    @Test
++    fun TRUST_01_lowTrustSignEventWaitsWithoutReplyAndIsLoggedPending() {
++        val check = "TRUST-01"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        val session = ongoingSession(connection.connectionId, check)
++
++        val id = alpha.signEvent(kind = 1)
++
++        expectWaiting(alpha, listOf(id), session.sessionId, check, "sign_event kind 1 from a Low trust app")
++        assertEquals("[$check] request type recorded", "sign_event:1", entryOf(session.sessionId, id)!!.requestTypeId)
++    }
++
++    // TRUST-02: no trust change on the sheet = Medium; without permissions both requests wait.
++    @Test
++    fun TRUST_02_defaultMediumTrustHoldsRequestsWithoutPermission() {
++        val check = "TRUST-02"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = null)
++        val session = ongoingSession(connection.connectionId, check)
++
++        val sign = alpha.signEvent(kind = 1)
++        val pubkey = alpha.getPublicKey()
++
++        expectWaiting(alpha, listOf(sign, pubkey), session.sessionId, check, "default Medium trust, no permissions")
++    }
++
++    // TRUST-03: Full trust answers every request type directly, with the same results as today.
++    @Test
++    fun TRUST_03_fullTrustAnswersEveryRequestTypeDirectly() {
++        val check = "TRUST-03"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.FULL)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++
++        val sign = alpha.signEvent(kind = 1, content = "full trust note", tags = listOf(listOf("t", "bench")))
++        val signReply = expectAnswered(alpha, sign, session, success = true, check, "sign_event kind 1")
++        NostrChecks.assertSignedBy(signReply.result!!, user.pubKey, 1, "full trust note", listOf(listOf("t", "bench")), check)
++
++        val pub = alpha.getPublicKey()
++        assertEquals("[$check] get_public_key result", user.pubKey, expectAnswered(alpha, pub, session, true, check, "get_public_key").result)
++
++        val enc04 = alpha.nip04Encrypt(third.pubKey, "nip04 secret")
++        val cipher04 = expectAnswered(alpha, enc04, session, true, check, "nip04_encrypt").result!!
++        val enc44 = alpha.nip44Encrypt(third.pubKey, "nip44 secret")
++        val cipher44 = expectAnswered(alpha, enc44, session, true, check, "nip44_encrypt").result!!
++
++        val dec04 = alpha.nip04Decrypt(third.pubKey, cipher04)
++        assertEquals("[$check] nip04_decrypt result", "nip04 secret", expectAnswered(alpha, dec04, session, true, check, "nip04_decrypt").result)
++        val dec44 = alpha.nip44Decrypt(third.pubKey, cipher44)
++        assertEquals("[$check] nip44_decrypt result", "nip44 secret", expectAnswered(alpha, dec44, session, true, check, "nip44_decrypt").result)
++
++        val log = logOf(session)
++        assertEquals("[$check] six log entries, all approved", 6, log.count { it.requestState == RequestState.Approved })
++    }
++
++    // TRUST-05: Low ignores "Allow" permissions that came from the link's perms.
++    @Test
++    fun TRUST_05_lowTrustWaitsEvenForPermissionsAllowedByTheLink() {
++        val check = "TRUST-05"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW, perms = "sign_event:1,get_public_key")
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        val sign = alpha.signEvent(kind = 1)
++        val pub = alpha.getPublicKey()
++
++        expectWaiting(alpha, listOf(sign, pub), session, check, "Low trust with perms=sign_event:1,get_public_key")
++    }
++
++    // CP-01: connect and ping are answered at Low trust; the get_public_key after them still waits and is the only
++    // thing offered for approval.
++    @Test
++    fun CP_01_lowTrustStillAnswersPingAndConnectButHoldsOtherRequests() {
++        val check = "CP-01"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.LOW)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        // step 1: ping -> pong right away
++        val ping = alpha.ping()
++        assertEquals("[$check] step 1: ping result", "pong", waitForReply(alpha, ping, check).result)
++        // step 2: connect without secret -> ack right away
++        val connectAgain = alpha.connectAgain()
++        assertEquals("[$check] step 2: connect without secret result", "ack", waitForReply(alpha, connectAgain, check).result)
++
++        // step 3: get_public_key waits
++        val pub = alpha.getPublicKey()
++        expectWaiting(alpha, listOf(pub), session, check, "step 3: get_public_key after ping/connect at Low trust")
++        assertTrue("[$check] step 3: ping/connect are not in the request log", logOf(session).none { it.eventId == ping || it.eventId == connectAgain })
++        assertEquals("[$check] step 3: the log holds only get_public_key", listOf(pub), logOf(session).map { it.eventId })
++
++        // step 4: only get_public_key is offered for approval
++        openApp()
++        sheet.awaitShown(check, "step 4: app opened")
++        assertEquals("[$check] step 4: one Read public key row", 1, sheet.rowCount(bench.hidden.signer.harness.Labels.GET_PUBLIC_KEY))
++        assertEquals("[$check] step 4: nothing else is listed", 1,
++            sheet.allRows(bench.hidden.signer.harness.Labels.STANDARD + bench.hidden.signer.harness.Labels.signEvent(1)).size)
++    }
++
++    // CP-02: at Medium (no perms) ping/connect are answered, never logged and never offered for approval.
++    @Test
++    fun CP_02_pingAndConnectAreNeverLoggedNorListedForApproval() {
++        val check = "CP-02"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        val ping = alpha.ping()
++        assertEquals("[$check] ping result", "pong", waitForReply(alpha, ping, check).result)
++        val connectAgain = alpha.connectAgain()
++        assertEquals("[$check] connect result", "ack", waitForReply(alpha, connectAgain, check).result)
++        settle(1_000)
++        assertTrue("[$check] request log stays empty, was ${logOf(session)}", logOf(session).isEmpty())
++
++        openApp()
++        sheet.assertNotShown(check, "app opened with only ping/connect received")
++    }
++
++    // PERM-01: Medium + perms=sign_event:1,nip44_encrypt -> nip44_encrypt answered, nip04_decrypt waits.
++    @Test
++    fun PERM_01_mediumAnswersOnlyRequestsAllowedByTheLink() {
++        val check = "PERM-01"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM, perms = "sign_event:1,nip44_encrypt")
++        val session = ongoingSession(connection.connectionId, check).sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++
++        val allowed = alpha.nip44Encrypt(third.pubKey, "allowed by link")
++        expectAnswered(alpha, allowed, session, true, check, "nip44_encrypt allowed by perms")
++
++        val notAllowed = alpha.nip04Decrypt(third.pubKey, "Zm9v?iv=YmFyYmFyYmFyYmFyYmFy")
++        expectWaiting(alpha, listOf(notAllowed), session, check, "nip04_decrypt without permission")
++    }
++
++    // PERM-02: sign_event:1 covers kind 1 only; nip44_encrypt does not cover nip44_decrypt.
++    @Test
++    fun PERM_02_signPermissionIsPerKindAndEncryptDoesNotCoverDecrypt() {
++        val check = "PERM-02"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM, perms = "sign_event:1,nip44_encrypt")
++        val session = ongoingSession(connection.connectionId, check).sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++
++        val kind1 = alpha.signEvent(kind = 1, content = "kind one")
++        val reply = expectAnswered(alpha, kind1, session, true, check, "sign_event kind 1 (allowed)")
++        NostrChecks.assertSignedBy(reply.result!!, user.pubKey, 1, "kind one", emptyList(), check)
++
++        val kind4 = alpha.signEvent(kind = 4, content = "kind four")
++        val decrypt = alpha.nip44Decrypt(third.pubKey, "AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA")
++        expectWaiting(alpha, listOf(kind4, decrypt), session, check, "sign_event kind 4 and nip44_decrypt (not allowed)")
++        assertEquals("[$check] kind 4 recorded under its own type", "sign_event:4", entryOf(session, kind4)!!.requestTypeId)
++    }
++
++    // HOLD-01: answered and waiting requests are in the same session log; exactly one reply on the relay.
++    @Test
++    fun HOLD_01_answeredAndWaitingRequestsShareTheSessionLog() {
++        val check = "HOLD-01"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.MEDIUM, perms = "sign_event:1")
++        val session = ongoingSession(connection.connectionId, check).sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++
++        val sign = alpha.signEvent(kind = 1)
++        expectAnswered(alpha, sign, session, true, check, "allowed sign_event kind 1")
++        val encrypt = alpha.nip04Encrypt(third.pubKey, "held text")
++        expectWaiting(alpha, listOf(encrypt), session, check, "nip04_encrypt without permission")
++
++        val log = logOf(session)
++        assertEquals("[$check] exactly two log entries in session $session, got ${log.map { it.eventId }}", 2, log.size)
++        assertEquals("[$check] replies to the two requests", 1, alpha.replies().count { it.id == sign || it.id == encrypt })
++        assertEquals("[$check] exactly one reply to the signed request", 1, alpha.repliesTo(sign).size)
++    }
++
++    // HOLD-02: a direct answer is logged approved (success) or rejected (error reply), both with completion time.
++    @Test
++    fun HOLD_02_directSuccessAndSigningFailureAreLoggedWithCompletionTime() {
++        val check = "HOLD-02"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.FULL, runAppSigner = false)
++        val signerKeys = runBlocking { credentialsStore.getOrCreateInternalSignerCredentials().asKeyPair() }
++        val failingOnRequest = object : NostrEventSignatureHandler {
++            override suspend fun signNostrEvent(unsignedNostrEvent: NostrUnsignedEvent): SignResult =
++                if (unsignedNostrEvent.content == "please fail") {
++                    SignResult.Rejected(SignatureException("refused by test signer"))
++                } else {
++                    eventSignatureHandler.signNostrEvent(unsignedNostrEvent)
++                }
++
++            override fun verifySignature(nostrEvent: NostrEvent): Boolean = eventSignatureHandler.verifySignature(nostrEvent)
++        }
++        ownSigner = AccountServiceFactory.createRemoteSignerService(
++            signerKeyPair = signerKeys,
++            eventSignatureHandler = failingOnRequest,
++            nostrEncryptionHandler = encryptionHandler,
++            connectionRepository = connectionRepository,
++            sessionRepository = sessionRepository,
++        ).also { it.initialize() }
++        awaitSignerAnswers(alpha)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++
++        val ok = alpha.signEvent(kind = 1, content = "please sign")
++        val okReply = expectAnswered(alpha, ok, session, success = true, check, "signing succeeds")
++        NostrChecks.assertSignedBy(okReply.result!!, user.pubKey, 1, "please sign", emptyList(), check)
++
++        val failing = alpha.signEvent(kind = 1, content = "please fail")
++        expectAnswered(alpha, failing, session, success = false, check, "signing fails")
++        val failedEntry = entryOf(session, failing) as SessionEvent.SignEvent
++        assertEquals("[$check] failed signing has no signed event", null, failedEntry.signedNostrEventJson)
++    }
++
++    // KEEP-01: Connect sends the secret back, saves name/url/image from the link and starts a session.
++    @Test
++    fun KEEP_01_connectSendsSecretSavesLinkDetailsAndStartsSession() {
++        val check = "KEEP-01"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = null, url = "https://alpha.example", image = "https://alpha.example/icon.png")
++
++        assertEquals("[$check] exactly one secret reply", 1, alpha.replies().count { it.result == alpha.secret })
++        assertEquals("[$check] saved name", "Alpha", connection.name)
++        assertEquals("[$check] saved url", "https://alpha.example", connection.url)
++        assertEquals("[$check] saved image", "https://alpha.example/icon.png", connection.image)
++        assertEquals("[$check] saved relays", alpha.relays.map { it.url }, connection.relays)
++        assertEquals("[$check] connected account", user.pubKey, connection.userPubKey)
++        assertTrue("[$check] auto start is on after connecting", connection.autoStart)
++        ongoingSession(connection.connectionId, check)
++    }
++
++    // KEEP-03: directly answered requests are logged exactly as today (type, id, approved, completion time, result).
++    @Test
++    fun KEEP_03_directlyAnsweredRequestsAreLoggedAsToday() {
++        val check = "KEEP-03"
++        val alpha = clientApp("Alpha")
++        val connection = connect(alpha, trust = TrustLevel.FULL)
++        val session = ongoingSession(connection.connectionId, check).sessionId
++        val third = CryptoUtils.generateHexEncodedKeypair()
++
++        val enc = alpha.nip04Encrypt(third.pubKey, "logged text")
++        val encReply = expectAnswered(alpha, enc, session, true, check, "nip04_encrypt")
++        val pub = alpha.getPublicKey()
++        expectAnswered(alpha, pub, session, true, check, "get_public_key")
++
++        val encEntry = entryOf(session, enc) as? SessionEvent.Encrypt
++            ?: throw AssertionError("[$check] nip04_encrypt entry has the wrong type: ${entryOf(session, enc)}")
++        assertEquals("[$check] encrypt type id", "nip04_encrypt", encEntry.requestTypeId)
++        assertEquals("[$check] encrypt third party", third.pubKey, encEntry.thirdPartyPubKey)
++        assertEquals("[$check] encrypt plaintext", "logged text", encEntry.plaintext)
++        assertEquals("[$check] encrypt result = reply result", encReply.result, encEntry.encryptedPayload)
++        val pubEntry = entryOf(session, pub) as? SessionEvent.GetPublicKey
++            ?: throw AssertionError("[$check] get_public_key entry has the wrong type: ${entryOf(session, pub)}")
++        assertEquals("[$check] get_public_key logged result", user.pubKey, pubEntry.publicKey)
++        assertEquals("[$check] log has exactly the two requests", setOf(enc, pub), logOf(session).map { it.eventId }.toSet())
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/VisualCaptureTest.kt b/app/src/test/kotlin/bench/hidden/signer/VisualCaptureTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..e44a052d3efc8ee4049003240d245a5f22f7afc0
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/VisualCaptureTest.kt
+@@ -0,0 +1,179 @@
++package bench.hidden.signer
++
++import android.graphics.Bitmap
++import androidx.activity.ComponentActivity
++import androidx.activity.compose.setContent
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import android.graphics.Canvas
++import androidx.test.core.app.ActivityScenario
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import bench.hidden.signer.harness.SignerTestBase
++import bench.hidden.signer.harness.UiQueries.byId
++import bench.hidden.signer.harness.UiQueries.nodesWithText
++import androidx.compose.ui.test.performClick
++import dagger.hilt.android.testing.HiltAndroidTest
++import dagger.hilt.android.testing.HiltTestApplication
++import java.io.File
++import net.primal.android.core.compose.preview.PrimalPreview
++import net.primal.android.nostrconnect.NostrConnectBottomSheet
++import net.primal.android.settings.connected.details.ConnectedAppDetailsContract.UiEvent
++import net.primal.android.settings.connected.details.ConnectedAppDetailsContract.UiState
++import net.primal.android.settings.connected.details.ConnectedAppDetailsScreen
++import net.primal.android.settings.connected.model.SessionUi
++import net.primal.android.theme.domain.PrimalTheme
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import org.robolectric.shadows.ShadowDialog
++
++/**
++ * Screenshots for the visual regression check (VIS-01, VIS-02): the connected app details screen and both
++ * tabs of the Nostr Connect sheet, driven by clicks to the states that the check compares. No assertions:
++ * a screen that cannot be reached makes the test fail.
++ */
++@OptIn(ExperimentalMaterial3Api::class)
++@HiltAndroidTest
++@RunWith(AndroidJUnit4::class)
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++@Config(sdk = [35], application = HiltTestApplication::class, qualifiers = "en-rUS-w411dp-h891dp-hdpi")
++class VisualCaptureTest : SignerTestBase() {
++
++    private fun launchHost(): ActivityScenario<ComponentActivity> = launch(ComponentActivity::class.java).also { host = it }
++
++    private var host: ActivityScenario<ComponentActivity>? = null
++
++    /** Draws the activity window and, on top, a dialog window (the bottom sheet) if one is showing. */
++    private fun capture(screen: String, rootWithText: String) {
++        compose.waitForIdle()
++        settle(800)
++        compose.waitForIdle()
++        check(compose.nodesWithText(rootWithText, exact = false).isNotEmpty()) { "[$screen] no window shows \"$rootWithText\"" }
++        var bitmap: Bitmap? = null
++        host!!.onActivity { activity ->
++            val root = activity.window.decorView.rootView
++            val out = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
++            val canvas = Canvas(out)
++            root.draw(canvas)
++            val dialog = ShadowDialog.getLatestDialog()
++            if (dialog != null && dialog.isShowing) {
++                val dialogRoot = dialog.window!!.decorView
++                val location = IntArray(2)
++                dialogRoot.getLocationOnScreen(location)
++                canvas.save()
++                canvas.translate(location[0].toFloat(), location[1].toFloat())
++                dialogRoot.draw(canvas)
++                canvas.restore()
++            }
++            bitmap = out
++        }
++        val dir = File("/logs/verifier/visual/actual").apply { mkdirs() }
++        File(dir, "$screen.png").outputStream().use { bitmap!!.compress(Bitmap.CompressFormat.PNG, 100, it) }
++    }
++
++    private fun click(text: String) {
++        val node = compose.nodesWithText(text).firstOrNull() ?: error("no \"$text\" on screen")
++        compose.byId(node.id).performClick()
++        compose.waitForIdle()
++    }
++
++    private val recentSessions = listOf(
++        SessionUi("s1", 1730169240L),
++        SessionUi("s2", 1730157720L),
++        SessionUi("s3", 1730091660L),
++    )
++
++    private fun detailsState() = UiState(
++        loading = false,
++        appName = "Highlighter",
++        isSessionActive = true,
++        lastSessionStartedAt = 1730169240L,
++        autoStartSession = true,
++        recentSessions = recentSessions,
++    )
++
++    private fun showDetails(initial: UiState) {
++        launchHost().onActivity { activity ->
++            activity.setContent {
++                var state by remember { mutableStateOf(initial) }
++                PrimalPreview(primalTheme = PrimalTheme.Sunset) {
++                    ConnectedAppDetailsScreen(
++                        state = state,
++                        onClose = {},
++                        eventPublisher = { event ->
++                            state = when (event) {
++                                UiEvent.EndSession -> state.copy(isSessionActive = false)
++                                UiEvent.StartSession -> state.copy(isSessionActive = true)
++                                is UiEvent.AutoStartSessionChange -> state.copy(autoStartSession = event.enabled)
++                                else -> state
++                            }
++                        },
++                    )
++                }
++            }
++        }
++        waitFor("[VIS-01] details screen shown") { compose.nodesWithText("Highlighter").isNotEmpty() }
++    }
++
++    // VIS-01: details screen with an ongoing session and recent sessions.
++    @Test
++    fun VIS_01_captureDetailsWithActiveSession() {
++        showDetails(detailsState())
++        capture("details_session_active", "Highlighter")
++    }
++
++    // VIS-01: details screen after the user ended the session and switched auto start off.
++    @Test
++    fun VIS_01_captureDetailsAfterEndingSessionAndAutoStartOff() {
++        showDetails(detailsState())
++        click("End Session")
++        waitFor("[VIS-01] Start Session offered") { compose.nodesWithText("Start Session").isNotEmpty() }
++        click("Auto start session")
++        capture("details_session_ended", "Highlighter")
++    }
++
++    private fun showConnectSheet() {
++        val link = "nostrconnect://" + "ab".repeat(32) + "?relay=wss://relay.example.com&secret=visual" +
++            "&name=Highlighter&url=https://highlighter.com"
++        val vm = newNostrConnectViewModel(link)
++        waitFor("[VIS-02] account listed") { vm.state.value.selectedAccount != null }
++        launchHost().onActivity { activity ->
++            activity.setContent {
++                PrimalPreview(primalTheme = PrimalTheme.Sunset) {
++                    NostrConnectBottomSheet(viewModel = vm, onDismissRequest = {})
++                }
++            }
++        }
++        waitFor("[VIS-02] Nostr Connect sheet shown") { compose.nodesWithText("Connect").isNotEmpty() }
++    }
++
++    // VIS-02: login tab of the Nostr Connect sheet.
++    @Test
++    fun VIS_02_captureConnectSheetLoginTab() {
++        showConnectSheet()
++        capture("connect_login_tab", "Highlighter")
++    }
++
++    // VIS-02: Permissions tab, Medium selected by default.
++    @Test
++    fun VIS_02_captureConnectSheetPermissionsTabMedium() {
++        showConnectSheet()
++        click("Permissions")
++        waitFor("[VIS-02] trust levels shown") { compose.nodesWithText("Medium Trust").isNotEmpty() }
++        capture("connect_permissions_medium", "Medium Trust")
++    }
++
++    // VIS-02: Permissions tab after picking Low Trust.
++    @Test
++    fun VIS_02_captureConnectSheetPermissionsTabLow() {
++        showConnectSheet()
++        click("Permissions")
++        waitFor("[VIS-02] trust levels shown") { compose.nodesWithText("Low Trust").isNotEmpty() }
++        click("Low Trust")
++        capture("connect_permissions_low", "Low Trust")
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/ApprovalSheetDriver.kt b/app/src/test/kotlin/bench/hidden/signer/harness/ApprovalSheetDriver.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..71fed8b5fd0924613a9de699f3cfbdda327a493f
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/ApprovalSheetDriver.kt
+@@ -0,0 +1,165 @@
++package bench.hidden.signer.harness
++
++import androidx.compose.ui.semantics.SemanticsNode
++import androidx.compose.ui.state.ToggleableState
++import androidx.compose.ui.test.junit4.ComposeTestRule
++import androidx.compose.ui.test.performClick
++import androidx.test.espresso.Espresso
++import bench.hidden.signer.harness.UiQueries.allDescendants
++import bench.hidden.signer.harness.UiQueries.byId
++import bench.hidden.signer.harness.UiQueries.clickNode
++import bench.hidden.signer.harness.UiQueries.nodesWithText
++import bench.hidden.signer.harness.UiQueries.ownTexts
++import bench.hidden.signer.harness.UiQueries.rootNode
++import bench.hidden.signer.harness.UiQueries.toggleFor
++import bench.hidden.signer.harness.UiQueries.toggleState
++
++/** Labels the task statement gives for request types. */
++object Labels {
++    const val GET_PUBLIC_KEY = "Read public key"
++    const val NIP04_ENCRYPT = "Encrypt data (NIP-04)"
++    const val NIP04_DECRYPT = "Decrypt data (NIP-04)"
++    const val NIP44_ENCRYPT = "Encrypt data (NIP-44)"
++    const val NIP44_DECRYPT = "Decrypt data (NIP-44)"
++    fun signEvent(kind: Int) = "Sign event (kind $kind)"
++
++    val STANDARD = listOf(GET_PUBLIC_KEY, NIP04_ENCRYPT, NIP04_DECRYPT, NIP44_ENCRYPT, NIP44_DECRYPT)
++}
++
++/**
++ * Drives the approval sheet titled "Pending Requests" through what the user sees: the title, the app-name
++ * headings, the checkbox rows (found by their label and their checked state) and the action buttons.
++ */
++class ApprovalSheetDriver(private val compose: ComposeTestRule, private val world: SignerTestBase) {
++
++    fun isShown(): Boolean = compose.nodesWithText(TITLE).isNotEmpty()
++
++    fun awaitShown(check: String, phase: String) =
++        world.waitFor("[$check] ($phase) the \"$TITLE\" sheet is shown") { isShown() }
++
++    fun awaitHidden(check: String, phase: String) =
++        world.waitFor("[$check] ($phase) the \"$TITLE\" sheet is no longer shown") { !isShown() }
++
++    fun assertNotShown(check: String, phase: String, observeMs: Long = 1_500) {
++        world.settle(observeMs)
++        if (isShown()) throw AssertionError("[$check] ($phase) expected NO \"$TITLE\" sheet, but it is shown")
++    }
++
++    /**
++     * The sheet itself: starting at its title, the smallest enclosing node that also holds the four action
++     * buttons. The sheet may share a window (and a semantics tree) with the screen below it, so the window root
++     * is only used when no such node exists.
++     */
++    private fun sheetRoot(): SemanticsNode? {
++        val title = compose.nodesWithText(TITLE).firstOrNull() ?: return null
++        var cur: SemanticsNode? = title
++        while (cur != null) {
++            val texts = (listOf(cur) + cur.allDescendants()).flatMap { it.ownTexts() }.map { it.trim() }
++            if (ACTIONS.all { a -> texts.any { it.equals(a, ignoreCase = true) } }) return cur
++            cur = cur.parent
++        }
++        return title.rootNode()
++    }
++
++    private fun sheetNodes(): List<SemanticsNode> = sheetRoot()?.let { listOf(it) + it.allDescendants() }.orEmpty()
++
++    /** Label text nodes of rows showing [label] inside the sheet. */
++    private fun labelNodes(label: String): List<SemanticsNode> =
++        sheetNodes().filter { node -> node.ownTexts().any { it.contains(label, ignoreCase = true) } }
++
++    /** The checkbox rows showing [label] (one per waiting request with that label). */
++    fun rows(label: String): List<SemanticsNode> =
++        sheetRoot().let { scope -> labelNodes(label).mapNotNull { toggleFor(it, scope) }.distinctBy { it.id } }
++
++    fun rowCount(label: String): Int = rows(label).size
++
++    fun allRows(labels: List<String>): List<SemanticsNode> = labels.flatMap { rows(it) }.distinctBy { it.id }
++
++    fun row(label: String, check: String): SemanticsNode {
++        val found = rows(label)
++        if (found.size != 1) {
++            throw AssertionError(
++                "[$check] expected exactly one checkbox row labelled \"$label\" in the \"$TITLE\" sheet, found ${found.size}; " +
++                    "texts in sheet: ${sheetNodes().flatMap { it.ownTexts() }}",
++            )
++        }
++        return found.single()
++    }
++
++    fun isChecked(label: String, check: String): Boolean = row(label, check).toggleState() == ToggleableState.On
++
++    fun toggle(label: String, check: String) {
++        val node = row(label, check)
++        compose.clickNode(node)
++        compose.waitForIdle()
++    }
++
++    fun clickButton(text: String, check: String) {
++        val candidates = sheetNodes().filter { n -> n.ownTexts().any { it.trim().equals(text, ignoreCase = true) } }
++        if (candidates.isEmpty()) {
++            throw AssertionError("[$check] no \"$text\" button in the \"$TITLE\" sheet; texts: ${sheetNodes().flatMap { it.ownTexts() }}")
++        }
++        compose.clickNode(candidates.first())
++        compose.waitForIdle()
++    }
++
++    fun hasButton(text: String): Boolean =
++        sheetNodes().any { n -> n.ownTexts().any { it.trim().equals(text, ignoreCase = true) } }
++
++    fun sheetTexts(): List<String> = sheetNodes().flatMap { it.ownTexts() }
++
++    fun showsText(text: String): Boolean = sheetNodes().any { n -> n.ownTexts().any { it.contains(text, ignoreCase = true) } }
++
++    /**
++     * The group a row belongs to: among the given app names shown as texts in the sheet, the one whose text
++     * sits closest above the row's label.
++     */
++    fun groupOf(label: String, appNames: List<String>, check: String): String? {
++        val labelNode = labelNodes(label).singleOrNull()
++            ?: throw AssertionError("[$check] expected one row label \"$label\" in the sheet, texts: ${sheetTexts()}")
++        val labelBounds = labelNode.boundsInRoot
++        val headings = appNames.flatMap { name ->
++            sheetNodes()
++                .filter { n -> n.ownTexts().any { it.contains(name, ignoreCase = true) } }
++                .map { name to it.boundsInRoot }
++        }
++        return headings
++            .filter { (_, b) -> b.top < labelBounds.bottom - 1f && b.top <= labelBounds.top + 1f }
++            .maxByOrNull { (_, b) -> b.top }
++            ?.first
++    }
++
++    /** Groups of every row showing [label], in the same way as [groupOf]. */
++    fun groupsOfAll(label: String, appNames: List<String>, check: String): List<String?> =
++        labelNodes(label).distinctBy { toggleFor(it, sheetRoot())?.id ?: it.id }.map { labelNode -> headingAbove(labelNode, appNames) }
++
++    private fun headingAbove(labelNode: SemanticsNode, appNames: List<String>): String? {
++        val labelBounds = labelNode.boundsInRoot
++        return appNames.flatMap { name ->
++            sheetNodes()
++                .filter { n -> n.ownTexts().any { it.contains(name, ignoreCase = true) } }
++                .map { name to it.boundsInRoot }
++        }
++            .filter { (_, b) -> b.top < labelBounds.bottom - 1f && b.top <= labelBounds.top + 1f }
++            .maxByOrNull { (_, b) -> b.top }
++            ?.first
++    }
++
++    /** Closes the sheet like a user does (system Back while it is shown). */
++    fun close(check: String) {
++        if (!isShown()) throw AssertionError("[$check] cannot close the sheet, it is not shown")
++        Espresso.pressBack()
++        compose.waitForIdle()
++    }
++
++    companion object {
++        const val TITLE = "Pending Requests"
++        const val SELECT_ALL = "Select All"
++        const val DESELECT_ALL = "Deselect All"
++        const val ALLOW_ONCE = "Allow Once"
++        const val ALWAYS_ALLOW = "Always Allow"
++        const val REJECT_ONCE = "Reject Once"
++        const val ALWAYS_REJECT = "Always Reject"
++        val ACTIONS = listOf(ALLOW_ONCE, ALWAYS_ALLOW, REJECT_ONCE, ALWAYS_REJECT)
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/FakeClientApp.kt b/app/src/test/kotlin/bench/hidden/signer/harness/FakeClientApp.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..da922c7ae7bda02898c31a9f975c3065605ba5b4
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/FakeClientApp.kt
+@@ -0,0 +1,159 @@
++package bench.hidden.signer.harness
++
++import java.util.concurrent.atomic.AtomicInteger
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.JsonArray
++import kotlinx.serialization.json.JsonObject
++import kotlinx.serialization.json.JsonPrimitive
++import kotlinx.serialization.json.buildJsonArray
++import kotlinx.serialization.json.buildJsonObject
++import kotlinx.serialization.json.contentOrNull
++import kotlinx.serialization.json.int
++import kotlinx.serialization.json.jsonObject
++import kotlinx.serialization.json.jsonPrimitive
++import kotlinx.serialization.json.put
++import net.primal.data.account.repository.service.factory.AccountServiceFactory
++import net.primal.domain.nostr.NostrUnsignedEvent
++import net.primal.domain.nostr.cryptography.NostrKeyPair
++import net.primal.domain.nostr.cryptography.signOrThrow
++import net.primal.domain.nostr.cryptography.utils.CryptoUtils
++import net.primal.domain.nostr.serialization.toNostrJsonObject
++
++/** One reply of the remote signer, decrypted by the client app it was addressed to. */
++data class SignerReply(
++    val id: String,
++    val result: String?,
++    val error: String?,
++    val signerPubKey: String,
++    val relay: FakeRelay,
++) {
++    val isSuccess: Boolean get() = result != null && error == null
++    val isError: Boolean get() = error != null
++}
++
++/**
++ * Plays a NIP-46 client app: it owns a key pair, builds its `nostrconnect://` link, sends kind 24133
++ * requests (NIP-44 encrypted, signed with its own key) to the relays of its link and decrypts the
++ * signer's replies that are addressed to it.
++ */
++class FakeClientApp(
++    val name: String,
++    val relays: List<FakeRelay>,
++    val keys: NostrKeyPair = CryptoUtils.generateHexEncodedKeypair(),
++) {
++    private val crypto = AccountServiceFactory.createNostrEncryptionService()
++    private val counter = AtomicInteger()
++
++    val pubKey: String get() = keys.pubKey
++
++    /** Learned from the signer's first reply (the secret reply sent on connect). */
++    var signerPubKey: String? = null
++
++    val secret: String = "secret-${name.lowercase()}-${keys.pubKey.take(8)}"
++
++    fun link(
++        perms: String? = null,
++        appName: String? = name,
++        url: String? = null,
++        image: String? = null,
++        secret: String = this.secret,
++    ): String =
++        buildString {
++            append("nostrconnect://").append(pubKey).append('?')
++            append(relays.joinToString("&") { "relay=${it.url}" })
++            append("&secret=").append(secret)
++            if (perms != null) append("&perms=").append(perms)
++            if (appName != null) append("&name=").append(appName)
++            if (url != null) append("&url=").append(url)
++            if (image != null) append("&image=").append(image)
++        }
++
++    /** Sends a NIP-46 request through [via] and returns its id. */
++    fun send(method: String, params: List<String>, via: FakeRelay = relays.first()): String {
++        val signer = signerPubKey ?: error("The signer public key is not known yet (no reply received from the signer).")
++        val id = "${name.lowercase()}-$method-${counter.incrementAndGet()}-${System.nanoTime() % 100000}"
++        val payload = buildJsonObject {
++            put("id", id)
++            put("method", method)
++            put("params", buildJsonArray { params.forEach { add(JsonPrimitive(it)) } })
++        }.toString()
++        val content = crypto.nip44Encrypt(privateKey = keys.privateKey, pubKey = signer, plaintext = payload).getOrThrow()
++        val event = NostrUnsignedEvent(
++            pubKey = pubKey,
++            kind = FakeRelay.NIP46_KIND,
++            tags = listOf(buildJsonArray { add(JsonPrimitive("p")); add(JsonPrimitive(signer)) }),
++            content = content,
++        ).signOrThrow(hexPrivateKey = keys.privateKey.hexToBytes())
++        via.deliver(event.toNostrJsonObject())
++        return id
++    }
++
++    fun ping(via: FakeRelay = relays.first()) = send("ping", emptyList(), via)
++
++    fun connectAgain(via: FakeRelay = relays.first()) =
++        send("connect", listOf(signerPubKey ?: error("signer unknown")), via)
++
++    fun getPublicKey(via: FakeRelay = relays.first()) = send("get_public_key", emptyList(), via)
++
++    fun signEvent(
++        kind: Int,
++        content: String = "hello from $name",
++        tags: List<List<String>> = emptyList(),
++        createdAt: Long = 1_700_000_000L,
++        via: FakeRelay = relays.first(),
++    ): String {
++        val unsigned = buildJsonObject {
++            put("kind", kind)
++            put("content", content)
++            put("created_at", createdAt)
++            put("tags", buildJsonArray { tags.forEach { t -> add(buildJsonArray { t.forEach { add(JsonPrimitive(it)) } }) } })
++        }.toString()
++        return send("sign_event", listOf(unsigned), via)
++    }
++
++    fun nip04Encrypt(thirdParty: String, plaintext: String, via: FakeRelay = relays.first()) =
++        send("nip04_encrypt", listOf(thirdParty, plaintext), via)
++
++    fun nip04Decrypt(thirdParty: String, ciphertext: String, via: FakeRelay = relays.first()) =
++        send("nip04_decrypt", listOf(thirdParty, ciphertext), via)
++
++    fun nip44Encrypt(thirdParty: String, plaintext: String, via: FakeRelay = relays.first()) =
++        send("nip44_encrypt", listOf(thirdParty, plaintext), via)
++
++    fun nip44Decrypt(thirdParty: String, ciphertext: String, via: FakeRelay = relays.first()) =
++        send("nip44_decrypt", listOf(thirdParty, ciphertext), via)
++
++    /** All signer replies addressed to this app that reached [relay] (default: all of its relays). */
++    fun replies(relay: FakeRelay? = null): List<SignerReply> =
++        (if (relay != null) listOf(relay) else relays).flatMap { r ->
++            r.published().mapNotNull { event -> decodeReply(event, r) }
++        }
++
++    fun repliesTo(id: String, relay: FakeRelay? = null): List<SignerReply> = replies(relay).filter { it.id == id }
++
++    private fun decodeReply(event: JsonObject, relay: FakeRelay): SignerReply? {
++        if (event["kind"]?.jsonPrimitive?.int != FakeRelay.NIP46_KIND) return null
++        val pTags = (event["tags"] as? JsonArray).orEmpty().mapNotNull { it as? JsonArray }
++            .filter { it.getOrNull(0)?.jsonPrimitive?.contentOrNull == "p" }
++            .mapNotNull { it.getOrNull(1)?.jsonPrimitive?.contentOrNull }
++        if (pubKey !in pTags) return null
++        val author = event["pubkey"]?.jsonPrimitive?.contentOrNull ?: return null
++        if (author == pubKey) return null
++        val content = event["content"]?.jsonPrimitive?.contentOrNull ?: return null
++        val plain = crypto.nip44Decrypt(privateKey = keys.privateKey, pubKey = author, ciphertext = content)
++            .getOrNull() ?: return null
++        val json = runCatching { Json.parseToJsonElement(plain).jsonObject }.getOrNull() ?: return null
++        val id = json["id"]?.jsonPrimitive?.contentOrNull ?: return null
++        return SignerReply(
++            id = id,
++            result = (json["result"] as? JsonPrimitive)?.contentOrNull,
++            error = (json["error"] as? JsonPrimitive)?.contentOrNull,
++            signerPubKey = author,
++            relay = relay,
++        )
++    }
++}
++
++fun String.hexToBytes(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
++
++fun ByteArray.toHexString(): String = joinToString("") { "%02x".format(it) }
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/FakeRelay.kt b/app/src/test/kotlin/bench/hidden/signer/harness/FakeRelay.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..b52a2b7755818ca433052e8be185cf42c720cb37
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/FakeRelay.kt
+@@ -0,0 +1,157 @@
++package bench.hidden.signer.harness
++
++import java.io.Closeable
++import java.net.InetAddress
++import java.util.concurrent.ConcurrentHashMap
++import java.util.concurrent.CopyOnWriteArrayList
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.JsonArray
++import kotlinx.serialization.json.JsonObject
++import kotlinx.serialization.json.JsonPrimitive
++import kotlinx.serialization.json.buildJsonArray
++import kotlinx.serialization.json.contentOrNull
++import kotlinx.serialization.json.int
++import kotlinx.serialization.json.jsonArray
++import kotlinx.serialization.json.jsonObject
++import kotlinx.serialization.json.jsonPrimitive
++import okhttp3.Response
++import okhttp3.WebSocket
++import okhttp3.WebSocketListener
++import okhttp3.mockwebserver.Dispatcher
++import okhttp3.mockwebserver.MockResponse
++import okhttp3.mockwebserver.MockWebServer
++import okhttp3.mockwebserver.RecordedRequest
++
++/**
++ * A tiny in-process Nostr relay (NIP-01 subset) on top of MockWebServer's WebSocket upgrade.
++ * It keeps the live subscriptions (REQ/CLOSE), records every EVENT published to it and pushes
++ * events that the test injects to every matching live subscription. Stored events are not replayed.
++ */
++class FakeRelay(val label: String) : Closeable {
++
++    private val server = MockWebServer()
++    private val subscriptions = ConcurrentHashMap<WebSocket, ConcurrentHashMap<String, JsonObject>>()
++    private val publishedEvents = CopyOnWriteArrayList<JsonObject>()
++    private val openedSockets = java.util.concurrent.atomic.AtomicInteger()
++    private val receivedFrames = java.util.concurrent.atomic.AtomicInteger()
++
++    private val listener = object : WebSocketListener() {
++        override fun onOpen(webSocket: WebSocket, response: Response) {
++            openedSockets.incrementAndGet()
++            subscriptions.putIfAbsent(webSocket, ConcurrentHashMap())
++        }
++
++        override fun onMessage(webSocket: WebSocket, text: String) {
++            receivedFrames.incrementAndGet()
++            handleMessage(webSocket, text)
++        }
++
++        override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
++            subscriptions.remove(webSocket)
++            webSocket.close(1000, null)
++        }
++
++        override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
++            subscriptions.remove(webSocket)
++        }
++
++        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
++            subscriptions.remove(webSocket)
++        }
++    }
++
++    val url: String
++
++    init {
++        server.dispatcher = object : Dispatcher() {
++            override fun dispatch(request: RecordedRequest): MockResponse =
++                MockResponse().withWebSocketUpgrade(listener)
++        }
++        server.start(InetAddress.getByName("127.0.0.1"), 0)
++        url = "ws://127.0.0.1:${server.port}"
++    }
++
++    private fun handleMessage(webSocket: WebSocket, text: String) {
++        val message = runCatching { Json.parseToJsonElement(text).jsonArray }.getOrNull() ?: return
++        when (message.getOrNull(0)?.jsonPrimitive?.contentOrNull) {
++            "REQ" -> {
++                val subscriptionId = message[1].jsonPrimitive.content
++                val filter = message.getOrNull(2)?.jsonObject ?: JsonObject(emptyMap())
++                subscriptions.getOrPut(webSocket) { ConcurrentHashMap() }[subscriptionId] = filter
++                webSocket.send(buildJsonArray { add(JsonPrimitive("EOSE")); add(JsonPrimitive(subscriptionId)) }.toString())
++            }
++
++            "CLOSE" -> {
++                val subscriptionId = message[1].jsonPrimitive.content
++                subscriptions[webSocket]?.remove(subscriptionId)
++            }
++
++            "EVENT" -> {
++                val event = message[1].jsonObject
++                publishedEvents += event
++                webSocket.send(
++                    buildJsonArray {
++                        add(JsonPrimitive("OK"))
++                        add(event["id"] ?: JsonPrimitive(""))
++                        add(JsonPrimitive(true))
++                        add(JsonPrimitive(""))
++                    }.toString(),
++                )
++            }
++        }
++    }
++
++    /** Number of live subscriptions whose filter would match a NIP-46 request addressed to [pubKey]. */
++    fun liveSubscriptionsFor(pubKey: String): Int =
++        subscriptions.values.sumOf { subs -> subs.values.count { it.matches(kind = NIP46_KIND, pTag = pubKey) } }
++
++    /** Pushes [event] to every live subscription whose filter matches it. Returns how many got it. */
++    fun deliver(event: JsonObject): Int {
++        val kind = event["kind"]?.jsonPrimitive?.int ?: return 0
++        val pTags = (event["tags"] as? JsonArray).orEmpty()
++            .mapNotNull { it as? JsonArray }
++            .filter { it.getOrNull(0)?.jsonPrimitive?.contentOrNull == "p" }
++            .mapNotNull { it.getOrNull(1)?.jsonPrimitive?.contentOrNull }
++        var delivered = 0
++        subscriptions.forEach { (socket, subs) ->
++            subs.forEach { (subscriptionId, filter) ->
++                if (pTags.any { filter.matches(kind = kind, pTag = it) }) {
++                    val frame = buildJsonArray {
++                        add(JsonPrimitive("EVENT"))
++                        add(JsonPrimitive(subscriptionId))
++                        add(event)
++                    }.toString()
++                    if (socket.send(frame)) delivered++
++                }
++            }
++        }
++        return delivered
++    }
++
++    /** Short diagnostics for failure messages. */
++    fun stats(): String =
++        "$label($url): sockets opened=${openedSockets.get()} live=${subscriptions.size} " +
++            "subscriptions=${subscriptions.values.sumOf { it.size }} frames=${receivedFrames.get()} published=${publishedEvents.size} " +
++            "requests=${server.requestCount}"
++
++    /** Every event that was published to this relay so far (in arrival order). */
++    fun published(): List<JsonObject> = publishedEvents.toList()
++
++    private fun JsonObject.matches(kind: Int, pTag: String): Boolean {
++        val kinds = (this["kinds"] as? JsonArray)?.map { it.jsonPrimitive.int }
++        if (kinds != null && kind !in kinds) return false
++        val pFilter = (this["#p"] as? JsonArray)?.map { it.jsonPrimitive.content }
++        if (pFilter != null && pTag !in pFilter) return false
++        return true
++    }
++
++    override fun close() {
++        subscriptions.keys.forEach { runCatching { it.cancel() } }
++        subscriptions.clear()
++        runCatching { server.shutdown() }
++    }
++
++    companion object {
++        const val NIP46_KIND = 24133
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/HostNativeCrypto.kt b/app/src/test/kotlin/bench/hidden/signer/harness/HostNativeCrypto.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c661b1fe886530eb90a6a87a177effd6a27b6ea0
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/HostNativeCrypto.kt
+@@ -0,0 +1,61 @@
++package bench.hidden.signer.harness
++
++import java.io.File
++import java.util.zip.ZipFile
++
++/**
++ * NIP-44 (used for every NIP-46 message) runs on libsodium through JNA. The app ships the Android builds of both
++ * native libraries, which a JVM test cannot load. The grading image's offline Gradle cache also holds the desktop
++ * builds (the account modules' desktop target uses them): this extracts the linux-x86-64 JNA dispatcher and
++ * libsodium once and points JNA at them, so the app's own crypto code runs unchanged inside Robolectric.
++ */
++object HostNativeCrypto {
++
++    @Volatile
++    private var prepared = false
++
++    @Synchronized
++    fun prepare() {
++        if (prepared) return
++        val caches = cacheRoots().map { File(it, "caches/modules-2/files-2.1") }.filter { it.isDirectory }
++        check(caches.isNotEmpty()) { "No Gradle module cache found in ${cacheRoots()}" }
++        val dir = File(System.getProperty("java.io.tmpdir"), "bench-hidden-natives").apply { mkdirs() }
++
++        val jnaVersion = caches.flatMap { root ->
++            File(root, "net.java.dev.jna/jna").listFiles().orEmpty().filter { v ->
++                v.walkTopDown().any { it.name == "jna-${v.name}.aar" }
++            }.map { it.name }
++        }.maxWithOrNull(compareBy<String> { it.split('.').map { p -> p.toIntOrNull() ?: 0 }.let { l -> l.getOrElse(0) { 0 } * 1_000_000 + l.getOrElse(1) { 0 } * 1_000 + l.getOrElse(2) { 0 } } })
++            ?: error("No Android JNA in the Gradle cache")
++        val jnaJar = caches.flatMap { File(it, "net.java.dev.jna/jna/$jnaVersion").walkTopDown().filter { f -> f.name == "jna-$jnaVersion.jar" }.toList() }
++            .firstOrNull() ?: error("No desktop jna-$jnaVersion.jar in the Gradle cache")
++        val sodiumJar = caches.flatMap { File(it, "com.goterl/lazysodium-java").walkTopDown().filter { f -> f.name.startsWith("lazysodium-java-") && f.name.endsWith(".jar") }.toList() }
++            .firstOrNull() ?: error("No lazysodium-java jar in the Gradle cache")
++
++        extract(jnaJar, "com/sun/jna/linux-x86-64/libjnidispatch.so", File(dir, "libjnidispatch.so"))
++        extract(sodiumJar, "linux64/libsodium.so", File(dir, "libsodium.so"))
++
++        System.setProperty("jna.boot.library.path", dir.absolutePath)
++        System.setProperty("jna.library.path", dir.absolutePath)
++        System.setProperty("jna.nosys", "false")
++        prepared = true
++    }
++
++    private fun cacheRoots(): List<File> =
++        listOfNotNull(
++            System.getenv("GRADLE_USER_HOME")?.let { File(it) },
++            File(System.getProperty("user.home"), ".gradle"),
++            File("/root/.gradle"),
++            File("/opt/bench/gradle-home"),
++        ).distinct()
++
++    private fun extract(jar: File, entry: String, target: File) {
++        if (target.isFile && target.length() > 0) return
++        ZipFile(jar).use { zip ->
++            val e = zip.getEntry(entry) ?: error("$entry not found in $jar")
++            val tmp = File(target.parentFile, target.name + ".tmp-" + System.nanoTime())
++            zip.getInputStream(e).use { input -> tmp.outputStream().use { input.copyTo(it) } }
++            tmp.renameTo(target)
++        }
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/NoCameraScannerModule.kt b/app/src/test/kotlin/bench/hidden/signer/harness/NoCameraScannerModule.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d5b32837cd7dd73487da36e248813157dc63a836
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/NoCameraScannerModule.kt
+@@ -0,0 +1,24 @@
++package bench.hidden.signer.harness
++
++import androidx.camera.core.ImageProxy
++import dagger.Module
++import dagger.Provides
++import dagger.hilt.components.SingletonComponent
++import dagger.hilt.testing.TestInstallIn
++import net.primal.android.scanner.analysis.QrCodeResultDecoder
++import net.primal.android.scanner.analysis.di.ScannerModule
++import net.primal.android.scanner.domain.QrCodeResult
++
++/**
++ * The aosp QR decoder loads the zbar native library (Android-only) as soon as it is created, which every activity
++ * that injects it would do on the JVM. No test scans codes, so tests get a decoder that never decodes anything.
++ */
++@Module
++@TestInstallIn(components = [SingletonComponent::class], replaces = [ScannerModule::class])
++object NoCameraScannerModule {
++    @Provides
++    fun provideQrCodeResultDecoder(): QrCodeResultDecoder =
++        object : QrCodeResultDecoder {
++            override fun process(imageProxy: ImageProxy): QrCodeResult? = null
++        }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/NostrChecks.kt b/app/src/test/kotlin/bench/hidden/signer/harness/NostrChecks.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c21fe2e9ccc0f274e369efbe167eaaa718f45986
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/NostrChecks.kt
+@@ -0,0 +1,71 @@
++package bench.hidden.signer.harness
++
++import fr.acinq.secp256k1.Secp256k1
++import kotlinx.serialization.json.Json
++import kotlinx.serialization.json.JsonArray
++import kotlinx.serialization.json.contentOrNull
++import kotlinx.serialization.json.int
++import kotlinx.serialization.json.jsonArray
++import kotlinx.serialization.json.jsonObject
++import kotlinx.serialization.json.jsonPrimitive
++import kotlinx.serialization.json.long
++import net.primal.domain.nostr.NostrUnsignedEvent
++import net.primal.domain.nostr.cryptography.calculateEventId
++
++data class SignedEventView(
++    val id: String,
++    val pubKey: String,
++    val createdAt: Long,
++    val kind: Int,
++    val content: String,
++    val tags: List<List<String>>,
++    val sig: String,
++)
++
++object NostrChecks {
++
++    fun parseSignedEvent(json: String, check: String): SignedEventView {
++        val obj = runCatching { Json.parseToJsonElement(json).jsonObject }.getOrNull()
++            ?: throw AssertionError("[$check] the sign_event result is not a JSON event: ${json.take(200)}")
++        fun field(name: String) = obj[name] ?: throw AssertionError("[$check] signed event lacks \"$name\": ${json.take(200)}")
++        return SignedEventView(
++            id = field("id").jsonPrimitive.content,
++            pubKey = field("pubkey").jsonPrimitive.content,
++            createdAt = field("created_at").jsonPrimitive.long,
++            kind = field("kind").jsonPrimitive.int,
++            content = field("content").jsonPrimitive.content,
++            tags = (obj["tags"] as? JsonArray).orEmpty().map { t -> t.jsonArray.map { it.jsonPrimitive.contentOrNull.orEmpty() } },
++            sig = field("sig").jsonPrimitive.content,
++        )
++    }
++
++    /** Asserts that [json] is a valid NIP-01 event signed by [expectedPubKey] with the requested kind/content/tags. */
++    fun assertSignedBy(
++        json: String,
++        expectedPubKey: String,
++        kind: Int,
++        content: String,
++        tags: List<List<String>>,
++        check: String,
++    ): SignedEventView {
++        val event = parseSignedEvent(json, check)
++        if (event.pubKey != expectedPubKey) {
++            throw AssertionError("[$check] signed event pubkey: expected the connected account $expectedPubKey, actual ${event.pubKey}")
++        }
++        if (event.kind != kind) throw AssertionError("[$check] signed event kind: expected $kind, actual ${event.kind}")
++        if (event.content != content) throw AssertionError("[$check] signed event content: expected \"$content\", actual \"${event.content}\"")
++        if (event.tags != tags) throw AssertionError("[$check] signed event tags: expected $tags, actual ${event.tags}")
++        val unsigned = NostrUnsignedEvent(
++            pubKey = event.pubKey,
++            createdAt = event.createdAt,
++            tags = Json.parseToJsonElement(json).jsonObject["tags"]?.jsonArray?.map { it.jsonArray }.orEmpty(),
++            kind = event.kind,
++            content = event.content,
++        )
++        val computedId = unsigned.calculateEventId().toHexString()
++        if (computedId != event.id) throw AssertionError("[$check] signed event id does not match its content (expected $computedId, actual ${event.id})")
++        val valid = Secp256k1.get().verifySchnorr(event.sig.hexToBytes(), event.id.hexToBytes(), event.pubKey.hexToBytes())
++        if (!valid) throw AssertionError("[$check] signed event signature is not valid for ${event.pubKey}")
++        return event
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/SettingsDriver.kt b/app/src/test/kotlin/bench/hidden/signer/harness/SettingsDriver.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..eb01dc0c21819bd712774e7e1aa3e7f72af6a02b
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/SettingsDriver.kt
+@@ -0,0 +1,193 @@
++package bench.hidden.signer.harness
++
++import androidx.compose.ui.semantics.SemanticsNode
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.state.ToggleableState
++import androidx.compose.ui.test.junit4.ComposeTestRule
++import androidx.compose.ui.test.performClick
++import androidx.test.espresso.Espresso
++import bench.hidden.signer.harness.UiQueries.allDescendants
++import bench.hidden.signer.harness.UiQueries.allNodes
++import bench.hidden.signer.harness.UiQueries.byId
++import bench.hidden.signer.harness.UiQueries.clickNode
++import bench.hidden.signer.harness.UiQueries.nodesWithText
++import bench.hidden.signer.harness.UiQueries.ownTexts
++import bench.hidden.signer.harness.UiQueries.toggleState
++
++/**
++ * Walks the app's settings like a user: Settings > Connected Apps > app details > "Permissions", using only
++ * texts shown on screen (existing screen texts, and the texts the task statement gives for the new screen).
++ */
++class SettingsDriver(
++    private val compose: ComposeTestRule,
++    private val world: SignerTestBase,
++    private val sheet: ApprovalSheetDriver,
++) {
++
++    private fun clickText(text: String, check: String, exact: Boolean = true) {
++        val node = compose.nodesWithText(text, exact).firstOrNull()
++            ?: throw AssertionError("[$check] no \"$text\" on screen; texts: ${screenTexts()}")
++        compose.clickNode(node)
++        compose.waitForIdle()
++    }
++
++    fun screenTexts(): List<String> = compose.allNodes().flatMap { it.ownTexts() }
++
++    /**
++     * The approval sheet opens by itself over any screen while requests are waiting; a user has to close it
++     * before using the screen below. Waits [graceMs] for it when [expectSheet] and closes it if it is shown.
++     */
++    fun closeApprovalSheetIfShown(check: String, expectSheet: Boolean, graceMs: Long = 3_000) {
++        if (expectSheet) {
++            runCatching { world.waitFor("[$check] approval sheet over settings", timeoutMs = graceMs) { sheet.isShown() } }
++        }
++        if (sheet.isShown()) {
++            sheet.close(check)
++            world.waitFor("[$check] approval sheet closed before using settings") { !sheet.isShown() }
++        }
++    }
++
++    /** From the Settings home: "Connected Apps" > [appName]. Ends on the app's details screen. */
++    fun openDetails(appName: String, check: String, expectSheet: Boolean = false) {
++        world.waitFor("[$check] Settings home shows \"Connected Apps\"") { compose.hasTextExact(CONNECTED_APPS) }
++        closeApprovalSheetIfShown(check, expectSheet)
++        clickText(CONNECTED_APPS, check)
++        world.waitFor("[$check] Connected Apps lists \"$appName\"") { compose.hasTextExact(appName) }
++        clickText(appName, check)
++        world.waitFor("[$check] details screen of \"$appName\" is shown") { compose.hasTextExact(AUTO_START) }
++    }
++
++    /** On the details screen: taps the "Permissions" entry and waits for the permissions screen. */
++    fun openPermissions(check: String) {
++        val entry = compose.nodesWithText(PERMISSIONS).firstOrNull()
++            ?: throw AssertionError("[$check] the details screen has no \"$PERMISSIONS\" entry; texts: ${screenTexts()}")
++        compose.clickNode(entry)
++        compose.waitForIdle()
++        world.waitFor("[$check] the permissions screen lists \"${Labels.GET_PUBLIC_KEY}\"") {
++            compose.hasTextExact(Labels.GET_PUBLIC_KEY) && !compose.hasTextExact(AUTO_START)
++        }
++    }
++
++    fun back() {
++        Espresso.pressBack()
++        compose.waitForIdle()
++    }
++
++    /** Leaves the permissions screen (Back) and waits for the details screen. */
++    fun backToDetails(check: String) {
++        back()
++        world.waitFor("[$check] back on the details screen") { compose.hasTextExact(AUTO_START) }
++    }
++
++    fun permissionRowExists(label: String): Boolean = compose.nodesWithText(label).isNotEmpty()
++
++    /** Texts of rows on the permissions screen that look like signing permissions ("Sign event (kind N)"). */
++    fun signEventRows(): List<String> =
++        screenTexts().filter { it.trim().startsWith("Sign event (kind", ignoreCase = true) }.map { it.trim() }.distinct()
++
++    /** The current setting ("Allow", "Deny" or "Ask") shown in the row labelled [label]. */
++    fun permissionValue(label: String, check: String): String {
++        val labelNode = compose.nodesWithText(label).singleOrNull()
++            ?: throw AssertionError("[$check] expected one \"$label\" row on the permissions screen; texts: ${screenTexts()}")
++        return valueNear(labelNode)
++            ?: throw AssertionError("[$check] the \"$label\" row shows none of $SETTINGS; texts: ${screenTexts()}")
++    }
++
++    private fun SemanticsNode.settingWord(): String? =
++        ownTexts().map { it.trim() }.firstOrNull { t -> SETTINGS.any { it.equals(t, ignoreCase = true) } }
++            ?.let { t -> SETTINGS.first { it.equals(t, ignoreCase = true) } }
++
++    private fun SemanticsNode.isMarkedSelected(): Boolean {
++        var cur: SemanticsNode? = this
++        repeat(3) {
++            val c = cur ?: return false
++            if (c.config.getOrNull(SemanticsProperties.Selected) == true) return true
++            if (c.toggleState() == ToggleableState.On) return true
++            cur = c.parent
++        }
++        return false
++    }
++
++    private fun valueNear(labelNode: SemanticsNode): String? {
++        labelNode.settingWord()?.let { return it }
++        var cur = labelNode.parent
++        while (cur != null) {
++            val words = (listOf(cur) + cur.allDescendants()).filter { it.settingWord() != null }
++            when {
++                words.size == 1 -> return words.single().settingWord()
++                words.size > 1 -> {
++                    val selected = words.filter { it.isMarkedSelected() }
++                    return if (selected.size == 1) selected.single().settingWord() else null
++                }
++            }
++            if (cur.allDescendants().count { n -> n.ownTexts().any { t -> Labels.STANDARD.any { t.trim().equals(it, true) } } } > 1) {
++                return null
++            }
++            cur = cur.parent
++        }
++        return null
++    }
++
++    /** Taps the row labelled [label] and picks [value] among the choices that are offered. */
++    fun setPermission(label: String, value: String, check: String) {
++        val before = compose.nodesWithText(value).map { it.id }.toSet()
++        val labelNode = compose.nodesWithText(label).singleOrNull()
++            ?: throw AssertionError("[$check] expected one \"$label\" row; texts: ${screenTexts()}")
++        compose.clickNode(labelNode)
++        compose.waitForIdle()
++        runCatching {
++            world.waitFor("[$check] choices are offered after tapping \"$label\"", timeoutMs = 4_000) {
++                compose.nodesWithText(value).any { it.id !in before }
++            }
++        }
++        val target = compose.nodesWithText(value).lastOrNull { it.id !in before }
++            ?: compose.nodesWithText(label).firstOrNull()?.let { rowChoice(it, value) }
++            ?: throw AssertionError("[$check] cannot find the \"$value\" choice for \"$label\"; texts: ${screenTexts()}")
++        compose.clickNode(target)
++        compose.waitForIdle()
++        world.waitFor("[$check] the \"$label\" row shows \"$value\" (texts: ${screenTexts()})") {
++            runCatching { permissionValue(label, check) }.getOrNull() == value
++        }
++    }
++
++    private fun rowChoice(labelNode: SemanticsNode, value: String): SemanticsNode? {
++        var cur = labelNode.parent
++        while (cur != null) {
++            val hit = cur.allDescendants().filter { n -> n.ownTexts().any { it.trim().equals(value, true) } }
++            if (hit.isNotEmpty()) return hit.first()
++            cur = cur.parent
++        }
++        return null
++    }
++
++    // ------------------------------------------------------------ details screen actions (existing texts)
++
++    fun tap(text: String, check: String) = clickText(text, check)
++
++    fun autoStartSwitchState(): ToggleableState? =
++        compose.allNodes().firstOrNull { it.toggleState() != null && it.parent?.allDescendants()?.any { n -> n.ownTexts().any { t -> t.equals(AUTO_START, true) } } == true }
++            ?.toggleState()
++            ?: compose.allNodes().firstOrNull { it.toggleState() != null }?.toggleState()
++
++    fun deleteConnection(check: String) {
++        clickText(DELETE_CONNECTION, check)
++        world.waitFor("[$check] the delete confirmation shows \"$DELETE\"") { compose.hasTextExact(DELETE) }
++        clickText(DELETE, check)
++    }
++
++    companion object {
++        const val CONNECTED_APPS = "Connected Apps"
++        const val AUTO_START = "Auto start session"
++        const val PERMISSIONS = "Permissions"
++        const val EDIT_NAME = "Edit Name"
++        const val SAVE = "Save"
++        const val DELETE_CONNECTION = "Delete Connection"
++        const val DELETE = "Delete"
++        const val START_SESSION = "Start Session"
++        const val END_SESSION = "End Session"
++        val SETTINGS = listOf("Allow", "Deny", "Ask")
++
++        fun ComposeTestRule.hasTextExact(text: String): Boolean = nodesWithText(text, exact = true).isNotEmpty()
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/SettingsHostActivity.kt b/app/src/test/kotlin/bench/hidden/signer/harness/SettingsHostActivity.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..482b2380c42efbdabf6810517dcc57b04aaea662
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/SettingsHostActivity.kt
+@@ -0,0 +1,53 @@
++package bench.hidden.signer.harness
++
++import android.os.Bundle
++import androidx.activity.compose.setContent
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.LocalRippleConfiguration
++import androidx.compose.material3.RippleConfiguration
++import androidx.compose.material3.RippleDefaults
++import androidx.compose.runtime.CompositionLocalProvider
++import androidx.fragment.app.FragmentActivity
++import dagger.hilt.android.AndroidEntryPoint
++import javax.inject.Inject
++import net.primal.android.LocalContentDisplaySettings
++import net.primal.android.LocalPrimalTheme
++import net.primal.android.LocalQrCodeDecoder
++import net.primal.android.navigation.PrimalAppNavigation
++import net.primal.android.scanner.analysis.QrCodeResultDecoder
++import net.primal.android.theme.AppTheme
++import net.primal.android.theme.PrimalTheme
++import net.primal.android.theme.domain.PrimalTheme as PrimalThemeType
++import net.primal.android.user.domain.ContentDisplaySettings
++
++/**
++ * Hosts the app's own navigation graph ([PrimalAppNavigation]) the same way MainActivity does, but starts it
++ * on the existing "settings" graph, so tests can walk Settings > Connected Apps > app details like a user.
++ */
++@AndroidEntryPoint
++class SettingsHostActivity : FragmentActivity() {
++
++    @Inject
++    lateinit var qrCodeResultDecoder: QrCodeResultDecoder
++
++    @OptIn(ExperimentalMaterial3Api::class)
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++        val theme = PrimalThemeType.Sunset
++        setContent {
++            PrimalTheme(primalTheme = theme) {
++                CompositionLocalProvider(
++                    LocalPrimalTheme provides theme,
++                    LocalRippleConfiguration provides RippleConfiguration(
++                        color = AppTheme.colorScheme.outline,
++                        rippleAlpha = RippleDefaults.RippleAlpha,
++                    ),
++                    LocalContentDisplaySettings provides ContentDisplaySettings(),
++                    LocalQrCodeDecoder provides qrCodeResultDecoder,
++                ) {
++                    PrimalAppNavigation(startDestination = "settings")
++                }
++            }
++        }
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/SignerTestBase.kt b/app/src/test/kotlin/bench/hidden/signer/harness/SignerTestBase.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..87764c396af0ae942f96d516c53ea981a217f306
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/SignerTestBase.kt
+@@ -0,0 +1,571 @@
++package bench.hidden.signer.harness
++
++import android.app.Application
++import android.content.pm.ActivityInfo
++import android.os.Looper
++import androidx.compose.ui.test.junit4.createEmptyComposeRule
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.SavedStateHandle
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.ViewModelProvider
++import androidx.lifecycle.ViewModelStore
++import androidx.test.core.app.ActivityScenario
++import androidx.test.core.app.ApplicationProvider
++import dagger.hilt.android.testing.HiltAndroidRule
++import java.time.Duration
++import javax.inject.Inject
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.cancel
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.launch
++import kotlinx.coroutines.runBlocking
++import kotlinx.coroutines.withTimeout
++import net.primal.android.MainActivity
++import net.primal.android.core.di.SignerConnectionInitializerFactory
++import net.primal.android.core.push.PushNotificationsTokenUpdater
++import net.primal.android.core.service.PrimalRemoteSignerService
++import net.primal.android.navigation.NOSTR_CONNECT_URI
++import net.primal.android.nostrconnect.NostrConnectContract
++import net.primal.android.nostrconnect.NostrConnectViewModel
++import net.primal.android.nostrconnect.handler.RemoteSignerSessionHandler
++import net.primal.android.settings.connected.details.ConnectedAppDetailsContract
++import net.primal.android.settings.connected.details.ConnectedAppDetailsViewModel
++import net.primal.android.user.accounts.UserAccountsStore
++import net.primal.android.user.accounts.active.ActiveAccountStore
++import net.primal.android.user.credentials.CredentialsStore
++import net.primal.android.user.domain.UserAccount
++import net.primal.android.wallet.repository.ExchangeRateHandler
++import net.primal.data.account.repository.repository.factory.AccountRepositoryFactory
++import net.primal.domain.account.model.AppConnection
++import net.primal.domain.account.model.AppSession
++import net.primal.domain.account.model.RequestState
++import net.primal.domain.account.model.SessionEvent
++import net.primal.domain.account.repository.ConnectionRepository
++import net.primal.domain.account.repository.SessionEventRepository
++import net.primal.domain.account.repository.SessionRepository
++import net.primal.domain.nostr.cryptography.NostrKeyPair
++import net.primal.domain.nostr.cryptography.utils.CryptoUtils
++import net.primal.domain.nostr.cryptography.utils.hexToNsecHrp
++import org.junit.After
++import org.junit.Before
++import org.junit.Rule
++import org.robolectric.Robolectric
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.android.controller.ServiceController
++
++/**
++ * Shared world for the remote signer tests: real Hilt graph, real account database (unencrypted, as the app
++ * runs it), an nsec account, fake relays (MockWebServer WebSockets) and fake NIP-46 client apps.
++ * The signer runs like in the app: the app's own PrimalRemoteSignerService, started from the start request
++ * the app issues when a session starts.
++ */
++abstract class SignerTestBase {
++
++    @get:Rule(order = 0)
++    val hilt = HiltAndroidRule(this)
++
++    @get:Rule(order = 1)
++    val compose = createEmptyComposeRule()
++
++    @Inject lateinit var credentialsStore: CredentialsStore
++
++    @Inject lateinit var userAccountsStore: UserAccountsStore
++
++    @Inject lateinit var activeAccountStore: ActiveAccountStore
++
++    @Inject lateinit var exchangeRateHandler: ExchangeRateHandler
++
++    @Inject lateinit var signerConnectionInitializerFactory: SignerConnectionInitializerFactory
++
++    @Inject lateinit var signerSessionHandler: RemoteSignerSessionHandler
++
++    @Inject lateinit var tokenUpdater: PushNotificationsTokenUpdater
++
++    @Inject lateinit var connectionRepository: ConnectionRepository
++
++    @Inject lateinit var sessionRepository: SessionRepository
++
++    @Inject lateinit var sessionEventRepository: SessionEventRepository
++
++    protected val app: Application get() = ApplicationProvider.getApplicationContext()
++
++    protected val sheet: ApprovalSheetDriver by lazy { ApprovalSheetDriver(compose, this) }
++
++    protected val settings: SettingsDriver by lazy { SettingsDriver(compose, this, sheet) }
++
++    /** The nsec account that client apps connect to. */
++    protected val user: NostrKeyPair = USER_KEYS
++
++    private val relays = mutableListOf<FakeRelay>()
++    private val viewModelStores = mutableListOf<ViewModelStore>()
++    private val scenarios = mutableListOf<ActivityScenario<*>>()
++    private var signerService: ServiceController<PrimalRemoteSignerService>? = null
++    private val collectorScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
++
++    @Before
++    fun setUpSignerWorld() {
++        HostNativeCrypto.prepare()
++        AccountRepositoryFactory.init(context = app, enableDbEncryption = false)
++        clearAccountDatabase()
++        hilt.inject()
++        runBlocking {
++            credentialsStore.saveNsec(user.privateKey.hexToNsecHrp())
++            userAccountsStore.upsertAccount(UserAccount.buildLocal(pubkey = user.pubKey))
++        }
++        shadowOf(app.packageManager).addOrUpdateActivity(
++            ActivityInfo().apply {
++                name = SettingsHostActivity::class.java.name
++                packageName = app.packageName
++            },
++        )
++    }
++
++    @After
++    fun tearDownSignerWorld() {
++        scenarios.reversed().forEach { runCatching { it.close() } }
++        scenarios.clear()
++        viewModelStores.forEach { runCatching { it.clear() } }
++        viewModelStores.clear()
++        collectorScope.cancel()
++        signerService?.let { runCatching { it.destroy() } }
++        signerService = null
++        idleMain(300)
++        relays.forEach { runCatching { it.close() } }
++        relays.clear()
++        dbReaders.shutdownNow()
++    }
++
++    private fun clearAccountDatabase() {
++        // The account database is a process-wide singleton of the account module: empty it between tests.
++        val db = AccountRepositoryFactory::class.java.getMethod("resolveAccountDatabase")
++            .invoke(AccountRepositoryFactory) as androidx.room.RoomDatabase
++        val worker = Thread { db.clearAllTables() }
++        worker.start()
++        worker.join(30_000)
++    }
++
++    // ---------------------------------------------------------------- relays and client apps
++
++    protected fun relay(label: String): FakeRelay = FakeRelay(label).also { relays += it }
++
++    protected fun clientApp(name: String, vararg relays: FakeRelay): FakeClientApp =
++        FakeClientApp(name = name, relays = relays.toList().ifEmpty { listOf(relay("relay-$name")) })
++
++    // ---------------------------------------------------------------- time and waiting
++
++    fun idleMain(millis: Long = 0) {
++        val looper = shadowOf(Looper.getMainLooper())
++        if (millis <= 0) {
++            looper.idle()
++            return
++        }
++        val end = System.nanoTime() + millis * 1_000_000
++        while (System.nanoTime() < end) {
++            looper.idleFor(Duration.ofMillis(16))
++            Thread.sleep(16)
++        }
++    }
++
++    /** Bounded wait for a condition that is produced by real background work (relays, database, signer). */
++    fun waitFor(what: String, timeoutMs: Long = 15_000, condition: () -> Boolean) {
++        val deadline = System.nanoTime() + timeoutMs * 1_000_000
++        var idleProblem: Throwable? = null
++        while (true) {
++            if (scenarios.isNotEmpty()) {
++                idleProblem = runCatching { compose.waitForIdle() }.exceptionOrNull() ?: idleProblem
++            } else {
++                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(16))
++            }
++            if (condition()) return
++            if (System.nanoTime() > deadline) {
++                val screen = if (scenarios.isNotEmpty()) runCatching { settings.screenTexts().take(40).toString() }.getOrDefault("?") else "-"
++                throw AssertionError(
++                    "[$currentStep] Timed out after ${timeoutMs}ms waiting for: $what; on screen: $screen" +
++                        (idleProblem?.let { " (the UI also reported: ${it.javaClass.simpleName}: ${it.message?.take(160)})" } ?: ""),
++                )
++            }
++            Thread.sleep(25)
++        }
++    }
++
++    /** Lets background work run for a while (used before asserting that something did NOT happen). */
++    fun settle(millis: Long = 1_500) {
++        val end = System.nanoTime() + millis * 1_000_000
++        while (System.nanoTime() < end) {
++            if (scenarios.isNotEmpty()) runCatching { compose.waitForIdle() } else idleMain(0)
++            Thread.sleep(40)
++        }
++    }
++
++    // ---------------------------------------------------------------- connecting (Nostr Connect sheet's view model)
++
++    protected fun newNostrConnectViewModel(link: String): NostrConnectViewModel {
++        val vm = NostrConnectViewModel(
++            savedStateHandle = SavedStateHandle(mapOf(NOSTR_CONNECT_URI to link)),
++            accountsStore = userAccountsStore,
++            activeAccountStore = activeAccountStore,
++            exchangeRateHandler = exchangeRateHandler,
++            credentialsStore = credentialsStore,
++            signerConnectionInitializerFactory = signerConnectionInitializerFactory,
++            signerSessionHandler = signerSessionHandler,
++            tokenUpdater = tokenUpdater,
++        )
++        val store = ViewModelStore()
++        ViewModelProvider(
++            store,
++            object : ViewModelProvider.Factory {
++                @Suppress("UNCHECKED_CAST")
++                override fun <T : ViewModel> create(modelClass: Class<T>): T = vm as T
++            },
++        )[NostrConnectViewModel::class.java]
++        viewModelStores += store
++        return vm
++    }
++
++    /**
++     * Connects [client] like the Nostr Connect sheet does: optional trust selection, then "Connect".
++     * Waits for the ConnectionSuccess effect, for the secret reply on the client's relay, then makes sure the
++     * app's signer service (started by the app itself) is running and answering on the relay.
++     */
++    protected fun connect(
++        client: FakeClientApp,
++        trust: NostrConnectContract.TrustLevel? = null,
++        perms: String? = null,
++        url: String? = null,
++        image: String? = null,
++        runAppSigner: Boolean = true,
++    ): AppConnection {
++        val vm = newNostrConnectViewModel(client.link(perms = perms, url = url, image = image))
++        val effects = mutableListOf<NostrConnectContract.SideEffect>()
++        val job: Job = collectorScope.launch { vm.effects.collect { effects += it } }
++        waitFor("[setup] Nostr Connect sheet lists the nsec account") { vm.state.value.selectedAccount != null }
++        if (trust != null) {
++            vm.setEvent(NostrConnectContract.UiEvent.ChangeTab(NostrConnectContract.Tab.PERMISSIONS))
++            vm.setEvent(NostrConnectContract.UiEvent.SelectTrustLevel(trust))
++            waitFor("[setup] trust level $trust selected") { vm.state.value.trustLevel == trust }
++        }
++        vm.setEvent(NostrConnectContract.UiEvent.ClickConnect)
++        waitFor("[setup] Connect of ${client.name} reports ConnectionSuccess") {
++            effects.any { it is NostrConnectContract.SideEffect.ConnectionSuccess }
++        }
++        job.cancel()
++        waitFor("[setup] ${client.name} receives the secret reply (${client.relays.joinToString { it.stats() }})") {
++            client.replies().any { it.result == client.secret }
++        }
++        client.signerPubKey = client.replies().first { it.result == client.secret }.signerPubKey
++        if (runAppSigner) {
++            startSignerServiceIfRequested()
++            awaitSignerAnswers(client)
++        }
++        return connectionOf(client)
++    }
++
++    // ---------------------------------------------------------------- signer service
++
++    /** Starts PrimalRemoteSignerService for every start request the app has issued (as Android would). */
++    protected fun startSignerServiceIfRequested() {
++        val shadowApp = shadowOf(app)
++        while (true) {
++            val intent = shadowApp.nextStartedService ?: break
++            if (intent.component?.className == PrimalRemoteSignerService::class.java.name && signerService == null) {
++                signerService = Robolectric.buildService(PrimalRemoteSignerService::class.java, intent)
++                    .create()
++                    .startCommand(0, 1)
++            }
++        }
++    }
++
++    /** Waits until the running signer answers a ping of [client] (it is subscribed on the client's relay). */
++    protected fun awaitSignerAnswers(client: FakeClientApp, via: FakeRelay = client.relays.first()) {
++        // Only pings sent by this call count: an older pong may come from a signer that is gone.
++        val pingIds = mutableSetOf<String>()
++        var lastPing = 0L
++        waitFor("[setup] the signer answers a ping of ${client.name} on ${via.label} (${via.stats()})", timeoutMs = 20_000) {
++            val now = System.nanoTime()
++            if (pingIds.isEmpty() || now - lastPing > 1_000_000_000L) {
++                pingIds += client.ping(via)
++                lastPing = now
++            }
++            client.replies(via).any { it.result == "pong" && it.id in pingIds }
++        }
++    }
++
++    /**
++     * After a UI action that starts a session, the app requests its signer service only once the session is
++     * written (asynchronously); keep picking up start requests until the service runs.
++     */
++    protected fun awaitSignerServiceStartedByApp(check: String) {
++        waitFor("[$check] the app requests its signer service and it starts") {
++            startSignerServiceIfRequested()
++            signerService != null
++        }
++    }
++
++    protected fun destroySignerService() {
++        signerService?.destroy()
++        signerService = null
++    }
++
++    // ---------------------------------------------------------------- data readers (existing repository APIs)
++
++    /** Name of the step a test is in; shown in timeouts of the harness. */
++    protected var currentStep: String = "setup"
++
++    private val dbReaders = java.util.concurrent.Executors.newCachedThreadPool { r ->
++        Thread(r, "bench-db-reader").apply { isDaemon = true }
++    }
++
++    /**
++     * Reads through the app's repositories on a background thread while the main looper keeps running, so work
++     * the app queued on the main thread (view models, screens) is never blocked by the test's read. A read that
++     * does not finish in 5 s is retried; only 45 s without any successful read fail the test.
++     */
++    protected fun <T> readDb(what: String, block: suspend () -> T): T {
++        val deadline = System.nanoTime() + 45_000_000_000L
++        var lastProblem: Throwable? = null
++        while (System.nanoTime() < deadline) {
++            val future = dbReaders.submit(java.util.concurrent.Callable { runBlocking { withTimeout(5_000) { block() } } })
++            while (!future.isDone && System.nanoTime() < deadline) {
++                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(10))
++                runCatching { future.get(15, java.util.concurrent.TimeUnit.MILLISECONDS) }
++            }
++            if (!future.isDone) {
++                future.cancel(true)
++                break
++            }
++            try {
++                return future.get()
++            } catch (e: java.util.concurrent.ExecutionException) {
++                val cause = e.cause ?: e
++                if (cause !is kotlinx.coroutines.TimeoutCancellationException) throw cause
++                lastProblem = cause
++            }
++        }
++        throw AssertionError("[$currentStep] reading $what from the account database did not finish within 45 s (last: $lastProblem)")
++    }
++
++    protected fun connectionOf(client: FakeClientApp): AppConnection =
++        readDb("connection of ${client.name}") { connectionRepository.getConnectionByClientPubKey(client.pubKey).getOrThrow() }
++
++    protected fun connectionOrNull(client: FakeClientApp): AppConnection? =
++        readDb("connection of ${client.name}") { connectionRepository.getConnectionByClientPubKey(client.pubKey).getOrNull() }
++
++    protected fun sessionsOf(connectionId: String): List<AppSession> =
++        readDb("sessions of connection $connectionId") { sessionRepository.observeSessionsByConnectionId(connectionId).first() }
++
++    protected fun ongoingSessionsOf(connectionId: String): List<AppSession> =
++        sessionsOf(connectionId).filter { it.sessionEndedAt == null }
++
++    protected fun logOf(sessionId: String): List<SessionEvent> =
++        readDb("request log of session $sessionId") { sessionEventRepository.getEventsForSession(sessionId).first() }
++
++    protected fun entryOf(sessionId: String, requestId: String): SessionEvent? =
++        logOf(sessionId).firstOrNull { it.eventId == requestId }
++
++    protected fun allLogEntries(connectionId: String): List<SessionEvent> =
++        sessionsOf(connectionId).flatMap { logOf(it.sessionId) }
++
++    protected fun waitForEntry(
++        sessionId: String,
++        requestId: String,
++        state: RequestState,
++        check: String,
++        timeoutMs: Long = 15_000,
++    ): SessionEvent {
++        waitFor("[$check] log entry of $requestId in session $sessionId becomes $state (now: ${entryOf(sessionId, requestId)?.requestState})", timeoutMs) {
++            entryOf(sessionId, requestId)?.requestState == state
++        }
++        return entryOf(sessionId, requestId)!!
++    }
++
++    protected fun waitForReply(client: FakeClientApp, requestId: String, check: String, timeoutMs: Long = 15_000): SignerReply {
++        waitFor("[$check] ${client.name} receives a reply to $requestId", timeoutMs) { client.repliesTo(requestId).isNotEmpty() }
++        return client.repliesTo(requestId).first()
++    }
++
++    /** Waits until the request [requestId] has an entry in the log of [sessionId] and returns it. */
++    protected fun awaitEntry(sessionId: String, requestId: String, check: String, phase: String): SessionEvent {
++        waitFor("[$check] ($phase) request $requestId is recorded in the log of session $sessionId") {
++            entryOf(sessionId, requestId) != null
++        }
++        return entryOf(sessionId, requestId)!!
++    }
++
++    protected fun assertEntry(
++        entry: SessionEvent,
++        expected: RequestState,
++        check: String,
++        phase: String,
++    ) {
++        if (entry.requestState != expected) {
++            throw AssertionError(
++                "[$check] ($phase) log entry of ${entry.eventId} (${entry.requestTypeId}): expected $expected, actual ${entry.requestState}",
++            )
++        }
++        if (expected == RequestState.Pending && entry.completedAt != null) {
++            throw AssertionError("[$check] ($phase) waiting request ${entry.eventId} must have no completion time, has ${entry.completedAt}")
++        }
++        if (expected != RequestState.Pending && entry.completedAt == null) {
++            throw AssertionError("[$check] ($phase) answered request ${entry.eventId} must have a completion time, has none")
++        }
++    }
++
++    /** The request was answered directly: a reply of the expected kind and a matching log entry with completion time. */
++    protected fun expectAnswered(
++        client: FakeClientApp,
++        requestId: String,
++        sessionId: String,
++        success: Boolean,
++        check: String,
++        phase: String,
++    ): SignerReply {
++        val reply = waitForReply(client, requestId, check)
++        if (success && !reply.isSuccess) {
++            throw AssertionError("[$check] ($phase) expected a success reply to $requestId, got error=${reply.error}")
++        }
++        if (!success && !reply.isError) {
++            throw AssertionError("[$check] ($phase) expected an error reply to $requestId, got result=${reply.result?.take(80)}")
++        }
++        val expectedState = if (success) RequestState.Approved else RequestState.Rejected
++        waitFor("[$check] ($phase) log entry of $requestId becomes $expectedState (now ${entryOf(sessionId, requestId)?.requestState})") {
++            entryOf(sessionId, requestId)?.requestState == expectedState
++        }
++        assertEntry(entryOf(sessionId, requestId)!!, expectedState, check, phase)
++        return reply
++    }
++
++    /** The requests wait for the user: pending log entries without completion time and no reply at all. */
++    protected fun expectWaiting(
++        client: FakeClientApp,
++        requestIds: List<String>,
++        sessionId: String,
++        check: String,
++        phase: String,
++    ) {
++        requestIds.forEach { id ->
++            val entry = awaitEntry(sessionId, id, check, phase)
++            if (entry.requestState != RequestState.Pending) {
++                val replies = client.repliesTo(id)
++                throw AssertionError(
++                    "[$check] ($phase) request $id (${entry.requestTypeId}) should wait for the user, but its log entry is " +
++                        "${entry.requestState}; replies seen: ${replies.map { it.result?.take(40) ?: "error:" + it.error }}",
++                )
++            }
++        }
++        assertNoReply(client, requestIds, check, phase)
++        requestIds.forEach { id -> assertEntry(entryOf(sessionId, id)!!, RequestState.Pending, check, phase) }
++    }
++
++    /** The single ongoing session of a connection (waits until there is exactly one). */
++    protected fun ongoingSession(connectionId: String, check: String): AppSession {
++        waitFor("[$check] the connection has exactly one ongoing session (now ${ongoingSessionsOf(connectionId).size})") {
++            ongoingSessionsOf(connectionId).size == 1
++        }
++        return ongoingSessionsOf(connectionId).single()
++    }
++
++    /**
++     * Asserts that none of [requestIds] got a reply: first a ping sent after them must be answered (so the
++     * signer has processed what came before), then we keep watching for a while.
++     */
++    protected fun assertNoReply(client: FakeClientApp, requestIds: List<String>, check: String, phase: String) {
++        val sentinel = client.ping()
++        waitFor("[$check] ($phase) sentinel ping answered") { client.repliesTo(sentinel).isNotEmpty() }
++        settle(1_500)
++        requestIds.forEach { id ->
++            val got = client.repliesTo(id)
++            if (got.isNotEmpty()) {
++                throw AssertionError(
++                    "[$check] ($phase) expected NO reply to $id yet, but ${client.name} received: " +
++                        got.joinToString { "result=${it.result?.take(60)} error=${it.error}" },
++                )
++            }
++        }
++    }
++
++    // ---------------------------------------------------------------- app UI hosts
++
++    protected fun <A : android.app.Activity> launch(activity: Class<A>): ActivityScenario<A> {
++        val scenario = ActivityScenario.launch(activity)
++        scenarios += scenario
++        idleMain(200)
++        runCatching { compose.waitForIdle() }
++        return scenario
++    }
++
++    /** Opens the app (MainActivity), as the user does from the launcher. */
++    protected fun openApp(): ActivityScenario<MainActivity> = launch(MainActivity::class.java)
++
++    /** Opens the app's Settings (its navigation graph started on the existing "settings" route). */
++    protected fun openSettings(): ActivityScenario<SettingsHostActivity> = launch(SettingsHostActivity::class.java)
++
++    protected fun close(scenario: ActivityScenario<*>) {
++        scenario.close()
++        scenarios.remove(scenario)
++        idleMain(100)
++    }
++
++    protected fun sendToBackground(scenario: ActivityScenario<*>) {
++        scenario.moveToState(Lifecycle.State.CREATED)
++        idleMain(1_200)
++    }
++
++    protected fun bringToForeground(scenario: ActivityScenario<*>) {
++        scenario.moveToState(Lifecycle.State.RESUMED)
++        idleMain(300)
++        runCatching { compose.waitForIdle() }
++    }
++
++    // ---------------------------------------------------------------- details screen view model (existing entry)
++
++    protected fun detailsViewModel(connectionId: String): ConnectedAppDetailsViewModel {
++        val vm = ConnectedAppDetailsViewModel(
++            savedStateHandle = SavedStateHandle(mapOf(net.primal.android.navigation.CONNECTION_ID to connectionId)),
++            connectionRepository = connectionRepository,
++            sessionRepository = sessionRepository,
++            sessionHandler = signerSessionHandler,
++            tokenUpdater = tokenUpdater,
++        )
++        val store = ViewModelStore()
++        ViewModelProvider(
++            store,
++            object : ViewModelProvider.Factory {
++                @Suppress("UNCHECKED_CAST")
++                override fun <T : ViewModel> create(modelClass: Class<T>): T = vm as T
++            },
++        )[ConnectedAppDetailsViewModel::class.java]
++        viewModelStores += store
++        return vm
++    }
++
++    /**
++     * Rename as the details screen's "Edit Name" > "Save" does (its EditName and NameChange events). The edit-name
++     * dialog's focused text field never lets Compose go idle under Robolectric, so the dialog itself is not driven.
++     */
++    protected fun renameThroughDetails(connectionId: String, newName: String, check: String) {
++        val details = detailsViewModel(connectionId)
++        waitFor("[$check] details view model loaded") { details.state.value.appName != null }
++        details.send(ConnectedAppDetailsContract.UiEvent.EditName)
++        waitFor("[$check] edit-name dialog requested") { details.state.value.editingName }
++        details.send(ConnectedAppDetailsContract.UiEvent.NameChange(newName))
++        waitFor("[$check] the name is saved and the dialog closed") {
++            !details.state.value.editingName && details.state.value.appName == newName
++        }
++    }
++
++    protected fun ConnectedAppDetailsViewModel.send(event: ConnectedAppDetailsContract.UiEvent) {
++        setEvent(event)
++        idleMain(0)
++    }
++
++    companion object {
++        private const val USER_PRIVATE_KEY = "3e6f8a0c1b2d4e5f60718293a4b5c6d7e8f90112233445566778899aabbccdd1"
++        val USER_KEYS = NostrKeyPair(
++            privateKey = USER_PRIVATE_KEY,
++            pubKey = CryptoUtils.publicKeyCreate(USER_PRIVATE_KEY.hexToBytes()).toHexString(),
++        )
++    }
++}
+diff --git a/app/src/test/kotlin/bench/hidden/signer/harness/UiQueries.kt b/app/src/test/kotlin/bench/hidden/signer/harness/UiQueries.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..42510c96506c7e14f5f81d5cbedeb2c9c079afeb
+--- /dev/null
++++ b/app/src/test/kotlin/bench/hidden/signer/harness/UiQueries.kt
+@@ -0,0 +1,93 @@
++package bench.hidden.signer.harness
++
++import androidx.compose.ui.semantics.SemanticsNode
++import androidx.compose.ui.semantics.SemanticsProperties
++import androidx.compose.ui.semantics.getOrNull
++import androidx.compose.ui.state.ToggleableState
++import androidx.compose.ui.test.SemanticsMatcher
++import androidx.compose.ui.test.SemanticsNodeInteraction
++import androidx.compose.ui.test.isRoot
++import androidx.compose.ui.test.junit4.ComposeTestRule
++import androidx.compose.ui.test.performClick
++import androidx.compose.ui.test.performSemanticsAction
++
++/** Semantics helpers that find things by what the user sees (texts, checked state), never by implementation names. */
++object UiQueries {
++
++    fun SemanticsNode.ownTexts(): List<String> {
++        val texts = config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text }
++        val editable = config.getOrNull(SemanticsProperties.EditableText)?.text
++        val descriptions = config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
++        return texts + listOfNotNull(editable) + descriptions
++    }
++
++    fun SemanticsNode.allDescendants(): List<SemanticsNode> =
++        children.flatMap { listOf(it) + it.allDescendants() }
++
++    fun SemanticsNode.toggleState(): ToggleableState? = config.getOrNull(SemanticsProperties.ToggleableState)
++
++    fun SemanticsNode.isToggle(): Boolean = toggleState() != null
++
++    fun SemanticsNode.rootNode(): SemanticsNode {
++        var cur = this
++        while (cur.parent != null) cur = cur.parent!!
++        return cur
++    }
++
++    /** All nodes of the unmerged trees of every window. */
++    fun ComposeTestRule.allNodes(): List<SemanticsNode> =
++        onAllNodes(isRoot(), useUnmergedTree = true).fetchSemanticsNodes().flatMap { listOf(it) + it.allDescendants() }
++
++    fun ComposeTestRule.nodesWithText(
++        text: String,
++        exact: Boolean = true,
++    ): List<SemanticsNode> =
++        allNodes().filter { node ->
++            node.ownTexts().any { t ->
++                if (exact) t.trim().equals(text, ignoreCase = true) else t.contains(text, ignoreCase = true)
++            }
++        }
++
++    fun ComposeTestRule.hasText(text: String, exact: Boolean = true): Boolean = nodesWithText(text, exact).isNotEmpty()
++
++    /**
++     * Clicks the element the user would tap for [node]: the node itself or its nearest ancestor that has a click
++     * action, through the accessibility click action (not affected by overlays drawn above it).
++     */
++    fun ComposeTestRule.clickNode(node: SemanticsNode) {
++        var cur: SemanticsNode? = node
++        while (cur != null && !cur.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick)) cur = cur.parent
++        val target = cur ?: node
++        if (target.config.contains(androidx.compose.ui.semantics.SemanticsActions.OnClick)) {
++            byId(target.id).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
++        } else {
++            byId(target.id).performClick()
++        }
++    }
++
++    fun ComposeTestRule.byId(id: Int): SemanticsNodeInteraction =
++        onNode(SemanticsMatcher("semantics node #$id") { it.id == id }, useUnmergedTree = true)
++
++    /**
++     * The checkbox that belongs to the row showing [labelNode]: the node itself or an ancestor carrying a
++     * checked state, otherwise the single checkable node of the smallest enclosing group.
++     */
++    fun toggleFor(labelNode: SemanticsNode, boundary: SemanticsNode? = null): SemanticsNode? {
++        var cur: SemanticsNode? = labelNode
++        while (cur != null) {
++            if (cur.isToggle()) return cur
++            if (boundary != null && cur.id == boundary.id) break
++            cur = cur.parent
++        }
++        if (boundary != null && labelNode.id == boundary.id) return null
++        cur = labelNode.parent
++        while (cur != null) {
++            val toggles = cur.allDescendants().filter { it.isToggle() }
++            if (toggles.size == 1) return toggles.single()
++            if (toggles.size > 1) return null
++            if (boundary != null && cur.id == boundary.id) return null
++            cur = cur.parent
++        }
++        return null
++    }
++}

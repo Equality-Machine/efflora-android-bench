@@ -1,0 +1,22 @@
+allprojects {
+  tasks.withType(Test).configureEach {
+    maxParallelForks = 1
+    maxHeapSize = '3g'
+    systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+  }
+  if (path == ':Signal-Android' || path == ':feature:media-send') {
+    tasks.register('benchResolvedDependencies') {
+      doLast {
+        def directory = new File('/opt/bench/preflight/dependencies')
+        directory.mkdirs()
+        configurations.findAll {
+          it.canBeResolved && it.name.endsWith('RuntimeClasspath') && !it.name.toLowerCase().contains('test')
+        }.each { configuration ->
+          def name = project.path.replace(':', '_') + '__' + configuration.name + '.txt'
+          def ids = configuration.incoming.resolutionResult.allComponents.collect { it.id.displayName }.sort()
+          new File(directory, name).text = ids.join('\n') + '\n'
+        }
+      }
+    }
+  }
+}

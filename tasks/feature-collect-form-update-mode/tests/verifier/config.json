@@ -1,0 +1,5 @@
+{
+  "emulator_config": {
+    "test_retry_attempts": 1
+  }
+}

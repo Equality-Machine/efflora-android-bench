@@ -1,0 +1,2231 @@
+diff --git a/core/common/src/main/java/com/futsch1/medtimer/core/common/helpers/DoseAmountParser.kt b/core/common/src/main/java/com/futsch1/medtimer/core/common/helpers/DoseAmountParser.kt
+index 4aef374e42a18230751ef94ed77706aad013b62b..19f7bed686b08a869ac9ebca394640464f733894 100644
+--- a/core/common/src/main/java/com/futsch1/medtimer/core/common/helpers/DoseAmountParser.kt
++++ b/core/common/src/main/java/com/futsch1/medtimer/core/common/helpers/DoseAmountParser.kt
+@@ -44,6 +44,28 @@ object DoseAmountParser {
+         return DoseAmount(parsed.toDouble(), unit)
+     }
+ 
++    /**
++     * Replaces the primary number that [parse] reads in [text] by [replacement] and keeps the rest of the text,
++     * so "1 capsule (25 mg)" with "0.5" becomes "0.5 capsule (25 mg)". Null when [text] contains no number.
++     */
++    fun replaceAmount(text: String, replacement: String, format: NumberFormat? = null): String? {
++        val match = AMOUNT_PATTERN.find(text) ?: return null
++        val number = match.value.replace(" ", "")
++        val effectiveFormat = format ?: numberFormat.get() ?: return null
++        val position = ParsePosition(0)
++        effectiveFormat.parse(number, position) ?: return null
++        // The parsed characters are counted without the spaces removed above.
++        var end = match.range.first
++        var consumed = 0
++        while (consumed < position.index) {
++            if (text[end] != ' ') {
++                consumed++
++            }
++            end++
++        }
++        return text.replaceRange(match.range.first, end, replacement)
++    }
++
+     /** Units are compared ignoring case. */
+     fun key(unit: String): String = unit.lowercase(Locale.ROOT)
+ 
+diff --git a/core/common/src/main/java/com/futsch1/medtimer/core/common/helpers/DosePlanBuilder.kt b/core/common/src/main/java/com/futsch1/medtimer/core/common/helpers/DosePlanBuilder.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d1272b462a7e2b61317790949a161b60eff39dd7
+--- /dev/null
++++ b/core/common/src/main/java/com/futsch1/medtimer/core/common/helpers/DosePlanBuilder.kt
+@@ -0,0 +1,96 @@
++package com.futsch1.medtimer.core.common.helpers
++
++import com.futsch1.medtimer.core.domain.model.DosePlanLadder
++import com.futsch1.medtimer.core.domain.model.DosePlanStep
++import java.math.BigDecimal
++import java.math.RoundingMode
++import java.text.NumberFormat
++import kotlin.math.abs
++import kotlin.math.roundToLong
++
++/** Turns the dose plan editor's input into steps and tells why an input is not a valid plan. */
++object DosePlanBuilder {
++    enum class Error {
++        FINAL_DOSE_NOT_REACHABLE,
++        DOSE_NOT_ABOVE_ZERO,
++        DOSE_WITHOUT_NUMBER,
++        STEP_TOO_SHORT
++    }
++
++    /** The steps of a valid input, or the reason why the input is invalid. */
++    data class Result(val steps: List<DosePlanStep>, val error: Error?)
++
++    private const val MAX_STEPS = 1000
++    private const val FRACTION_DIGITS = 3
++    private const val TOLERANCE = 1e-6
++
++    /**
++     * Both formats use the current default locale, so a comma is the decimal separator where the language writes
++     * one. Numbers are read like the stock tracking reads a dosage and written without grouping.
++     */
++    private fun parseFormat(): NumberFormat = NumberFormat.getNumberInstance()
++
++    private fun outputFormat(): NumberFormat = NumberFormat.getNumberInstance().apply {
++        maximumFractionDigits = FRACTION_DIGITS
++        isGroupingUsed = false
++    }
++
++    fun ladder(ladder: DosePlanLadder): Result {
++        val format = parseFormat()
++        val start = DoseAmountParser.parseAmount(ladder.startingDose, format)
++        val final = DoseAmountParser.parseAmount(ladder.finalDose, format)
++        if (start == null || final == null) {
++            return failure(Error.DOSE_WITHOUT_NUMBER)
++        }
++        val days = parseDays(ladder.daysPerStep) ?: return failure(Error.STEP_TOO_SHORT)
++        val change = DoseAmountParser.parseAmount(ladder.changePerStep, format)
++        if (change == null || change <= 0.0) {
++            return failure(Error.FINAL_DOSE_NOT_REACHABLE)
++        }
++        val numberOfChanges = (if (ladder.increase) final - start else start - final) / change
++        val wholeChanges = numberOfChanges.roundToLong()
++        if (numberOfChanges < -TOLERANCE || abs(numberOfChanges - wholeChanges) > TOLERANCE || wholeChanges >= MAX_STEPS) {
++            return failure(Error.FINAL_DOSE_NOT_REACHABLE)
++        }
++        val signedChange = if (ladder.increase) change else -change
++        val values = (0..wholeChanges).map { round(start + it * signedChange) }
++        if (values.any { it <= 0.0 }) {
++            return failure(Error.DOSE_NOT_ABOVE_ZERO)
++        }
++        val startingDose = ladder.startingDose.trim()
++        val output = outputFormat()
++        val steps = values.map { value ->
++            val dosage = DoseAmountParser.replaceAmount(startingDose, output.format(value), format)
++                ?: return failure(Error.DOSE_WITHOUT_NUMBER)
++            DosePlanStep(dosage, days)
++        }
++        return Result(steps, null)
++    }
++
++    /** [steps] are the typed dosage texts and numbers of days. */
++    fun stepList(steps: List<Pair<String, String>>): Result {
++        val format = parseFormat()
++        if (steps.isEmpty()) {
++            return failure(Error.DOSE_WITHOUT_NUMBER)
++        }
++        val amounts = steps.map { DoseAmountParser.parseAmount(it.first, format) }
++        if (amounts.any { it == null }) {
++            return failure(Error.DOSE_WITHOUT_NUMBER)
++        }
++        val days = steps.map { parseDays(it.second) }
++        if (days.any { it == null }) {
++            return failure(Error.STEP_TOO_SHORT)
++        }
++        if (amounts.any { round(it!!) <= 0.0 }) {
++            return failure(Error.DOSE_NOT_ABOVE_ZERO)
++        }
++        return Result(steps.mapIndexed { index, step -> DosePlanStep(step.first.trim(), days[index]!!) }, null)
++    }
++
++    private fun parseDays(text: String): Int? = text.trim().toIntOrNull()?.takeIf { it >= 1 }
++
++    private fun round(value: Double): Double =
++        BigDecimal.valueOf(value).setScale(FRACTION_DIGITS, RoundingMode.HALF_UP).toDouble()
++
++    private fun failure(error: Error) = Result(emptyList(), error)
++}
+diff --git a/core/database/schemas/com.futsch1.medtimer.database.MedicineRoomDatabase/27.json b/core/database/schemas/com.futsch1.medtimer.database.MedicineRoomDatabase/27.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..987c21ab96635596ff191781566ad444a90f0c6f
+--- /dev/null
++++ b/core/database/schemas/com.futsch1.medtimer.database.MedicineRoomDatabase/27.json
+@@ -0,0 +1,572 @@
++{
++  "formatVersion": 1,
++  "database": {
++    "version": 27,
++    "identityHash": "d3a8787cf56a069803889bcc561b5b21",
++    "entities": [
++      {
++        "tableName": "Medicine",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`medicineName` TEXT, `medicineId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `color` INTEGER NOT NULL DEFAULT 0xFFFF0000, `useColor` INTEGER NOT NULL DEFAULT false, `notificationImportance` INTEGER NOT NULL DEFAULT 3, `iconId` INTEGER NOT NULL DEFAULT 0, `amount` REAL NOT NULL DEFAULT 0, `refillSizes` TEXT DEFAULT '[]', `unit` TEXT DEFAULT '', `sortOrder` REAL NOT NULL DEFAULT 1.0, `notes` TEXT DEFAULT '', `showNotificationAsAlarm` INTEGER NOT NULL DEFAULT false, `productionDate` INTEGER NOT NULL DEFAULT 0, `expirationDate` INTEGER NOT NULL DEFAULT 0, `cannotBeSkipped` INTEGER NOT NULL DEFAULT false, `halfLifeHours` REAL NOT NULL DEFAULT 0, `timeToPeakHours` REAL NOT NULL DEFAULT 0)",
++        "fields": [
++          {
++            "fieldPath": "name",
++            "columnName": "medicineName",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "medicineId",
++            "columnName": "medicineId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "color",
++            "columnName": "color",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0xFFFF0000"
++          },
++          {
++            "fieldPath": "useColor",
++            "columnName": "useColor",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "notificationImportance",
++            "columnName": "notificationImportance",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "3"
++          },
++          {
++            "fieldPath": "iconId",
++            "columnName": "iconId",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "amount",
++            "columnName": "amount",
++            "affinity": "REAL",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "refillSizes",
++            "columnName": "refillSizes",
++            "affinity": "TEXT",
++            "defaultValue": "'[]'"
++          },
++          {
++            "fieldPath": "unit",
++            "columnName": "unit",
++            "affinity": "TEXT",
++            "defaultValue": "''"
++          },
++          {
++            "fieldPath": "sortOrder",
++            "columnName": "sortOrder",
++            "affinity": "REAL",
++            "notNull": true,
++            "defaultValue": "1.0"
++          },
++          {
++            "fieldPath": "notes",
++            "columnName": "notes",
++            "affinity": "TEXT",
++            "defaultValue": "''"
++          },
++          {
++            "fieldPath": "showNotificationAsAlarm",
++            "columnName": "showNotificationAsAlarm",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "productionDate",
++            "columnName": "productionDate",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "expirationDate",
++            "columnName": "expirationDate",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "cannotBeSkipped",
++            "columnName": "cannotBeSkipped",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "halfLifeHours",
++            "columnName": "halfLifeHours",
++            "affinity": "REAL",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "timeToPeakHours",
++            "columnName": "timeToPeakHours",
++            "affinity": "REAL",
++            "notNull": true,
++            "defaultValue": "0"
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "medicineId"
++          ]
++        }
++      },
++      {
++        "tableName": "Reminder",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`medicineRelId` INTEGER NOT NULL, `reminderId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `timeInMinutes` INTEGER NOT NULL, `createdTimestamp` INTEGER NOT NULL DEFAULT 0, `consecutiveDays` INTEGER NOT NULL DEFAULT 1, `pauseDays` INTEGER NOT NULL DEFAULT 0, `instructions` TEXT DEFAULT '', `cycleStartDay` INTEGER NOT NULL DEFAULT 19823, `amount` TEXT NOT NULL, `days` TEXT NOT NULL DEFAULT '[true, true, true, true, true, true, true]', `active` INTEGER NOT NULL DEFAULT true, `periodStart` INTEGER NOT NULL DEFAULT 0, `periodEnd` INTEGER NOT NULL DEFAULT 0, `activeDaysOfMonth` INTEGER NOT NULL DEFAULT 0xFFFFFFFF, `linkedReminderId` INTEGER NOT NULL DEFAULT 0, `intervalStart` INTEGER NOT NULL DEFAULT 0, `intervalStartsFromProcessed` INTEGER NOT NULL DEFAULT false, `variableAmount` INTEGER NOT NULL DEFAULT false, `automaticallyTaken` INTEGER NOT NULL DEFAULT false, `intervalStartTimeOfDay` INTEGER NOT NULL DEFAULT 480, `intervalEndTimeOfDay` INTEGER NOT NULL DEFAULT 1320, `windowedInterval` INTEGER NOT NULL DEFAULT false, `outOfStockThreshold` REAL NOT NULL DEFAULT 0.0, `outOfStockReminderType` TEXT NOT NULL DEFAULT 'OFF', `expirationReminderType` TEXT NOT NULL DEFAULT 'OFF', `notificationImportance` TEXT NOT NULL DEFAULT 'SAME_AS_MEDICINE', `dosePlan` TEXT NOT NULL DEFAULT '')",
++        "fields": [
++          {
++            "fieldPath": "medicineRelId",
++            "columnName": "medicineRelId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "reminderId",
++            "columnName": "reminderId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "timeInMinutes",
++            "columnName": "timeInMinutes",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "createdTimestamp",
++            "columnName": "createdTimestamp",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "consecutiveDays",
++            "columnName": "consecutiveDays",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "1"
++          },
++          {
++            "fieldPath": "pauseDays",
++            "columnName": "pauseDays",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "instructions",
++            "columnName": "instructions",
++            "affinity": "TEXT",
++            "defaultValue": "''"
++          },
++          {
++            "fieldPath": "cycleStartDay",
++            "columnName": "cycleStartDay",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "19823"
++          },
++          {
++            "fieldPath": "amount",
++            "columnName": "amount",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "days",
++            "columnName": "days",
++            "affinity": "TEXT",
++            "notNull": true,
++            "defaultValue": "'[true, true, true, true, true, true, true]'"
++          },
++          {
++            "fieldPath": "active",
++            "columnName": "active",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "true"
++          },
++          {
++            "fieldPath": "periodStart",
++            "columnName": "periodStart",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "periodEnd",
++            "columnName": "periodEnd",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "activeDaysOfMonth",
++            "columnName": "activeDaysOfMonth",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0xFFFFFFFF"
++          },
++          {
++            "fieldPath": "linkedReminderId",
++            "columnName": "linkedReminderId",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "intervalStart",
++            "columnName": "intervalStart",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "intervalStartsFromProcessed",
++            "columnName": "intervalStartsFromProcessed",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "variableAmount",
++            "columnName": "variableAmount",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "automaticallyTaken",
++            "columnName": "automaticallyTaken",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "intervalStartTimeOfDay",
++            "columnName": "intervalStartTimeOfDay",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "480"
++          },
++          {
++            "fieldPath": "intervalEndTimeOfDay",
++            "columnName": "intervalEndTimeOfDay",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "1320"
++          },
++          {
++            "fieldPath": "windowedInterval",
++            "columnName": "windowedInterval",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "outOfStockThreshold",
++            "columnName": "outOfStockThreshold",
++            "affinity": "REAL",
++            "notNull": true,
++            "defaultValue": "0.0"
++          },
++          {
++            "fieldPath": "outOfStockReminderType",
++            "columnName": "outOfStockReminderType",
++            "affinity": "TEXT",
++            "notNull": true,
++            "defaultValue": "'OFF'"
++          },
++          {
++            "fieldPath": "expirationReminderType",
++            "columnName": "expirationReminderType",
++            "affinity": "TEXT",
++            "notNull": true,
++            "defaultValue": "'OFF'"
++          },
++          {
++            "fieldPath": "notificationImportance",
++            "columnName": "notificationImportance",
++            "affinity": "TEXT",
++            "notNull": true,
++            "defaultValue": "'SAME_AS_MEDICINE'"
++          },
++          {
++            "fieldPath": "dosePlan",
++            "columnName": "dosePlan",
++            "affinity": "TEXT",
++            "notNull": true,
++            "defaultValue": "''"
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "reminderId"
++          ]
++        }
++      },
++      {
++        "tableName": "ReminderEvent",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`reminderEventId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `medicineName` TEXT NOT NULL, `amount` TEXT NOT NULL, `color` INTEGER NOT NULL DEFAULT 0, `useColor` INTEGER NOT NULL DEFAULT false, `status` TEXT NOT NULL, `remindedTimestamp` INTEGER NOT NULL, `processedTimestamp` INTEGER NOT NULL, `reminderId` INTEGER NOT NULL, `notificationId` INTEGER NOT NULL DEFAULT 0, `iconId` INTEGER NOT NULL DEFAULT 0, `remainingRepeats` INTEGER NOT NULL DEFAULT 0, `stockHandled` INTEGER NOT NULL DEFAULT false, `askForAmount` INTEGER NOT NULL DEFAULT false, `tags` TEXT NOT NULL DEFAULT '[]', `lastIntervalReminderTimeInMinutes` INTEGER NOT NULL DEFAULT 0, `notes` TEXT NOT NULL DEFAULT '', `reminderType` TEXT NOT NULL DEFAULT 'TIME_BASED', `stockBefore` REAL NOT NULL DEFAULT -1.0, `stockAfter` REAL NOT NULL DEFAULT -1.0, `stockUnit` TEXT NOT NULL DEFAULT '', `cannotBeSkipped` INTEGER NOT NULL DEFAULT false)",
++        "fields": [
++          {
++            "fieldPath": "reminderEventId",
++            "columnName": "reminderEventId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "medicineName",
++            "columnName": "medicineName",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "amount",
++            "columnName": "amount",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "color",
++            "columnName": "color",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "useColor",
++            "columnName": "useColor",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "status",
++            "columnName": "status",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "remindedTimestamp",
++            "columnName": "remindedTimestamp",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "processedTimestamp",
++            "columnName": "processedTimestamp",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "reminderId",
++            "columnName": "reminderId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "notificationId",
++            "columnName": "notificationId",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "iconId",
++            "columnName": "iconId",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "remainingRepeats",
++            "columnName": "remainingRepeats",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "stockHandled",
++            "columnName": "stockHandled",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "askForAmount",
++            "columnName": "askForAmount",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          },
++          {
++            "fieldPath": "tags",
++            "columnName": "tags",
++            "affinity": "TEXT",
++            "notNull": true,
++            "defaultValue": "'[]'"
++          },
++          {
++            "fieldPath": "lastIntervalReminderTimeInMinutes",
++            "columnName": "lastIntervalReminderTimeInMinutes",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "0"
++          },
++          {
++            "fieldPath": "notes",
++            "columnName": "notes",
++            "affinity": "TEXT",
++            "notNull": true,
++            "defaultValue": "''"
++          },
++          {
++            "fieldPath": "reminderType",
++            "columnName": "reminderType",
++            "affinity": "TEXT",
++            "notNull": true,
++            "defaultValue": "'TIME_BASED'"
++          },
++          {
++            "fieldPath": "stockBefore",
++            "columnName": "stockBefore",
++            "affinity": "REAL",
++            "notNull": true,
++            "defaultValue": "-1.0"
++          },
++          {
++            "fieldPath": "stockAfter",
++            "columnName": "stockAfter",
++            "affinity": "REAL",
++            "notNull": true,
++            "defaultValue": "-1.0"
++          },
++          {
++            "fieldPath": "stockUnit",
++            "columnName": "stockUnit",
++            "affinity": "TEXT",
++            "notNull": true,
++            "defaultValue": "''"
++          },
++          {
++            "fieldPath": "cannotBeSkipped",
++            "columnName": "cannotBeSkipped",
++            "affinity": "INTEGER",
++            "notNull": true,
++            "defaultValue": "false"
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "reminderEventId"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_ReminderEvent_reminderId",
++            "unique": false,
++            "columnNames": [
++              "reminderId"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_ReminderEvent_reminderId` ON `${TABLE_NAME}` (`reminderId`)"
++          },
++          {
++            "name": "index_ReminderEvent_remindedTimestamp",
++            "unique": false,
++            "columnNames": [
++              "remindedTimestamp"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_ReminderEvent_remindedTimestamp` ON `${TABLE_NAME}` (`remindedTimestamp`)"
++          }
++        ]
++      },
++      {
++        "tableName": "Tag",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`name` TEXT, `tagId` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL)",
++        "fields": [
++          {
++            "fieldPath": "name",
++            "columnName": "name",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "tagId",
++            "columnName": "tagId",
++            "affinity": "INTEGER",
++            "notNull": true
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": true,
++          "columnNames": [
++            "tagId"
++          ]
++        }
++      },
++      {
++        "tableName": "MedicineToTag",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`medicineId` INTEGER NOT NULL, `tagId` INTEGER NOT NULL, PRIMARY KEY(`medicineId`, `tagId`))",
++        "fields": [
++          {
++            "fieldPath": "medicineId",
++            "columnName": "medicineId",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "tagId",
++            "columnName": "tagId",
++            "affinity": "INTEGER",
++            "notNull": true
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": false,
++          "columnNames": [
++            "medicineId",
++            "tagId"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_MedicineToTag_tagId",
++            "unique": false,
++            "columnNames": [
++              "tagId"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_MedicineToTag_tagId` ON `${TABLE_NAME}` (`tagId`)"
++          }
++        ]
++      }
++    ],
++    "setupQueries": [
++      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
++      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'd3a8787cf56a069803889bcc561b5b21')"
++    ]
++  }
++}
+\ No newline at end of file
+diff --git a/core/database/src/main/java/com/futsch1/medtimer/database/DosePlanJson.kt b/core/database/src/main/java/com/futsch1/medtimer/database/DosePlanJson.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..01fb4a5dbc38a7922516460ead353816a77c0cbd
+--- /dev/null
++++ b/core/database/src/main/java/com/futsch1/medtimer/database/DosePlanJson.kt
+@@ -0,0 +1,26 @@
++package com.futsch1.medtimer.database
++
++import com.futsch1.medtimer.core.domain.backup.DosePlanBackup
++import com.futsch1.medtimer.core.domain.backup.toModel
++import com.google.gson.Gson
++import com.google.gson.JsonParseException
++
++/** Converts the dose plan column of a reminder; an empty or unreadable column means no dose plan. */
++object DosePlanJson {
++    private val gson = Gson()
++
++    fun decode(json: String?): DosePlanBackup? {
++        if (json.isNullOrBlank()) {
++            return null
++        }
++        return try {
++            gson.fromJson(json, DosePlanBackup::class.java)?.takeIf { it.toModel() != null }
++        } catch (_: JsonParseException) {
++            null
++        }
++    }
++
++    fun encode(dosePlan: DosePlanBackup?): String {
++        return if (dosePlan?.toModel() != null) gson.toJson(dosePlan) else ""
++    }
++}
+diff --git a/core/database/src/main/java/com/futsch1/medtimer/database/MedicineRoomDatabase.kt b/core/database/src/main/java/com/futsch1/medtimer/database/MedicineRoomDatabase.kt
+index f3f259ccb273d62b0dc4241f39f6b06ee2bea472..55762651f5f1ba60bece040dde136a7947117c6c 100644
+--- a/core/database/src/main/java/com/futsch1/medtimer/database/MedicineRoomDatabase.kt
++++ b/core/database/src/main/java/com/futsch1/medtimer/database/MedicineRoomDatabase.kt
+@@ -20,7 +20,7 @@ import com.futsch1.medtimer.database.dao.TagDao
+ 
+ @Database(
+     entities = [MedicineEntity::class, ReminderEntity::class, ReminderEventEntity::class, TagEntity::class, MedicineToTagEntity::class],
+-    version = 26,
++    version = 27,
+     autoMigrations = [AutoMigration(
+         from = 1,
+         to = 2,
+@@ -62,7 +62,7 @@ import com.futsch1.medtimer.database.dao.TagDao
+         from = 21,
+         to = 22,
+         spec = AutoMigration21To22::class
+-    ), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26)],
++    ), AutoMigration(from = 22, to = 23), AutoMigration(from = 23, to = 24), AutoMigration(from = 24, to = 25), AutoMigration(from = 25, to = 26), AutoMigration(from = 26, to = 27)],
+ )
+ @TypeConverters(Converters::class)
+ abstract class MedicineRoomDatabase : RoomDatabase() {
+diff --git a/core/database/src/main/java/com/futsch1/medtimer/database/ReminderEntity.kt b/core/database/src/main/java/com/futsch1/medtimer/database/ReminderEntity.kt
+index 6b7e0a18d291865e5030e07530b1d700b7681aa8..d26f6ebde937ce5958e835c7dd6135f5501c00ba 100644
+--- a/core/database/src/main/java/com/futsch1/medtimer/database/ReminderEntity.kt
++++ b/core/database/src/main/java/com/futsch1/medtimer/database/ReminderEntity.kt
+@@ -41,6 +41,8 @@ class ReminderEntity(
+     @ColumnInfo(defaultValue = "OFF") var outOfStockReminderType: OutOfStockReminderType = OutOfStockReminderType.OFF,
+     @ColumnInfo(defaultValue = "OFF") var expirationReminderType: ExpirationReminderType = ExpirationReminderType.OFF,
+     @ColumnInfo(defaultValue = "SAME_AS_MEDICINE") var notificationImportance: NotificationImportance = NotificationImportance.SAME_AS_MEDICINE,
++    // JSON of a DosePlanBackup, empty when the reminder has no dose plan
++    @ColumnInfo(defaultValue = "") var dosePlan: String = "",
+ ) {
+     enum class NotificationImportance {
+         SAME_AS_MEDICINE,
+diff --git a/core/database/src/main/java/com/futsch1/medtimer/database/toBackup/BackupMappers.kt b/core/database/src/main/java/com/futsch1/medtimer/database/toBackup/BackupMappers.kt
+index 726b6be7bae821e8ff1cadb34729816b182c6b5f..0a931f6239dff284cb918ead78a886de768dffaa 100644
+--- a/core/database/src/main/java/com/futsch1/medtimer/database/toBackup/BackupMappers.kt
++++ b/core/database/src/main/java/com/futsch1/medtimer/database/toBackup/BackupMappers.kt
+@@ -8,6 +8,7 @@ import com.futsch1.medtimer.core.domain.backup.TagBackup
+ import com.futsch1.medtimer.core.domain.model.Reminder
+ import com.futsch1.medtimer.core.domain.model.ReminderEvent
+ import com.futsch1.medtimer.core.domain.model.ReminderType
++import com.futsch1.medtimer.database.DosePlanJson
+ import com.futsch1.medtimer.database.FullMedicineEntity
+ import com.futsch1.medtimer.database.MedicineEntity
+ import com.futsch1.medtimer.database.ReminderEntity
+@@ -83,6 +84,7 @@ fun ReminderEntity.toBackup(): ReminderBackup = ReminderBackup(
+     outOfStockReminderType = Reminder.OutOfStockReminderType.valueOf(outOfStockReminderType.name),
+     expirationReminderType = Reminder.ExpirationReminderType.valueOf(expirationReminderType.name),
+     notificationImportance = Reminder.NotificationImportance.valueOf(notificationImportance.name),
++    dosePlan = DosePlanJson.decode(dosePlan),
+ )
+ 
+ fun ReminderBackup.toEntity(): ReminderEntity = ReminderEntity(
+@@ -111,6 +113,7 @@ fun ReminderBackup.toEntity(): ReminderEntity = ReminderEntity(
+     outOfStockReminderType = ReminderEntity.OutOfStockReminderType.valueOf(outOfStockReminderType.name),
+     expirationReminderType = ReminderEntity.ExpirationReminderType.valueOf(expirationReminderType.name),
+     notificationImportance = ReminderEntity.NotificationImportance.valueOf(notificationImportance.name),
++    dosePlan = DosePlanJson.encode(dosePlan),
+ )
+ 
+ // --- Tag ---
+diff --git a/core/database/src/main/java/com/futsch1/medtimer/database/toModel/ReminderMapper.kt b/core/database/src/main/java/com/futsch1/medtimer/database/toModel/ReminderMapper.kt
+index 30f1304faa4a0d21d5ba40899fd082db6bae7530..c278da9ad013153f4073b9abd25dcb4f1dedbbc2 100644
+--- a/core/database/src/main/java/com/futsch1/medtimer/database/toModel/ReminderMapper.kt
++++ b/core/database/src/main/java/com/futsch1/medtimer/database/toModel/ReminderMapper.kt
+@@ -1,7 +1,10 @@
+ package com.futsch1.medtimer.database.toModel
+ 
++import com.futsch1.medtimer.core.domain.backup.toBackup
++import com.futsch1.medtimer.core.domain.backup.toModel
+ import com.futsch1.medtimer.core.domain.model.Reminder
+ import com.futsch1.medtimer.core.domain.model.ReminderTime
++import com.futsch1.medtimer.database.DosePlanJson
+ import com.futsch1.medtimer.database.ReminderEntity
+ import java.time.DayOfWeek
+ import java.time.Instant
+@@ -35,7 +38,8 @@ fun ReminderEntity.toModel(): Reminder =
+         outOfStockThreshold = outOfStockThreshold,
+         outOfStockReminderType = outOfStockReminderType.toModel(),
+         expirationReminderType = expirationReminderType.toModel(),
+-        notificationImportance = notificationImportance.toModel()
++        notificationImportance = notificationImportance.toModel(),
++        dosePlan = DosePlanJson.decode(dosePlan)?.toModel()
+     )
+ 
+ fun Reminder.toEntity(): ReminderEntity = ReminderEntity(
+@@ -64,7 +68,8 @@ fun Reminder.toEntity(): ReminderEntity = ReminderEntity(
+     outOfStockThreshold = outOfStockThreshold,
+     outOfStockReminderType = outOfStockReminderType.toEntity(),
+     expirationReminderType = expirationReminderType.toEntity(),
+-    notificationImportance = notificationImportance.toEntity()
++    notificationImportance = notificationImportance.toEntity(),
++    dosePlan = DosePlanJson.encode(dosePlan?.toBackup())
+ )
+ 
+ fun ReminderEntity.OutOfStockReminderType.toModel(): Reminder.OutOfStockReminderType =
+diff --git a/core/domain/src/main/java/com/futsch1/medtimer/core/domain/backup/DosePlanBackup.kt b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/backup/DosePlanBackup.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a8947252ab5aa20c7aabbb5662f1425bc5e9ecc2
+--- /dev/null
++++ b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/backup/DosePlanBackup.kt
+@@ -0,0 +1,67 @@
++package com.futsch1.medtimer.core.domain.backup
++
++import com.futsch1.medtimer.core.domain.model.DosePlan
++import com.futsch1.medtimer.core.domain.model.DosePlanLadder
++import com.futsch1.medtimer.core.domain.model.DosePlanStep
++import java.time.LocalDate
++
++/**
++ * The stored form of a [DosePlan], used in the database column and in JSON backups. Reference fields are
++ * nullable because Gson leaves them null when a stored plan is incomplete.
++ */
++class DosePlanBackup(
++    var steps: MutableList<DosePlanStepBackup?>? = mutableListOf(),
++    var startDate: Long = 0,
++    var afterLastStep: DosePlan.AfterLastStep? = DosePlan.AfterLastStep.STOP,
++    var ladder: DosePlanLadderBackup? = null,
++    var holds: MutableList<Int>? = mutableListOf()
++)
++
++class DosePlanStepBackup(
++    var dosage: String? = "",
++    var days: Int = 1
++)
++
++class DosePlanLadderBackup(
++    var startingDose: String? = "",
++    var changePerStep: String? = "",
++    var increase: Boolean = false,
++    var daysPerStep: String? = "",
++    var finalDose: String? = ""
++)
++
++fun DosePlan.toBackup(): DosePlanBackup = DosePlanBackup(
++    steps = steps.mapTo(mutableListOf<DosePlanStepBackup?>()) { DosePlanStepBackup(it.dosage, it.days) },
++    startDate = startDate.toEpochDay(),
++    afterLastStep = afterLastStep,
++    ladder = ladder?.let {
++        DosePlanLadderBackup(it.startingDose, it.changePerStep, it.increase, it.daysPerStep, it.finalDose)
++    },
++    holds = holds.toMutableList()
++)
++
++/** Null when the stored plan has no usable step, so a damaged plan reads as no plan. */
++fun DosePlanBackup.toModel(): DosePlan? {
++    val validSteps = steps.orEmpty().mapNotNull { step ->
++        val dosage = step?.dosage
++        if (dosage != null && step.days >= 1) DosePlanStep(dosage, step.days) else null
++    }
++    if (validSteps.isEmpty()) {
++        return null
++    }
++    return DosePlan(
++        steps = validSteps,
++        startDate = LocalDate.ofEpochDay(startDate),
++        afterLastStep = afterLastStep ?: DosePlan.AfterLastStep.STOP,
++        ladder = ladder?.let {
++            DosePlanLadder(
++                it.startingDose.orEmpty(),
++                it.changePerStep.orEmpty(),
++                it.increase,
++                it.daysPerStep.orEmpty(),
++                it.finalDose.orEmpty()
++            )
++        },
++        holds = holds.orEmpty().map { it.coerceAtLeast(0) }
++    )
++}
+diff --git a/core/domain/src/main/java/com/futsch1/medtimer/core/domain/backup/ReminderBackup.kt b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/backup/ReminderBackup.kt
+index 22be0c5cc59384b059935aaa2b2d554c5d9e0d98..2185d0f1200745174e72f3ac89d6165b8c8ca668 100644
+--- a/core/domain/src/main/java/com/futsch1/medtimer/core/domain/backup/ReminderBackup.kt
++++ b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/backup/ReminderBackup.kt
+@@ -28,4 +28,5 @@ class ReminderBackup(
+     var outOfStockReminderType: Reminder.OutOfStockReminderType = Reminder.OutOfStockReminderType.OFF,
+     var expirationReminderType: Reminder.ExpirationReminderType = Reminder.ExpirationReminderType.OFF,
+     var notificationImportance: Reminder.NotificationImportance = Reminder.NotificationImportance.SAME_AS_MEDICINE,
++    var dosePlan: DosePlanBackup? = null,
+ )
+diff --git a/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/DosePlan.kt b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/DosePlan.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..aec0cf8c1a77bac221ddad1ab70afc0e65550759
+--- /dev/null
++++ b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/DosePlan.kt
+@@ -0,0 +1,76 @@
++package com.futsch1.medtimer.core.domain.model
++
++import java.time.LocalDate
++import java.time.temporal.ChronoUnit
++
++/** One step of a dose plan: the dosage text used on each of its [days] calendar days. */
++data class DosePlanStep(val dosage: String, val days: Int)
++
++/** The ladder input a dose plan was generated from, kept as typed so the plan can be edited again. */
++data class DosePlanLadder(
++    val startingDose: String,
++    val changePerStep: String,
++    val increase: Boolean,
++    val daysPerStep: String,
++    val finalDose: String
++)
++
++/**
++ * A sequence of dosage steps that starts on [startDate] and uses up calendar days, whether or not the
++ * reminder has a dose on a day. [holds] lists the extra days each step was held for, by step index.
++ */
++data class DosePlan(
++    val steps: List<DosePlanStep>,
++    val startDate: LocalDate,
++    val afterLastStep: AfterLastStep,
++    val ladder: DosePlanLadder? = null,
++    val holds: List<Int> = emptyList()
++) {
++    enum class AfterLastStep {
++        STOP,
++        KEEP_FINAL_DOSE
++    }
++
++    /** The steps with their held days added. */
++    val effectiveSteps: List<DosePlanStep>
++        get() = steps.mapIndexed { index, step -> step.copy(days = step.days + holds.getOrElse(index) { 0 }) }
++
++    /** The last calendar day of the last step. */
++    val lastDay: LocalDate
++        get() = startDate.plusDays(effectiveSteps.sumOf { it.days.toLong() } - 1)
++
++    /** The index of the step [date] falls into, or null before the start and after the last step. */
++    fun stepIndexOn(date: LocalDate): Int? {
++        if (date < startDate) {
++            return null
++        }
++        var offset = ChronoUnit.DAYS.between(startDate, date)
++        for ((index, step) in effectiveSteps.withIndex()) {
++            if (offset < step.days) {
++                return index
++            }
++            offset -= step.days
++        }
++        return null
++    }
++
++    /**
++     * The dosage of a dose on [date], which must not be before [startDate]. Null after the last step when
++     * the plan stops reminding.
++     */
++    fun dosageOn(date: LocalDate): String? {
++        val index = stepIndexOn(date)
++        return when {
++            index != null -> steps[index].dosage
++            afterLastStep == AfterLastStep.KEEP_FINAL_DOSE -> steps.lastOrNull()?.dosage
++            else -> null
++        }
++    }
++
++    /** Holds the step [today] falls into for [days] more days; later steps move back by the same number. */
++    fun hold(today: LocalDate, days: Int): DosePlan {
++        val index = stepIndexOn(today) ?: return this
++        val newHolds = List(steps.size) { holds.getOrElse(it) { 0 } + if (it == index) days else 0 }
++        return copy(holds = newHolds)
++    }
++}
+diff --git a/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/Reminder.kt b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/Reminder.kt
+index d29844d9f9e05693b8af2fb3764c4ecc7c37d31c..54411cbfafa7e4c15798282db74a9716c4ccd159 100644
+--- a/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/Reminder.kt
++++ b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/Reminder.kt
+@@ -31,7 +31,8 @@ data class Reminder(
+     val outOfStockThreshold: Double,
+     val outOfStockReminderType: OutOfStockReminderType,
+     val expirationReminderType: ExpirationReminderType,
+-    val notificationImportance: NotificationImportance
++    val notificationImportance: NotificationImportance,
++    val dosePlan: DosePlan? = null
+ ) {
+     val reminderType: ReminderType
+         get() = when {
+@@ -72,6 +73,28 @@ data class Reminder(
+     val isOutOfStockOrExpirationReminder: Boolean
+         get() = this.reminderType == ReminderType.OUT_OF_STOCK || this.reminderType == ReminderType.EXPIRATION_DATE
+ 
++    /** Dose plans are offered for time based and interval reminders only. */
++    val supportsDosePlan: Boolean
++        get() = this.reminderType == ReminderType.TIME_BASED || isInterval
++
++    private val activeDosePlan: DosePlan?
++        get() = dosePlan?.takeIf { supportsDosePlan && it.steps.isNotEmpty() }
++
++    /** The dosage of a dose of this reminder scheduled on [date]: its dose plan step's dosage or its own dosage. */
++    fun dosageOn(date: LocalDate): String {
++        val plan = activeDosePlan ?: return amount
++        if (date < plan.startDate) {
++            return amount
++        }
++        return plan.dosageOn(date) ?: plan.steps.last().dosage
++    }
++
++    /** False on the days after the last step of a dose plan that stops reminding. */
++    fun remindsOn(date: LocalDate): Boolean {
++        val plan = activeDosePlan ?: return true
++        return date < plan.startDate || plan.dosageOn(date) != null
++    }
++
+     val usesTimeInMinutes: Boolean
+         get() = isLinkedOrTimeBased || this.reminderType == ReminderType.EXPIRATION_DATE || this.outOfStockReminderType == OutOfStockReminderType.DAILY
+ 
+diff --git a/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/ScheduledReminder.kt b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/ScheduledReminder.kt
+index f9b4341838f0af7f91fa4b5697aae777a9961af7..6266ec0094be211e0932f9f4c1d1c7b76661f585 100644
+--- a/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/ScheduledReminder.kt
++++ b/core/domain/src/main/java/com/futsch1/medtimer/core/domain/model/ScheduledReminder.kt
+@@ -2,8 +2,10 @@ package com.futsch1.medtimer.core.domain.model
+ 
+ import java.time.Instant
+ 
++/** A reminder due at [timestamp]; [amount] is the dosage of that dose, the dose plan step's dosage if there is one. */
+ data class ScheduledReminder(
+     val medicine: Medicine,
+     val reminder: Reminder,
+-    val timestamp: Instant
+-)
+\ No newline at end of file
++    val timestamp: Instant,
++    val amount: String = reminder.amount
++)
+diff --git a/core/ui/src/main/java/com/futsch1/medtimer/core/ui/ReminderStringFormatter.kt b/core/ui/src/main/java/com/futsch1/medtimer/core/ui/ReminderStringFormatter.kt
+index dcbdbd519a1bb29a466185bb203eaaac3b9e46c4..a7245fc098d984d4c6864f0423c0d14e7d413562 100644
+--- a/core/ui/src/main/java/com/futsch1/medtimer/core/ui/ReminderStringFormatter.kt
++++ b/core/ui/src/main/java/com/futsch1/medtimer/core/ui/ReminderStringFormatter.kt
+@@ -151,7 +151,7 @@ class ReminderStringFormatter @Inject constructor(
+                 }
+ 
+                 else -> {
+-                    scheduledReminder.reminder.amount
++                    scheduledReminder.amount
+                 }
+             }
+         return if (amount.isNotEmpty()) " (${amount})" else ""
+diff --git a/core/ui/src/main/java/com/futsch1/medtimer/core/ui/ReminderSummaryFormatter.kt b/core/ui/src/main/java/com/futsch1/medtimer/core/ui/ReminderSummaryFormatter.kt
+index fec16cde67196d3d81af3926bb698775bd04f522..b063b8768216dccb96fc30f6c967b4c680b6f489 100644
+--- a/core/ui/src/main/java/com/futsch1/medtimer/core/ui/ReminderSummaryFormatter.kt
++++ b/core/ui/src/main/java/com/futsch1/medtimer/core/ui/ReminderSummaryFormatter.kt
+@@ -4,6 +4,8 @@ import android.content.Context
+ 
+ import com.futsch1.medtimer.core.common.helpers.MedicineHelper
+ import com.futsch1.medtimer.core.common.helpers.isReminderActive
++import com.futsch1.medtimer.core.common.time.SystemTimeAccess
++import com.futsch1.medtimer.core.common.time.TimeAccess
+ import com.futsch1.medtimer.core.domain.model.Medicine
+ import com.futsch1.medtimer.core.domain.model.Reminder
+ import com.futsch1.medtimer.core.domain.model.ReminderType
+@@ -12,13 +14,16 @@ import dagger.hilt.android.qualifiers.ApplicationContext
+ import java.lang.String.join
+ import java.util.Locale
+ import javax.inject.Inject
++import javax.inject.Provider
+ import javax.inject.Singleton
+ 
+ @Singleton
+ class ReminderSummaryFormatter @Inject constructor(
+     @param:ApplicationContext private val context: Context,
+     private val reminderRepository: ReminderRepository,
+-    private val timeFormatter: TimeFormatter
++    private val timeFormatter: TimeFormatter,
++    // A provider, so the singleton always asks the app's current clock for today
++    private val timeAccess: Provider<TimeAccess> = Provider { SystemTimeAccess() }
+ ) {
+     suspend fun formatExportReminderSummary(reminder: Reminder, medicine: Medicine): String {
+         val reminderSummary = formatReminderSummary(reminder, medicine)
+@@ -61,6 +66,7 @@ class ReminderSummaryFormatter @Inject constructor(
+                 strings.add(context.getString(R.string.refill))
+             }
+         }
++        dosePlanString(reminder)?.let { strings.add(it) }
+         val instructions = reminder.instructions
+         if (instructions?.isNotEmpty() == true) {
+             strings.add(instructions)
+@@ -70,6 +76,20 @@ class ReminderSummaryFormatter @Inject constructor(
+         return join(", ", strings)
+     }
+ 
++    private fun dosePlanString(reminder: Reminder): String? {
++        val plan = reminder.dosePlan?.takeIf { reminder.supportsDosePlan } ?: return null
++        val today = timeAccess.get().localDate()
++        return when {
++            today < plan.startDate -> context.getString(
++                R.string.dose_plan_card_starts,
++                timeFormatter.localDateToString(plan.startDate)
++            )
++
++            reminder.remindsOn(today) -> context.getString(R.string.dose_plan_card_today, reminder.dosageOn(today))
++            else -> context.getString(R.string.dose_plan_card_finished)
++        }
++    }
++
+     private fun expirationDateReminderString(reminder: Reminder): String {
+         return context.getString(R.string.expiration_date) + ", " +
+                 context.resources.getStringArray(R.array.expiration_reminder)[reminder.expirationReminderType.ordinal]
+diff --git a/core/ui/src/main/res/values/strings.xml b/core/ui/src/main/res/values/strings.xml
+index b090ff8c3d64c005c37584c328f27545fa4018a6..dbee4781de6f7672dca7fdcf152f9dc522ff9ffa 100644
+--- a/core/ui/src/main/res/values/strings.xml
++++ b/core/ui/src/main/res/values/strings.xml
+@@ -391,4 +391,43 @@
+     <string name="inconclusive_dose_units_warning">Dose units are inconclusive: %1$s. Stock tracking and level estimates may be inaccurate.</string>
+     <string name="pk_no_unit">no unit</string>
+     <string name="custom_range">Custom</string>
++    <string name="dose_plan">Dose plan</string>
++    <string name="dose_plan_off">Off</string>
++    <string name="dose_plan_no_plan">No plan</string>
++    <string name="dose_plan_ladder">Ladder</string>
++    <string name="dose_plan_step_list">Step list</string>
++    <string name="dose_plan_starting_dose">Starting dose</string>
++    <string name="dose_plan_change_per_step">Change per step</string>
++    <string name="dose_plan_days_per_step">Days per step</string>
++    <string name="dose_plan_final_dose">Final dose</string>
++    <string name="dose_plan_decrease">Decrease</string>
++    <string name="dose_plan_increase">Increase</string>
++    <string name="dose_plan_add_step">Add step</string>
++    <string name="dose_plan_step_dose">Step dose</string>
++    <string name="dose_plan_step_days">Step days</string>
++    <string name="dose_plan_remove_step">Remove step</string>
++    <string name="dose_plan_start_date">Plan start date</string>
++    <string name="dose_plan_after_last_step">After the last step</string>
++    <string name="dose_plan_stop_reminding">Stop reminding</string>
++    <string name="dose_plan_keep_final_dose">Keep the final dose</string>
++    <string name="dose_plan_steps">Steps</string>
++    <plurals name="dose_plan_step_line">
++        <item quantity="one">%1$s for %2$d day</item>
++        <item quantity="other">%1$s for %2$d days</item>
++    </plurals>
++    <plurals name="dose_plan_summary">
++        <item quantity="one">%1$s, %2$d step from %3$s</item>
++        <item quantity="other">%1$s, %2$d steps from %3$s</item>
++    </plurals>
++    <string name="dose_plan_save">Save</string>
++    <string name="dose_plan_error_unreachable">The final dose cannot be reached from the starting dose in whole steps.</string>
++    <string name="dose_plan_error_not_above_zero">Every step needs a dose above zero.</string>
++    <string name="dose_plan_error_no_number">Each dose needs to contain a number.</string>
++    <string name="dose_plan_error_too_short">Each step needs to last at least one day.</string>
++    <string name="dose_plan_hold_current_step">Hold current step</string>
++    <string name="dose_plan_days_to_hold">Days to hold</string>
++    <string name="dose_plan_hold">Hold</string>
++    <string name="dose_plan_card_today">Dose plan: %1$s today</string>
++    <string name="dose_plan_card_starts">Dose plan from %1$s</string>
++    <string name="dose_plan_card_finished">Dose plan finished</string>
+ </resources>
+diff --git a/docs/help/scheduling-reminders.md b/docs/help/scheduling-reminders.md
+index a366cee544fa1ac2574db6ff43b80e58e688dc06..666a9ecce53b31fbc7cc47608b1fd453c455dbe9 100644
+--- a/docs/help/scheduling-reminders.md
++++ b/docs/help/scheduling-reminders.md
+@@ -36,6 +36,28 @@ On selected days, weekend mode postpones reminders scheduled within the interval
+ including) the end time. Reminders in that interval are moved to the end time. For example, if the interval is 1:00 to
+ 9:00, a reminder scheduled for 8:00 is postponed to 9:00, but a reminder at 0:30 is still raised at 0:30.
+ 
++## Follow a dose plan
++
++A dose plan changes the dosage of a reminder on a schedule, for example to taper off a medicine or to increase it
++slowly. Open **Dose plan** in Advanced settings of a time-based or interval reminder and choose:
++
++- **Ladder**: enter the **Starting dose**, whether to **Decrease** or **Increase**, the **Change per step**, the
++  **Days per step**, and the **Final dose**. The first number in the starting dose is replaced by each step's value,
++  so "2 tablets" decreased by 0.5 down to 0.5 gives 2, 1.5, 1, and 0.5 tablets.
++- **Step list**: use **Add step** and enter a **Step dose** and **Step days** for each step.
++
++Choose the **Plan start date** and what happens **After the last step**: **Stop reminding** ends the reminder, and
++**Keep the final dose** continues with the last step's dosage. The **Steps** list shows the resulting steps; tap
++**Save** to store the plan. Choose **No plan** and save to remove it.
++
++Steps count calendar days from the plan start date, also on days without a dose (pause days, unselected weekdays, or
++while the reminder is turned off). Doses before the start date use the reminder's own dosage, and the reminder's active
++date range still applies. The Overview, notifications, the dosage recorded when taken, and the stock forecast all use
++the dosage of the dose's day. While a plan is running, **Hold current step** extends the current step by a number of
++days and moves all later steps back. Doses already recorded keep the dosage they were recorded with.
++
++A dose plan only follows the schedule you enter; it does not suggest or check dosages.
++
+ ## Add a reminder linked to another
+ 
+ In Advanced settings, choose **Add reminder for following dose** to add a linked reminder. Its timing is relative to the
+diff --git a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/ReminderEventFactory.kt b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/ReminderEventFactory.kt
+index 210e9e33bcd5eb4e41cfa87063b61e4a6f4f6a9f..1b869fa571a26b33395fa200dd149dcac6b53ad2 100644
+--- a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/ReminderEventFactory.kt
++++ b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/ReminderEventFactory.kt
+@@ -17,6 +17,7 @@ suspend fun buildReminderEvent(
+     reminder: Reminder,
+     reminderEventRepository: ReminderEventRepository,
+     remainingRepeats: Int,
++    doseDate: LocalDate,
+     formatExpirationDate: (LocalDate) -> String
+ ): ReminderEvent {
+     val remindedInstant = Instant.ofEpochSecond(remindedTimeStamp)
+@@ -30,7 +31,7 @@ suspend fun buildReminderEvent(
+         }
+ 
+         else -> {
+-            reminder.amount
++            reminder.dosageOn(doseDate)
+         }
+     }
+ 
+diff --git a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/IntervalScheduling.kt b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/IntervalScheduling.kt
+index 72b9fa469a6feebb684491ee1c6acf40ca033e90..d28d89b7e6dd27b9159039ce152c4c1e7b12ef37 100644
+--- a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/IntervalScheduling.kt
++++ b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/IntervalScheduling.kt
+@@ -69,6 +69,10 @@ open class IntervalScheduling(
+             if (reminder.periodEnd != LocalDate.EPOCH && instantDay > reminder.periodEnd) {
+                 adjustedInstant = null
+             }
++
++            if (!reminder.remindsOn(instantDay)) {
++                adjustedInstant = null
++            }
+         }
+ 
+         return adjustedInstant
+diff --git a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/ReminderScheduler.kt b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/ReminderScheduler.kt
+index d84b46c9204bace9ab840531af3ca129b4e28058..b21ab4e523f1a2b0e8b8bd3906b9173da8718d98 100644
+--- a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/ReminderScheduler.kt
++++ b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/ReminderScheduler.kt
+@@ -20,7 +20,8 @@ class ReminderScheduler(private val timeAccess: TimeAccess, private val dataSour
+                 val reminderScheduledTime = scheduling.getNextScheduledTime()
+ 
+                 if (reminderScheduledTime != null) {
+-                    scheduledReminders.add(ScheduledReminder(medicine, reminder, reminderScheduledTime))
++                    val amount = reminder.dosageOn(reminderScheduledTime.atZone(timeAccess.systemZone()).toLocalDate())
++                    scheduledReminders.add(ScheduledReminder(medicine, reminder, reminderScheduledTime, amount))
+                 }
+             }
+         }
+diff --git a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/SchedulingSimulator.kt b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/SchedulingSimulator.kt
+index fe3e53829667d1d8b7cd0913db0b755cab6e13b3..0aaad9698a66a96efc46d82011ad8c18ddad15e3 100644
+--- a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/SchedulingSimulator.kt
++++ b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/SchedulingSimulator.kt
+@@ -110,7 +110,8 @@ class SchedulingSimulator(
+                     val nextForReminder =
+                         getNextScheduledTime(medicine, reminder, eventsSnapshot) ?: continue
+                     if (earliest == null || nextForReminder < earliest.timestamp) {
+-                        earliest = ScheduledReminder(medicine, reminder, nextForReminder)
++                        val amount = reminder.dosageOn(nextForReminder.atZone(systemZone).toLocalDate())
++                        earliest = ScheduledReminder(medicine, reminder, nextForReminder, amount)
+                     }
+                 }
+                 val next = earliest ?: break
+@@ -172,7 +173,7 @@ class SchedulingSimulator(
+         val stockBefore = medicines[scheduledReminder.medicine.id]?.amount ?: 0.0
+         return if (stockBefore > 0.0) {
+             val reminderAmount: Double =
+-                DoseAmountParser.parseAmount(scheduledReminder.reminder.amount) ?: 0.0
++                DoseAmountParser.parseAmount(scheduledReminder.amount) ?: 0.0
+             val stockAfter = (stockBefore - reminderAmount).coerceAtLeast(0.0)
+ 
+             medicines[scheduledReminder.medicine.id] = scheduledReminder.medicine.copy(
+diff --git a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/StandardScheduling.kt b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/StandardScheduling.kt
+index 9b68d84de380724ad7463715453ef81236e0cbd7..0ded8374ae40ee6df61bfe4b984712fa4947b2d4 100644
+--- a/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/StandardScheduling.kt
++++ b/feature/reminders/api/src/main/java/com/futsch1/medtimer/feature/reminders/api/scheduling/StandardScheduling.kt
+@@ -30,6 +30,7 @@ class StandardScheduling(
+             clearPossibleDaysByWeekday()
+             clearPossibleDaysByActivePeriod()
+             clearPossibleDaysByActiveDayOfMonth()
++            clearPossibleDaysByDosePlan()
+ 
+             return earliestPossibleDate
+         }
+@@ -94,6 +95,12 @@ class StandardScheduling(
+         }
+     }
+ 
++    private fun clearPossibleDaysByDosePlan() {
++        for (i in possibleDays.indices) {
++            possibleDays[i] = possibleDays[i] and reminder.remindsOn(localDate.plusDays(i.toLong()))
++        }
++    }
++
+     private val earliestPossibleDate: LocalDate?
+         get() {
+             for (i in possibleDays.indices) {
+diff --git a/feature/reminders/src/main/java/com/futsch1/medtimer/feature/reminders/notificationData/ReminderNotificationFactory.kt b/feature/reminders/src/main/java/com/futsch1/medtimer/feature/reminders/notificationData/ReminderNotificationFactory.kt
+index 3c6487b9da1e5912da851a42a0bdf04e23698eac..5398e3aba20ec6c87c645083babade1f19bac0db 100644
+--- a/feature/reminders/src/main/java/com/futsch1/medtimer/feature/reminders/notificationData/ReminderNotificationFactory.kt
++++ b/feature/reminders/src/main/java/com/futsch1/medtimer/feature/reminders/notificationData/ReminderNotificationFactory.kt
+@@ -2,6 +2,8 @@ package com.futsch1.medtimer.feature.reminders.notificationData
+ 
+ import android.util.Log
+ import com.futsch1.medtimer.core.common.LogTags
++import com.futsch1.medtimer.core.common.time.SystemTimeAccess
++import com.futsch1.medtimer.core.common.time.TimeAccess
+ import com.futsch1.medtimer.core.datastore.PreferencesDataSource
+ import com.futsch1.medtimer.core.domain.repository.MedicineRepository
+ import com.futsch1.medtimer.core.domain.repository.ReminderEventRepository
+@@ -18,7 +20,8 @@ open class ReminderNotificationFactory @Inject constructor(
+     private val reminderRepository: ReminderRepository,
+     private val reminderEventRepository: ReminderEventRepository,
+     private val timeFormatter: TimeFormatter,
+-    private val preferencesDataSource: PreferencesDataSource
++    private val preferencesDataSource: PreferencesDataSource,
++    private val timeAccess: TimeAccess = SystemTimeAccess()
+ ) {
+     open suspend fun create(reminderNotificationData: ReminderNotificationData): ReminderNotification? {
+         if (!reminderNotificationData.valid) {
+@@ -48,8 +51,10 @@ open class ReminderNotificationFactory @Inject constructor(
+             }
+ 
+             if (reminderEvent == null) {
++                val remindInstant = reminderNotificationData.remindInstant
+                 val newEvent = buildReminderEvent(
+-                    reminderNotificationData.remindInstant.epochSecond, medicine, reminder, reminderEventRepository, preferencesDataSource.preferences.value.numberOfRepetitions
++                    remindInstant.epochSecond, medicine, reminder, reminderEventRepository, preferencesDataSource.preferences.value.numberOfRepetitions,
++                    remindInstant.atZone(timeAccess.systemZone()).toLocalDate()
+                 ) { timeFormatter.localDateToString(it) }
+                 reminderEvent = reminderEventRepository.create(newEvent)
+                 Log.d(LogTags.REMINDER, "Created reminder event rEID [${reminderEvent.reminderEventId}] for reminder rID [${reminder.id}]")
+diff --git a/feature/reminders/src/main/java/com/futsch1/medtimer/feature/reminders/notificationFactory/NotificationStringBuilder.kt b/feature/reminders/src/main/java/com/futsch1/medtimer/feature/reminders/notificationFactory/NotificationStringBuilder.kt
+index 719bb698e7aff656c1a59fadbe8b2ea9de731929..acc3e593827a25e3e177a98eb61200cc25d0cad7 100644
+--- a/feature/reminders/src/main/java/com/futsch1/medtimer/feature/reminders/notificationFactory/NotificationStringBuilder.kt
++++ b/feature/reminders/src/main/java/com/futsch1/medtimer/feature/reminders/notificationFactory/NotificationStringBuilder.kt
+@@ -81,8 +81,11 @@ class NotificationStringBuilder(
+                 true,
+                 preferencesDataSource.preferences.value
+             )
++        // A dose plan's dosage was fixed when the dose was raised; it is what "Taken" records.
++        val amount = if (reminderNotificationPart.reminder.dosePlan != null) reminderNotificationPart.reminderEvent.amount
++        else reminderNotificationPart.reminder.amount
+         return SpannableStringBuilder().bold { append(medicineNameString) }
+-            .append(if (reminderNotificationPart.reminder.amount.isNotEmpty()) " (${reminderNotificationPart.reminder.amount})" else "")
++            .append(if (amount.isNotEmpty()) " ($amount)" else "")
+     }
+ 
+     private fun getTagNames(tags: List<Tag>): String {
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/EditMedicineFragment.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/EditMedicineFragment.kt
+index 662d00504eb09c8c3c548f689440d1b1e0b4ecbf..44d2c7ce80b53afe4f16c779bcda8cc087d90bfb 100644
+--- a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/EditMedicineFragment.kt
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/EditMedicineFragment.kt
+@@ -175,6 +175,12 @@ class EditMedicineFragment : Fragment(), IconDialog.Callback {
+         }
+     }
+ 
++    override fun onResume() {
++        super.onResume()
++        // A tab switch restores this page with its view model; today's dose plan step may have changed since.
++        editMedicineScreenViewModel.refreshSummaries()
++    }
++
+     override fun onDestroy() {
+         super.onDestroy()
+         appOptionsActions.onDestroy()
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/EditMedicineScreenViewModel.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/EditMedicineScreenViewModel.kt
+index 61943c906c16cb4cc71790bdaa12fd6297154471..ddc49d2df45d4690b33605c799a2c5c3500f0e95 100644
+--- a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/EditMedicineScreenViewModel.kt
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/EditMedicineScreenViewModel.kt
+@@ -22,6 +22,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
+ import kotlinx.collections.immutable.toImmutableList
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.CoroutineStart
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.sync.Mutex
+ import kotlinx.coroutines.sync.withLock
+@@ -49,9 +51,13 @@ class EditMedicineScreenViewModel @Inject constructor(
+     val state: EditMedicineScreenState
+         field = MutableEditMedicineScreenState()
+ 
++    // Bumped when the page is shown again, so the reminder summaries (a dose plan's step for today) are
++    // recomputed with the app's current date even if the medicine itself did not change.
++    private val summaryRefresh = MutableStateFlow(0)
++
+     init {
+         viewModelScope.launch {
+-            medicine.collect { medicine ->
++            combine(medicine, summaryRefresh) { medicine, _ -> medicine }.collect { medicine ->
+                 state.id = medicine?.id
+                 state.amount = medicine?.amount ?: 0.0
+                 state.stockTrackingActive = medicine?.isStockManagementActive() ?: false
+@@ -96,6 +102,10 @@ class EditMedicineScreenViewModel @Inject constructor(
+         }.toImmutableList()
+     }
+ 
++    fun refreshSummaries() {
++        summaryRefresh.value++
++    }
++
+     fun setRemindersActive(active: Boolean) = enqueueEdit {
+         setRemindersActive(reminderRepository.getAll(medicineId), reminderRepository, active)
+     }
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/advancedReminderPreferences/AdvancedReminderPreferencesRootFragment.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/advancedReminderPreferences/AdvancedReminderPreferencesRootFragment.kt
+index c157ee6413487bf1a7917c7ab72e731ce38e57c9..17c8bfe749e3e91f3bc0f30ae2125a6c52c46582 100644
+--- a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/advancedReminderPreferences/AdvancedReminderPreferencesRootFragment.kt
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/advancedReminderPreferences/AdvancedReminderPreferencesRootFragment.kt
+@@ -45,6 +45,9 @@ class AdvancedReminderPreferencesRootFragment : AdvancedReminderPreferencesFragm
+             AdvancedReminderPreferencesRootFragmentDirections.actionAdvancedReminderPreferencesRootFragmentToAdvancedReminderPreferencesCyclicFragment(
+                 id
+             )
++        },
++        "dose_plan" to { id ->
++            AdvancedReminderPreferencesRootFragmentDirections.actionAdvancedReminderPreferencesRootFragmentToDosePlanFragment(id)
+         }
+     ),
+     mapOf(),
+@@ -124,6 +127,7 @@ class AdvancedReminderPreferencesRootFragment : AdvancedReminderPreferencesFragm
+             reminderSummaryFormatter.getIntervalTypeSummary(modelData)
+         findPreference<Preference>("cyclic_reminder")?.summary =
+             reminderSummaryFormatter.getCyclicReminderString(modelData)
++        findPreference<Preference>("dose_plan")?.summary = getDosePlanSummary(modelData)
+         findPreference<Preference>("notification_importance")?.summary =
+             when (modelData.notificationImportance) {
+                 Reminder.NotificationImportance.SAME_AS_MEDICINE -> getString(com.futsch1.medtimer.core.ui.R.string.same_as_medicine)
+@@ -133,6 +137,21 @@ class AdvancedReminderPreferencesRootFragment : AdvancedReminderPreferencesFragm
+             }
+     }
+ 
++    private fun getDosePlanSummary(reminder: Reminder): String {
++        val plan = reminder.dosePlan ?: return getString(com.futsch1.medtimer.core.ui.R.string.dose_plan_off)
++        val kind = getString(
++            if (plan.ladder != null) com.futsch1.medtimer.core.ui.R.string.dose_plan_ladder
++            else com.futsch1.medtimer.core.ui.R.string.dose_plan_step_list
++        )
++        return resources.getQuantityString(
++            com.futsch1.medtimer.core.ui.R.plurals.dose_plan_summary,
++            plan.steps.size,
++            kind,
++            plan.steps.size,
++            timeFormatter.localDateToString(plan.startDate)
++        )
++    }
++
+     private fun getDaysSummary(reminder: Reminder): String {
+         return if (reminder.activeDaysOfMonth.isEmpty() || reminder.activeDaysOfMonth.size == 31) {
+             requireContext().getString(com.futsch1.medtimer.core.ui.R.string.every_day_of_month)
+@@ -159,6 +178,7 @@ class AdvancedReminderPreferencesRootFragment : AdvancedReminderPreferencesFragm
+ 
+     override fun customSetup(modelData: Reminder) {
+         findPreference<Preference>("add_linked_reminder")?.isVisible = !modelData.isInterval
++        findPreference<Preference>("dose_plan")?.isVisible = modelData.supportsDosePlan
+         findPreference<Preference>("interval_category")?.isVisible = modelData.isInterval
+         findPreference<Preference>("interval_start_time")?.isVisible =
+             modelData.reminderType == ReminderType.CONTINUOUS_INTERVAL
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanFragment.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanFragment.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..8f05c50fc82aca78857f80ad3c3a31cc70b29cbe
+--- /dev/null
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanFragment.kt
+@@ -0,0 +1,68 @@
++package com.futsch1.medtimer.feature.ui.medicine.dosePlan
++
++import android.os.Bundle
++import android.view.LayoutInflater
++import android.view.View
++import android.view.ViewGroup
++import androidx.compose.ui.platform.ComposeView
++import androidx.compose.ui.platform.ViewCompositionStrategy
++import androidx.fragment.app.Fragment
++import androidx.fragment.app.viewModels
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.lifecycleScope
++import androidx.lifecycle.repeatOnLifecycle
++import androidx.navigation.fragment.findNavController
++import com.futsch1.medtimer.core.common.helpers.DatePickerDialogFactory
++import com.futsch1.medtimer.core.ui.TimeFormatter
++import com.futsch1.medtimer.core.ui.theme.MedTimerTheme
++import dagger.hilt.android.AndroidEntryPoint
++import kotlinx.coroutines.launch
++import java.time.LocalDate
++import javax.inject.Inject
++
++/** Edits the dose plan of the reminder passed as "reminderId"; "Save" stores it and returns. */
++@AndroidEntryPoint
++class DosePlanFragment : Fragment() {
++    @Inject
++    lateinit var datePickerDialogFactory: DatePickerDialogFactory
++
++    @Inject
++    lateinit var timeFormatter: TimeFormatter
++
++    private val viewModel: DosePlanViewModel by viewModels()
++
++    override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?): View {
++        val navController = findNavController()
++        return ComposeView(requireContext()).apply {
++            setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnViewTreeLifecycleDestroyed)
++            setContent {
++                MedTimerTheme {
++                    DosePlanScreen(
++                        viewModel = viewModel,
++                        formatDate = timeFormatter::localDateToString,
++                        onNavigateUp = { navController.navigateUp() },
++                        onPickStartDate = ::pickStartDate
++                    )
++                }
++            }
++        }
++    }
++
++    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
++        super.onViewCreated(view, savedInstanceState)
++        viewLifecycleOwner.lifecycleScope.launch {
++            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
++                viewModel.saved.collect { findNavController().navigateUp() }
++            }
++        }
++    }
++
++    private fun pickStartDate() {
++        if (childFragmentManager.isStateSaved || childFragmentManager.findFragmentByTag(DatePickerDialogFactory.DIALOG_TAG) != null) {
++            return
++        }
++        datePickerDialogFactory.create(viewModel.input.startDate) { daysSinceEpoch ->
++            viewModel.setStartDate(LocalDate.ofEpochDay(daysSinceEpoch))
++        }.show(childFragmentManager, DatePickerDialogFactory.DIALOG_TAG)
++    }
++}
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanInput.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanInput.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..2882676708dc756b6b006341170b53d29e5b51eb
+--- /dev/null
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanInput.kt
+@@ -0,0 +1,99 @@
++package com.futsch1.medtimer.feature.ui.medicine.dosePlan
++
++import android.os.Bundle
++import com.futsch1.medtimer.core.common.helpers.DosePlanBuilder
++import com.futsch1.medtimer.core.domain.model.DosePlan
++import com.futsch1.medtimer.core.domain.model.DosePlanLadder
++import java.time.LocalDate
++
++enum class DosePlanMode {
++    NONE,
++    LADDER,
++    STEP_LIST
++}
++
++data class DosePlanStepInput(val dose: String = "", val days: String = "")
++
++/** Everything typed into the dose plan editor, as typed. */
++data class DosePlanInput(
++    val mode: DosePlanMode = DosePlanMode.NONE,
++    val startingDose: String = "",
++    val changePerStep: String = "",
++    val increase: Boolean = false,
++    val daysPerStep: String = "",
++    val finalDose: String = "",
++    val steps: List<DosePlanStepInput> = emptyList(),
++    val startDate: LocalDate,
++    val keepFinalDose: Boolean = false
++) {
++    val ladder: DosePlanLadder
++        get() = DosePlanLadder(startingDose, changePerStep, increase, daysPerStep, finalDose)
++
++    /** Null for "No plan". */
++    fun build(): DosePlanBuilder.Result? = when (mode) {
++        DosePlanMode.NONE -> null
++        DosePlanMode.LADDER -> DosePlanBuilder.ladder(ladder)
++        DosePlanMode.STEP_LIST -> DosePlanBuilder.stepList(steps.map { it.dose to it.days })
++    }
++
++    fun toBundle(): Bundle = Bundle().apply {
++        putString(MODE, mode.name)
++        putString(STARTING_DOSE, startingDose)
++        putString(CHANGE_PER_STEP, changePerStep)
++        putBoolean(INCREASE, increase)
++        putString(DAYS_PER_STEP, daysPerStep)
++        putString(FINAL_DOSE, finalDose)
++        putStringArrayList(STEP_DOSES, ArrayList(steps.map { it.dose }))
++        putStringArrayList(STEP_DAYS, ArrayList(steps.map { it.days }))
++        putLong(START_DATE, startDate.toEpochDay())
++        putBoolean(KEEP_FINAL_DOSE, keepFinalDose)
++    }
++
++    companion object {
++        private const val MODE = "mode"
++        private const val STARTING_DOSE = "startingDose"
++        private const val CHANGE_PER_STEP = "changePerStep"
++        private const val INCREASE = "increase"
++        private const val DAYS_PER_STEP = "daysPerStep"
++        private const val FINAL_DOSE = "finalDose"
++        private const val STEP_DOSES = "stepDoses"
++        private const val STEP_DAYS = "stepDays"
++        private const val START_DATE = "startDate"
++        private const val KEEP_FINAL_DOSE = "keepFinalDose"
++
++        fun fromBundle(bundle: Bundle): DosePlanInput {
++            val doses = bundle.getStringArrayList(STEP_DOSES).orEmpty()
++            val days = bundle.getStringArrayList(STEP_DAYS).orEmpty()
++            return DosePlanInput(
++                mode = DosePlanMode.valueOf(bundle.getString(MODE, DosePlanMode.NONE.name)),
++                startingDose = bundle.getString(STARTING_DOSE, ""),
++                changePerStep = bundle.getString(CHANGE_PER_STEP, ""),
++                increase = bundle.getBoolean(INCREASE),
++                daysPerStep = bundle.getString(DAYS_PER_STEP, ""),
++                finalDose = bundle.getString(FINAL_DOSE, ""),
++                steps = doses.mapIndexed { index, dose -> DosePlanStepInput(dose, days.getOrElse(index) { "" }) },
++                startDate = LocalDate.ofEpochDay(bundle.getLong(START_DATE)),
++                keepFinalDose = bundle.getBoolean(KEEP_FINAL_DOSE)
++            )
++        }
++
++        /** The editor input for a saved [plan]; a new plan starts [today] and stops after its last step. */
++        fun of(plan: DosePlan?, today: LocalDate): DosePlanInput {
++            if (plan == null) {
++                return DosePlanInput(startDate = today)
++            }
++            val ladder = plan.ladder
++            return DosePlanInput(
++                mode = if (ladder != null) DosePlanMode.LADDER else DosePlanMode.STEP_LIST,
++                startingDose = ladder?.startingDose.orEmpty(),
++                changePerStep = ladder?.changePerStep.orEmpty(),
++                increase = ladder?.increase ?: false,
++                daysPerStep = ladder?.daysPerStep.orEmpty(),
++                finalDose = ladder?.finalDose.orEmpty(),
++                steps = plan.steps.map { DosePlanStepInput(it.dosage, it.days.toString()) },
++                startDate = plan.startDate,
++                keepFinalDose = plan.afterLastStep == DosePlan.AfterLastStep.KEEP_FINAL_DOSE
++            )
++        }
++    }
++}
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanScreen.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanScreen.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..2e4af6542a6bbf8c399dfe55ca9f8b4050ce80a5
+--- /dev/null
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanScreen.kt
+@@ -0,0 +1,297 @@
++package com.futsch1.medtimer.feature.ui.medicine.dosePlan
++
++import androidx.compose.foundation.interaction.MutableInteractionSource
++import androidx.compose.foundation.interaction.PressInteraction
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.imePadding
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.selection.selectable
++import androidx.compose.foundation.selection.selectableGroup
++import androidx.compose.foundation.text.KeyboardOptions
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.AlertDialog
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.OutlinedButton
++import androidx.compose.material3.OutlinedTextField
++import androidx.compose.material3.RadioButton
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.rememberUpdatedState
++import androidx.compose.runtime.saveable.rememberSaveable
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.pluralStringResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.heading
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.input.KeyboardType
++import androidx.compose.ui.unit.dp
++import com.futsch1.medtimer.core.common.helpers.DosePlanBuilder
++import com.futsch1.medtimer.core.domain.model.DosePlanStep
++import com.futsch1.medtimer.core.ui.R
++import com.futsch1.medtimer.core.ui.component.MedTimerTopAppBar
++import java.time.LocalDate
++
++/** The dose plan editor: a ladder or a step list, its start date and what happens after the last step. */
++@Composable
++fun DosePlanScreen(
++    viewModel: DosePlanViewModel,
++    formatDate: (LocalDate) -> String,
++    onNavigateUp: () -> Unit,
++    onPickStartDate: () -> Unit
++) {
++    Column(Modifier.fillMaxSize()) {
++        MedTimerTopAppBar(
++            title = stringResource(R.string.dose_plan),
++            onNavigateUp = onNavigateUp,
++            actions = {
++                if (viewModel.loaded) {
++                    TextButton(onClick = viewModel::save) { Text(stringResource(R.string.dose_plan_save)) }
++                }
++            }
++        )
++        if (!viewModel.loaded) {
++            return@Column
++        }
++        viewModel.error?.let {
++            Text(
++                text = stringResource(it.messageRes()),
++                color = MaterialTheme.colorScheme.error,
++                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
++            )
++        }
++        DosePlanEditor(
++            input = viewModel.input,
++            previewSteps = viewModel.previewSteps,
++            canHold = viewModel.canHold,
++            formatDate = formatDate,
++            onInputChange = viewModel::update,
++            onPickStartDate = onPickStartDate,
++            onHold = viewModel::hold
++        )
++    }
++}
++
++@Composable
++private fun DosePlanEditor(
++    input: DosePlanInput,
++    previewSteps: List<DosePlanStep>,
++    canHold: Boolean,
++    formatDate: (LocalDate) -> String,
++    onInputChange: ((DosePlanInput) -> DosePlanInput) -> Unit,
++    onPickStartDate: () -> Unit,
++    onHold: (Int) -> Unit
++) {
++    Column(
++        modifier = Modifier
++            .fillMaxSize()
++            .imePadding()
++            .verticalScroll(rememberScrollState())
++            .padding(16.dp),
++        verticalArrangement = Arrangement.spacedBy(8.dp)
++    ) {
++        Column(Modifier.selectableGroup()) {
++            ChoiceRow(stringResource(R.string.dose_plan_no_plan), input.mode == DosePlanMode.NONE) {
++                onInputChange { it.copy(mode = DosePlanMode.NONE) }
++            }
++            ChoiceRow(stringResource(R.string.dose_plan_ladder), input.mode == DosePlanMode.LADDER) {
++                onInputChange { it.copy(mode = DosePlanMode.LADDER) }
++            }
++            ChoiceRow(stringResource(R.string.dose_plan_step_list), input.mode == DosePlanMode.STEP_LIST) {
++                onInputChange { it.copy(mode = DosePlanMode.STEP_LIST) }
++            }
++        }
++
++        when (input.mode) {
++            DosePlanMode.LADDER -> LadderInput(input, onInputChange)
++            DosePlanMode.STEP_LIST -> StepListInput(input, onInputChange)
++            DosePlanMode.NONE -> Unit
++        }
++
++        if (input.mode != DosePlanMode.NONE) {
++            StartDateField(formatDate(input.startDate), onPickStartDate)
++            Text(stringResource(R.string.dose_plan_after_last_step), style = MaterialTheme.typography.titleSmall)
++            Column(Modifier.selectableGroup()) {
++                ChoiceRow(stringResource(R.string.dose_plan_stop_reminding), !input.keepFinalDose) {
++                    onInputChange { it.copy(keepFinalDose = false) }
++                }
++                ChoiceRow(stringResource(R.string.dose_plan_keep_final_dose), input.keepFinalDose) {
++                    onInputChange { it.copy(keepFinalDose = true) }
++                }
++            }
++            Text(
++                text = stringResource(R.string.dose_plan_steps),
++                style = MaterialTheme.typography.titleSmall,
++                modifier = Modifier.semantics { heading() }
++            )
++            for (step in previewSteps) {
++                Text(pluralStringResource(R.plurals.dose_plan_step_line, step.days, step.dosage, step.days))
++            }
++        }
++
++        if (canHold) {
++            HoldButton(onHold)
++        }
++    }
++}
++
++@Composable
++private fun LadderInput(input: DosePlanInput, onInputChange: ((DosePlanInput) -> DosePlanInput) -> Unit) {
++    PlanTextField(input.startingDose, stringResource(R.string.dose_plan_starting_dose)) { value ->
++        onInputChange { it.copy(startingDose = value) }
++    }
++    Column(Modifier.selectableGroup()) {
++        ChoiceRow(stringResource(R.string.dose_plan_decrease), !input.increase) {
++            onInputChange { it.copy(increase = false) }
++        }
++        ChoiceRow(stringResource(R.string.dose_plan_increase), input.increase) {
++            onInputChange { it.copy(increase = true) }
++        }
++    }
++    PlanTextField(input.changePerStep, stringResource(R.string.dose_plan_change_per_step), KeyboardType.Decimal) { value ->
++        onInputChange { it.copy(changePerStep = value) }
++    }
++    PlanTextField(input.daysPerStep, stringResource(R.string.dose_plan_days_per_step), KeyboardType.Number) { value ->
++        onInputChange { it.copy(daysPerStep = value) }
++    }
++    PlanTextField(input.finalDose, stringResource(R.string.dose_plan_final_dose), KeyboardType.Decimal) { value ->
++        onInputChange { it.copy(finalDose = value) }
++    }
++}
++
++@Composable
++private fun StepListInput(input: DosePlanInput, onInputChange: ((DosePlanInput) -> DosePlanInput) -> Unit) {
++    input.steps.forEachIndexed { index, step ->
++        PlanTextField(step.dose, stringResource(R.string.dose_plan_step_dose)) { value ->
++            onInputChange { it.copy(steps = it.steps.replaced(index) { s -> s.copy(dose = value) }) }
++        }
++        Row(verticalAlignment = Alignment.CenterVertically) {
++            PlanTextField(
++                step.days,
++                stringResource(R.string.dose_plan_step_days),
++                KeyboardType.Number,
++                Modifier.weight(1f)
++            ) { value ->
++                onInputChange { it.copy(steps = it.steps.replaced(index) { s -> s.copy(days = value) }) }
++            }
++            TextButton(onClick = { onInputChange { it.copy(steps = it.steps.filterIndexed { i, _ -> i != index }) } }) {
++                Text(stringResource(R.string.dose_plan_remove_step))
++            }
++        }
++    }
++    OutlinedButton(onClick = { onInputChange { it.copy(steps = it.steps + DosePlanStepInput()) } }) {
++        Text(stringResource(R.string.dose_plan_add_step))
++    }
++}
++
++private fun List<DosePlanStepInput>.replaced(index: Int, transform: (DosePlanStepInput) -> DosePlanStepInput) =
++    mapIndexed { i, step -> if (i == index) transform(step) else step }
++
++@Composable
++private fun ChoiceRow(label: String, selected: Boolean, onSelect: () -> Unit) {
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
++            .padding(vertical = 4.dp),
++        verticalAlignment = Alignment.CenterVertically
++    ) {
++        RadioButton(selected = selected, onClick = null)
++        Text(label, modifier = Modifier.padding(start = 8.dp))
++    }
++}
++
++/** The label is also the field's content description, so the screen reader announces it with the value. */
++@Composable
++private fun PlanTextField(
++    value: String,
++    label: String,
++    keyboardType: KeyboardType = KeyboardType.Text,
++    modifier: Modifier = Modifier.fillMaxWidth(),
++    onValueChange: (String) -> Unit
++) {
++    OutlinedTextField(
++        value = value,
++        onValueChange = onValueChange,
++        label = { Text(label) },
++        singleLine = true,
++        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
++        modifier = modifier.semantics { contentDescription = label }
++    )
++}
++
++@Composable
++private fun StartDateField(date: String, onPickStartDate: () -> Unit) {
++    val label = stringResource(R.string.dose_plan_start_date)
++    val interactionSource = remember { MutableInteractionSource() }
++    val currentOnPickStartDate by rememberUpdatedState(onPickStartDate)
++    LaunchedEffect(interactionSource) {
++        interactionSource.interactions.collect {
++            if (it is PressInteraction.Release) {
++                currentOnPickStartDate()
++            }
++        }
++    }
++    OutlinedTextField(
++        value = date,
++        onValueChange = {},
++        readOnly = true,
++        label = { Text(label) },
++        singleLine = true,
++        interactionSource = interactionSource,
++        modifier = Modifier
++            .fillMaxWidth()
++            .semantics { contentDescription = label }
++    )
++}
++
++@Composable
++private fun HoldButton(onHold: (Int) -> Unit) {
++    var showDialog by rememberSaveable { mutableStateOf(false) }
++    var days by rememberSaveable { mutableStateOf("") }
++    OutlinedButton(onClick = { showDialog = true }) {
++        Text(stringResource(R.string.dose_plan_hold_current_step))
++    }
++    if (showDialog) {
++        val holdDays = days.trim().toIntOrNull()?.takeIf { it >= 1 }
++        AlertDialog(
++            onDismissRequest = { showDialog = false },
++            text = {
++                PlanTextField(days, stringResource(R.string.dose_plan_days_to_hold), KeyboardType.Number) { days = it }
++            },
++            confirmButton = {
++                TextButton(
++                    enabled = holdDays != null,
++                    onClick = {
++                        holdDays?.let(onHold)
++                        showDialog = false
++                        days = ""
++                    }
++                ) { Text(stringResource(R.string.dose_plan_hold)) }
++            },
++            dismissButton = {
++                TextButton(onClick = { showDialog = false }) { Text(stringResource(R.string.cancel)) }
++            }
++        )
++    }
++}
++
++private fun DosePlanBuilder.Error.messageRes(): Int = when (this) {
++    DosePlanBuilder.Error.FINAL_DOSE_NOT_REACHABLE -> R.string.dose_plan_error_unreachable
++    DosePlanBuilder.Error.DOSE_NOT_ABOVE_ZERO -> R.string.dose_plan_error_not_above_zero
++    DosePlanBuilder.Error.DOSE_WITHOUT_NUMBER -> R.string.dose_plan_error_no_number
++    DosePlanBuilder.Error.STEP_TOO_SHORT -> R.string.dose_plan_error_too_short
++}
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanViewModel.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanViewModel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c77b8f09ea584b6b6e09f0068149b593b05ffbc7
+--- /dev/null
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/medicine/dosePlan/DosePlanViewModel.kt
+@@ -0,0 +1,143 @@
++package com.futsch1.medtimer.feature.ui.medicine.dosePlan
++
++import android.os.Bundle
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import androidx.lifecycle.SavedStateHandle
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.viewModelScope
++import com.futsch1.medtimer.core.common.helpers.DosePlanBuilder
++import com.futsch1.medtimer.core.common.time.TimeAccess
++import com.futsch1.medtimer.core.domain.model.DosePlan
++import com.futsch1.medtimer.core.domain.model.DosePlanStep
++import com.futsch1.medtimer.core.domain.repository.ReminderRepository
++import dagger.hilt.android.lifecycle.HiltViewModel
++import kotlinx.coroutines.channels.Channel
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.receiveAsFlow
++import kotlinx.coroutines.launch
++import java.time.LocalDate
++import javax.inject.Inject
++import javax.inject.Provider
++
++/**
++ * Holds the dose plan editor's unsaved input in the saved state, so it survives rotation and process death.
++ * The saved plan is read from the reminder; holding a step writes to it at once.
++ */
++@HiltViewModel
++class DosePlanViewModel @Inject constructor(
++    private val savedStateHandle: SavedStateHandle,
++    private val reminderRepository: ReminderRepository,
++    private val timeAccessProvider: Provider<TimeAccess>
++) : ViewModel() {
++    /** Asked on every use, so "today" always comes from the app's current clock. */
++    private val timeAccess: TimeAccess
++        get() = timeAccessProvider.get()
++
++    private val reminderId: Int = savedStateHandle[REMINDER_ID] ?: 0
++
++    var input by mutableStateOf(
++        savedStateHandle.get<Bundle>(KEY_INPUT)?.let { DosePlanInput.fromBundle(it) }
++            ?: DosePlanInput(startDate = timeAccess.localDate())
++    )
++        private set
++
++    /** False until the saved plan has been read into [input] once. */
++    var loaded by mutableStateOf(savedStateHandle.contains(KEY_INPUT))
++        private set
++
++    var error by mutableStateOf(savedStateHandle.get<String>(KEY_ERROR)?.let { DosePlanBuilder.Error.valueOf(it) })
++        private set
++
++    var savedPlan by mutableStateOf<DosePlan?>(null)
++        private set
++
++    private val savedChannel = Channel<Unit>(Channel.CONFLATED)
++
++    /** Emits once the plan has been stored. */
++    val saved: Flow<Unit> = savedChannel.receiveAsFlow()
++
++    init {
++        viewModelScope.launch {
++            reminderRepository.getFlow(reminderId).collect { reminder ->
++                if (reminder == null) {
++                    return@collect
++                }
++                savedPlan = reminder.dosePlan
++                if (!loaded) {
++                    storeInput(DosePlanInput.of(reminder.dosePlan, timeAccess.localDate()))
++                    loaded = true
++                }
++            }
++        }
++    }
++
++    /** The steps the current input produces, including the held days of the saved plan; empty when invalid. */
++    val previewSteps: List<DosePlanStep>
++        get() {
++            val result = input.build() ?: return emptyList()
++            return DosePlan(result.steps, input.startDate, DosePlan.AfterLastStep.STOP, holds = savedPlan?.holds.orEmpty())
++                .effectiveSteps
++        }
++
++    /** A saved plan can be held while today falls into one of its steps. */
++    val canHold: Boolean
++        get() = savedPlan?.stepIndexOn(timeAccess.localDate()) != null
++
++    fun update(transform: (DosePlanInput) -> DosePlanInput) {
++        storeInput(transform(input))
++        storeError(null)
++    }
++
++    fun setStartDate(date: LocalDate) = update { it.copy(startDate = date) }
++
++    fun save() {
++        val result = input.build()
++        val buildError = result?.error
++        storeError(buildError)
++        if (buildError != null) {
++            return
++        }
++        val plan = result?.let {
++            DosePlan(
++                steps = it.steps,
++                startDate = input.startDate,
++                afterLastStep = if (input.keepFinalDose) DosePlan.AfterLastStep.KEEP_FINAL_DOSE else DosePlan.AfterLastStep.STOP,
++                ladder = if (input.mode == DosePlanMode.LADDER) input.ladder else null,
++                holds = savedPlan?.holds.orEmpty()
++            )
++        }
++        viewModelScope.launch {
++            reminderRepository.fetch(reminderId)?.let { reminderRepository.update(it.copy(dosePlan = plan)) }
++            savedChannel.send(Unit)
++        }
++    }
++
++    fun hold(days: Int) {
++        if (days < 1) {
++            return
++        }
++        viewModelScope.launch {
++            val reminder = reminderRepository.fetch(reminderId) ?: return@launch
++            val plan = reminder.dosePlan ?: return@launch
++            reminderRepository.update(reminder.copy(dosePlan = plan.hold(timeAccess.localDate(), days)))
++        }
++    }
++
++    private fun storeInput(newInput: DosePlanInput) {
++        input = newInput
++        savedStateHandle[KEY_INPUT] = newInput.toBundle()
++    }
++
++    private fun storeError(newError: DosePlanBuilder.Error?) {
++        error = newError
++        savedStateHandle[KEY_ERROR] = newError?.name
++    }
++
++    companion object {
++        private const val REMINDER_ID = "reminderId"
++        private const val KEY_INPUT = "dosePlanInput"
++        private const val KEY_ERROR = "dosePlanError"
++    }
++}
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/VariableAmountHandler.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/VariableAmountHandler.kt
+index a9500c3b64f3355849939cd7589c1c24b3f9be4c..bd05900ee0ee832087b44d6b682c846196e88358 100644
+--- a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/VariableAmountHandler.kt
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/VariableAmountHandler.kt
+@@ -43,7 +43,7 @@ class VariableAmountHandler @Inject constructor(
+                 TextInputDialogBuilder(activity)
+                     .title(title)
+                     .hint(R.string.dosage)
+-                    .initialText(reminder.amount)
++                    .initialText(if (reminder.dosePlan != null) event.amount else reminder.amount)
+                     .textSink { amountLocal: String? ->
+                         amountLocal?.let {
+                             activity.lifecycleScope.launch(ioDispatcher) {
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/actions/ReminderEventCreator.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/actions/ReminderEventCreator.kt
+index b38fe2d4ff77b5de5ae04ff141e97a54d5fb307e..def44773ce0dd428516b4010412446a1f70f044f 100644
+--- a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/actions/ReminderEventCreator.kt
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/actions/ReminderEventCreator.kt
+@@ -1,5 +1,7 @@
+ package com.futsch1.medtimer.feature.ui.overview.actions
+ 
++import com.futsch1.medtimer.core.common.time.SystemTimeAccess
++import com.futsch1.medtimer.core.common.time.TimeAccess
+ import com.futsch1.medtimer.core.datastore.PreferencesDataSource
+ import com.futsch1.medtimer.core.domain.model.ReminderEvent
+ import com.futsch1.medtimer.core.domain.model.ScheduledReminder
+@@ -16,7 +18,8 @@ class ReminderEventCreator @Inject constructor(
+     private val reminderEventRepository: ReminderEventRepository,
+     private val reminderRepository: ReminderRepository,
+     private val timeFormatter: TimeFormatter,
+-    private val preferencesDataSource: PreferencesDataSource
++    private val preferencesDataSource: PreferencesDataSource,
++    private val timeAccess: TimeAccess = SystemTimeAccess()
+ ) {
+     suspend fun getOrCreateReminderEvent(scheduledReminder: ScheduledReminder, reminderTimeStamp: Long): ReminderEvent =
+         reminderEventRepository.upsert(resolvePending(scheduledReminder, reminderTimeStamp))
+@@ -28,8 +31,11 @@ class ReminderEventCreator @Inject constructor(
+         }
+ 
+         val reminder = reminderRepository.fetch(scheduledReminder.reminder.id) ?: scheduledReminder.reminder
++        // The dose keeps the dose plan step of the day it was scheduled for, also when it is moved to another time.
++        val doseDate = scheduledReminder.timestamp.atZone(timeAccess.systemZone()).toLocalDate()
+         return buildReminderEvent(
+-            reminderTimeStamp, scheduledReminder.medicine, reminder, reminderEventRepository, preferencesDataSource.preferences.value.numberOfRepetitions
++            reminderTimeStamp, scheduledReminder.medicine, reminder, reminderEventRepository, preferencesDataSource.preferences.value.numberOfRepetitions,
++            doseDate
+         ) { timeFormatter.localDateToString(it) }
+     }
+ }
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/model/SimulatedReminderEvent.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/model/SimulatedReminderEvent.kt
+index 06041f66a3709d22d606e227cc65710fa77460eb..3aeefacaa9ab8217b420d2715d3fd6c769e37fde 100644
+--- a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/model/SimulatedReminderEvent.kt
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/overview/model/SimulatedReminderEvent.kt
+@@ -54,7 +54,7 @@ class SimulatedReminderEvent @AssistedInject constructor(
+         get() = scheduledReminder.medicine.cannotBeSkipped
+ 
+     private fun dose(scheduledReminder: ScheduledReminder) =
+-        if (scheduledReminder.reminder.isOutOfStockOrExpirationReminder) "" else scheduledReminder.reminder.amount
++        if (scheduledReminder.reminder.isOutOfStockOrExpirationReminder) "" else scheduledReminder.amount
+ 
+     /** The stock this dose is projected to consume; absent when the amount or the stock is unknown. */
+     private fun projectedStock(simulatedReminder: SimulatedReminder): StockChange? {
+diff --git a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/statistics/CalendarEventsProvider.kt b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/statistics/CalendarEventsProvider.kt
+index 5528b674ef5397104f59f11fca3bb2ee2b48489f..1aa7ca7ed8dea2842d8de214c3825d4b04121227 100644
+--- a/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/statistics/CalendarEventsProvider.kt
++++ b/feature/ui/src/main/java/com/futsch1/medtimer/feature/ui/statistics/CalendarEventsProvider.kt
+@@ -158,7 +158,7 @@ class CalendarEventsProvider @Inject constructor(
+         val zone = ZoneId.systemDefault()
+         return CalendarDayEvent(
+             time = LocalDateTime.ofInstant(timestamp, zone),
+-            amount = reminder.amount,
++            amount = amount,
+             medicineName = medicine.name,
+             status = CalendarDayEvent.Status.SCHEDULED,
+             reminderType = reminder.reminderType,
+diff --git a/feature/ui/src/main/res/navigation/navigation.xml b/feature/ui/src/main/res/navigation/navigation.xml
+index ebf442f453bb7c281eafbb6a461ad393f523340b..a74fe2603df8ef4edcf2234a3848784bc202fc68 100644
+--- a/feature/ui/src/main/res/navigation/navigation.xml
++++ b/feature/ui/src/main/res/navigation/navigation.xml
+@@ -79,6 +79,9 @@
+             <action
+                 android:id="@+id/action_advancedReminderPreferencesRootFragment_to_advancedReminderPreferencesCyclicFragment"
+                 app:destination="@id/advancedReminderPreferencesCyclicFragment" />
++            <action
++                android:id="@+id/action_advancedReminderPreferencesRootFragment_to_dosePlanFragment"
++                app:destination="@id/dosePlanFragment" />
+         </fragment>
+         <fragment
+             android:id="@+id/advancedReminderPreferencesInstructionsFragment"
+@@ -104,6 +107,14 @@
+                 android:name="reminderId"
+                 app:argType="integer" />
+         </fragment>
++        <fragment
++            android:id="@+id/dosePlanFragment"
++            android:name="com.futsch1.medtimer.feature.ui.medicine.dosePlan.DosePlanFragment"
++            android:label="@string/dose_plan">
++            <argument
++                android:name="reminderId"
++                app:argType="integer" />
++        </fragment>
+         <fragment
+             android:id="@+id/stockSettingsFragment"
+             android:name="com.futsch1.medtimer.feature.ui.medicine.medicineSettings.StockSettingsFragment"
+diff --git a/feature/ui/src/main/res/xml/advanced_reminder_settings_root.xml b/feature/ui/src/main/res/xml/advanced_reminder_settings_root.xml
+index 7e5911ff80c2b4f6159b709425da35fdbe81c369..983a67dddd1af623517e2187b6149964154bea2f 100644
+--- a/feature/ui/src/main/res/xml/advanced_reminder_settings_root.xml
++++ b/feature/ui/src/main/res/xml/advanced_reminder_settings_root.xml
+@@ -15,6 +15,10 @@
+         android:title="@string/dosing_instructions"
+         app:icon="@drawable/clipboard_plus"
+         app:key="instructions" />
++    <Preference
++        android:title="@string/dose_plan"
++        app:icon="@drawable/graph_up"
++        app:key="dose_plan" />
+     <Preference
+         app:icon="@drawable/link"
+         app:key="add_linked_reminder"

@@ -1,0 +1,94 @@
+{
+  "formatVersion" : "1.1",
+  "createdBy" : {
+    "gradle" : {
+      "version" : "8.0"
+    }
+  },
+  "component" : {
+    "group" : "com.github.martin-stone",
+    "module" : "hsv-alpha-color-picker-android",
+    "version" : "3.1.0",
+    "attributes" : {
+      "org.gradle.status" : "release"
+    }
+  },
+  "variants" : [ {
+    "name" : "releaseVariantReleaseApiPublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-api"
+    },
+    "dependencies" : [ {
+      "group" : "androidx.appcompat",
+      "module" : "appcompat",
+      "version" : {
+        "requires" : "1.6.1"
+      }
+    }, {
+      "group" : "androidx.preference",
+      "module" : "preference",
+      "version" : {
+        "requires" : "1.2.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "hsv-alpha-color-picker-android-3.1.0.aar",
+      "url" : "hsv-alpha-color-picker-android-3.1.0.aar",
+      "size" : 49134,
+      "sha512" : "43d843b3e3ce596a0eea31dfe5b9da5d787af3e8f4ef4f3890cad8a1ed7efd97c7b90d6219e6876d3bb72135e0129ebe357ebfa28c9e88caaf54d3abaac393a6",
+      "sha256" : "5179cac3c2a4cc197bbd73c13803c3d9eddd506e521012f64ae17892d844c454",
+      "sha1" : "bff201ffb6aea9bdf369670b5ba1bc875693bd8e",
+      "md5" : "8ba7667594863fc865d12a4443b19030"
+    } ]
+  }, {
+    "name" : "releaseVariantReleaseRuntimePublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "dependencies" : [ {
+      "group" : "androidx.appcompat",
+      "module" : "appcompat",
+      "version" : {
+        "requires" : "1.6.1"
+      }
+    }, {
+      "group" : "androidx.preference",
+      "module" : "preference",
+      "version" : {
+        "requires" : "1.2.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "hsv-alpha-color-picker-android-3.1.0.aar",
+      "url" : "hsv-alpha-color-picker-android-3.1.0.aar",
+      "size" : 49134,
+      "sha512" : "43d843b3e3ce596a0eea31dfe5b9da5d787af3e8f4ef4f3890cad8a1ed7efd97c7b90d6219e6876d3bb72135e0129ebe357ebfa28c9e88caaf54d3abaac393a6",
+      "sha256" : "5179cac3c2a4cc197bbd73c13803c3d9eddd506e521012f64ae17892d844c454",
+      "sha1" : "bff201ffb6aea9bdf369670b5ba1bc875693bd8e",
+      "md5" : "8ba7667594863fc865d12a4443b19030"
+    } ]
+  }, {
+    "name" : "releaseVariantReleaseSourcePublication",
+    "attributes" : {
+      "org.gradle.category" : "documentation",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.docstype" : "sources",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "files" : [ {
+      "name" : "hsv-alpha-color-picker-android-3.1.0.jar",
+      "url" : "hsv-alpha-color-picker-android-3.1.0.jar",
+      "size" : 18976,
+      "sha512" : "bc0839d4f1615abcd0a17f4530b838cdd7f53fbfaf5475921a2eab89f09fe70fecd36fd8364108fe68dfc5ce834a5de0c5505a88ad6045af6ae159ac5c5a074e",
+      "sha256" : "108dc5ac0754ccea03725d3d40bd3020ec14f0c7aeaf6acd86ef7694930a3953",
+      "sha1" : "df5c14119b00b8a1058054ffca9df8fddceb0217",
+      "md5" : "6ebd53f11bd21eb21ff22bdb11cce27f"
+    } ]
+  } ]
+}

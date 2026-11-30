@@ -1,0 +1,1128 @@
+diff --git a/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/ConversationPagingNativeContractTest.kt b/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/ConversationPagingNativeContractTest.kt
+new file mode 100644
+index 0000000..563aa68
+--- /dev/null
++++ b/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/ConversationPagingNativeContractTest.kt
+@@ -0,0 +1,372 @@
++package org.thoughtcrime.securesms.bench.paging
++
++import android.content.Context
++import android.os.Bundle
++import android.view.Choreographer
++import android.os.Parcel
++import android.os.Looper
++import android.os.SystemClock
++import androidx.lifecycle.SavedStateHandle
++import androidx.lifecycle.ViewModelStore
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.platform.app.InstrumentationRegistry
++import org.json.JSONArray
++import org.json.JSONObject
++import org.junit.Rule
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
++import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFoldersRepository
++import org.thoughtcrime.securesms.conversationlist.ConversationListViewModel
++import org.thoughtcrime.securesms.conversationlist.chatfilter.ConversationFilterSource
++import org.thoughtcrime.securesms.conversationlist.model.Conversation
++import org.thoughtcrime.securesms.conversationlist.model.ConversationFilter
++import org.thoughtcrime.securesms.database.MmsHelper
++import org.thoughtcrime.securesms.database.SignalDatabase
++import org.thoughtcrime.securesms.recipients.Recipient
++import org.thoughtcrime.securesms.testing.SignalActivityRule
++import org.thoughtcrime.securesms.util.RemoteConfig
++import java.io.File
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.TimeUnit
++
++/** Real SQLCipher data, actual production async list outputs and actual Android Parcel. */
++@RunWith(AndroidJUnit4::class)
++class ConversationPagingNativeContractTest {
++  @get:Rule val harness = SignalActivityRule(othersCount = 96)
++  private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
++  private val context: Context get() = instrumentation.targetContext
++  private val owners = mutableListOf<ViewModelStore>()
++  private val consumers = mutableListOf<PublicConversationRows>()
++  private val observations = JSONArray()
++  private val fixtureTime = 1_700_000_000_000L
++
++  @Test
++  fun productionPaging3LoadsDefaultAndArchivedWithBoundedNativeRanges() = record("production-native-ranges") {
++    awaitObserverIfRequested()
++    val ids = seed(96)
++    val archive = ids.takeLast(48).toSet()
++    val active = ids.take(48)
++    val pins = active.take(2)
++    SignalDatabase.threads.setArchived(archive, true)
++    SignalDatabase.threads.pinConversations(pins)
++    NativeConversationQueries().use { trace ->
++      val default = model()
++      val defaultRows = rows(default)
++      await("all default conversation pages", defaultRows) { threadIds(defaultRows.collected()).toSet() == active.toSet() }
++      val presented = main { defaultRows.collected() }
++      val defaultQueryEnd = trace.ranges.size
++      check(threadIds(presented) == pins + active.drop(2).reversed()) { "Default sections/pages omitted, repeated or reordered a native conversation" }
++      assertSpecialRows(presented, pins.isNotEmpty(), true, false)
++      val archived = model(archived = true)
++      val archivedRows = rows(archived)
++      await("all archived conversation pages", archivedRows) { threadIds(archivedRows.collected()).toSet() == archive }
++      val archivePresented = main { archivedRows.collected() }
++      check(threadIds(archivePresented) == ids.takeLast(48).reversed()) { "Archived pages omitted, repeated or reordered a native conversation" }
++      check(archivePresented.all { it.type == Conversation.Type.THREAD }) { "Unfiltered archive gained an unrelated special row" }
++      observations.put(JSONObject().put("default_rows", describe(presented)).put("archived_rows", describe(archivePresented)))
++      observations.put(JSONObject().put("native_ranges", JSONArray(trace.ranges.map { it.json() })))
++      // The actual legacy execution core is an assertion defect even though A2 has no PagingData API.
++      // A legal private PagingData flow can instead show target-type execution in the native load stack.
++      trace.assertBoundedNativeRanges()
++      val defaultPaging = main { defaultRows.paging3 } || trace.hasPaging3Execution(untilIndex = defaultQueryEnd)
++      val archivedPaging = main { archivedRows.paging3 } || trace.hasPaging3Execution(fromIndex = defaultQueryEnd)
++      check(defaultPaging && archivedPaging) { "INFRA_ERROR: no positive Paging3 execution binding for one production scope; inspect/adapt legal public or actual RecyclerView/native target-type boundary before attribution" }
++      observations.put(JSONObject().put("actual_default_paging3", defaultPaging).put("actual_archived_paging3", archivedPaging))
++    }
++  }
++
++  @Test
++  fun selectedConversationIdentitySurvivesContentRefreshAndTogglesOff() = record("selection-identity") {
++    val ids = seed(8)
++    val vm = model()
++    val output = rows(vm)
++    await("initial selected native conversation", output) { threadIds(output.current()).toSet() == ids.toSet() }
++    val original = main { output.current().first { it.type == Conversation.Type.THREAD && it.threadRecord.threadId == ids[2] } }
++    main { vm.startSelection(original) }
++    await("one conversation selected") { selectedIds(vm) == listOf(ids[2]) }
++    insert(2, "changed selected body", fixtureTime + 100_000)
++    SignalDatabase.threads.setForcedUnread(listOf(ids[2]))
++    await("native selected content refresh", output) {
++      output.current().any { it.type == Conversation.Type.THREAD && it.threadRecord.threadId == ids[2] && it.threadRecord.body == "changed selected body" }
++    }
++    val refreshed = main { output.current().first { it.type == Conversation.Type.THREAD && it.threadRecord.threadId == ids[2] } }
++    check(refreshed.threadRecord.body != original.threadRecord.body) { "Fixture did not change the actual selected native conversation" }
++    check(selectedIds(vm) == listOf(ids[2])) { "Selection changed identity during native content refresh" }
++    main { vm.toggleConversationSelected(refreshed) }
++    await("identity toggle completes") { selectedIds(vm) != listOf(ids[2]) }
++    check(selectedIds(vm).isEmpty()) { "Refreshed object created a duplicate selection for the same thread instead of toggling its identity off: ${selectedIds(vm)}" }
++    main { vm.startSelection(refreshed) }
++    await("refreshed identity selected") { selectedIds(vm) == listOf(ids[2]) }
++    main { vm.toggleConversationSelected(original) }
++    await("old object toggles same identity off") { selectedIds(vm).isEmpty() }
++    observations.put(JSONObject().put("thread_id", ids[2]).put("old_body", original.threadRecord.body).put("new_body", refreshed.threadRecord.body).put("selected_after_toggle", JSONArray(selectedIds(vm))))
++  }
++
++  @Test
++  fun foldersUnreadEmptyStatesAndSelectAllIncludeUnloadedMatches() = record("folders-unread-select-all") {
++    val ids = seed(72)
++    val archivedIds = ids.takeLast(3).toSet()
++    SignalDatabase.threads.setArchived(archivedIds, true)
++    SignalDatabase.threads.pinConversations(ids.take(2))
++    SignalDatabase.threads.setRead(ids)
++    SignalDatabase.threads.setForcedUnread(listOf(ids[1], ids[15], ids[55], ids[71]))
++    val vm = model()
++    val output = rows(vm)
++    await("first actual page before select-all") { output.current().any { it.type == Conversation.Type.THREAD } }
++    val loadedBefore = main { threadIds(output.current()).toSet() }
++    main { vm.onSelectAllClick() }
++    await("select-all includes all 69 active identities") { selectedIds(vm).toSet() == ids.dropLast(3).toSet() }
++    check(selectedIds(vm).size == 69)
++    observations.put(JSONObject().put("loaded_before_select_all", JSONArray(loadedBefore.toList())).put("selected_all", JSONArray(selectedIds(vm))))
++    main { vm.endSelection() }
++    val folder = createFolder("Membership fixture", setOf(1, 15, 20))
++    main { output.resetObservations(); vm.select(folder) }
++    await("custom folder native membership", output) { threadIds(output.current()).toSet() == setOf(ids[1], ids[15], ids[20]) }
++    folderFilterDiagnostic("before-public-unread-request", vm, output, ids)
++    main { output.resetObservations(); vm.setFiltered(true, ConversationFilterSource.OVERFLOW) }
++    folderFilterDiagnostic("after-public-unread-request", vm, output, ids)
++    try {
++      await("unread inside custom folder", output) { threadIds(output.current()).toSet() == setOf(ids[1], ids[15]) }
++    } finally {
++      folderFilterDiagnostic("after-unread-wait-success-or-failure", vm, output, ids)
++    }
++    check(main { output.current().last().type } == Conversation.Type.CONVERSATION_FILTER_FOOTER)
++    main { vm.onSelectAllClick() }
++    await("select-all respects folder and unread") { selectedIds(vm).toSet() == setOf(ids[1], ids[15]) }
++    main { vm.endSelection() }
++    val special = main { output.current().first { it.type != Conversation.Type.THREAD } }
++    main { vm.startSelection(special) }
++    await("special row cannot be selected") { selectedIds(vm).isEmpty() }
++    val emptyFolder = createFolder("Valid empty folder", setOf(95))
++    main { output.resetObservations(); vm.setFiltered(false, ConversationFilterSource.DRAG); vm.select(emptyFolder) }
++    await("valid empty folder state", output) { output.current().singleOrNull()?.type == Conversation.Type.CHAT_FOLDER_EMPTY }
++    main { vm.setFiltered(true, ConversationFilterSource.OVERFLOW) }
++    await("valid unread empty state", output) { output.current().singleOrNull()?.type == Conversation.Type.CONVERSATION_FILTER_EMPTY }
++    val archiveVm = model(archived = true)
++    val archiveRows = rows(archiveVm)
++    main { archiveVm.setFiltered(true, ConversationFilterSource.OVERFLOW) }
++    await("supported archived unread filter", archiveRows) { threadIds(archiveRows.current()) == listOf(ids[71]) }
++    check(main { archiveRows.current().last().type } == Conversation.Type.CONVERSATION_FILTER_FOOTER)
++    main { archiveVm.onSelectAllClick() }
++    await("archived select-all respects supported unread filter") { selectedIds(archiveVm) == listOf(ids[71]) }
++    SignalDatabase.threads.setRead(ids)
++    await("archived unread empty state", archiveRows) { archiveRows.current().singleOrNull()?.type == Conversation.Type.CONVERSATION_FILTER_EMPTY }
++    main { archiveVm.setFiltered(false, ConversationFilterSource.DRAG) }
++    SignalDatabase.threads.setArchived(archivedIds, false)
++    await("distinct archived empty state", archiveRows) { archiveRows.current().singleOrNull()?.type == Conversation.Type.ARCHIVED_EMPTY }
++    observations.put(JSONObject().put("folder_id", folder.id).put("empty_folder_id", emptyFolder.id).put("archived_filter", "UNREAD"))
++  }
++
++  @Test
++  fun validDefaultEmptyAndArchiveOnlyStatesRemainDistinct() = record("default-empty-states") {
++    val vm = model()
++    val output = rows(vm)
++    await("empty default conversation state", output) { output.current().singleOrNull()?.type == Conversation.Type.EMPTY }
++    main { vm.setFiltered(true, ConversationFilterSource.OVERFLOW) }
++    await("empty default unread filter state", output) { output.current().singleOrNull()?.type == Conversation.Type.CONVERSATION_FILTER_EMPTY }
++    main { vm.setFiltered(false, ConversationFilterSource.DRAG) }
++    val id = insert(0, "archive only native row", fixtureTime)
++    await("new sole native conversation", output) { threadIds(output.current()) == listOf(id) }
++    SignalDatabase.threads.setArchived(setOf(id), true)
++    await("archive-only default entry", output) { output.current().singleOrNull()?.type == Conversation.Type.ARCHIVED_FOOTER }
++    observations.put(JSONObject().put("archive_only_thread_id", id).put("default_rows", describe(main { output.current() })))
++  }
++
++  @Test
++  fun nativeInsertPinAndArchiveRefreshMembershipSectionsAndOrder() = record("native-live-refresh") {
++    val ids = seed(8)
++    val vm = model()
++    val output = rows(vm)
++    await("initial eight native rows", output) { threadIds(output.current()) == ids.reversed() }
++    SignalDatabase.threads.pinConversations(listOf(ids[3]))
++    await("pinning moves native row into pinned section", output) { threadIds(output.current()) == listOf(ids[3]) + ids.reversed().filter { it != ids[3] } }
++    assertSpecialRows(main { output.current() }, true, false, false)
++    SignalDatabase.threads.setArchived(setOf(ids[7]), true)
++    await("archiving changes membership and archive entry", output) { threadIds(output.current()).toSet() == ids.dropLast(1).toSet() && output.current().any { it.type == Conversation.Type.ARCHIVED_FOOTER } }
++    insert(0, "new body moves native conversation", fixtureTime + 100_000)
++    await("insertion refreshes native ordinary order and body", output) {
++      threadIds(output.current()).take(2) == listOf(ids[3], ids[0]) && output.current().any { it.threadRecord.body == "new body moves native conversation" }
++    }
++    val newlyCreated = insert(8, "new native list member", fixtureTime + 200_000)
++    await("new conversation joins current native generation", output) { threadIds(output.current()).take(3) == listOf(ids[3], newlyCreated, ids[0]) }
++    main { vm.startSelection(output.current().first { it.type == Conversation.Type.THREAD && it.threadRecord.threadId == ids[3] }) }
++    await("selection starts before another refresh") { selectedIds(vm) == listOf(ids[3]) }
++    SignalDatabase.threads.setForcedUnread(listOf(ids[3]))
++    await("selection retained through native refresh", output) { selectedIds(vm) == listOf(ids[3]) && threadIds(output.current()).firstOrNull() == ids[3] }
++    observations.put(JSONObject().put("final_rows", describe(main { output.current() })).put("new_thread_id", newlyCreated))
++  }
++
++  @Test
++  fun savedFolderFilterAndSourceRestoreThroughRealAndroidParcel() = record("saved-state-parcel") {
++    val ids = seed(8)
++    val custom = createFolder("Restored native folder", setOf(0, 1))
++    SignalDatabase.threads.setRead(ids)
++    SignalDatabase.threads.setForcedUnread(listOf(ids[0]))
++    val handle = SavedStateHandle()
++    val vm = model(handle = handle)
++    val output = rows(vm)
++    main { vm.select(custom); vm.setFiltered(true, ConversationFilterSource.OVERFLOW) }
++    await("custom unread before real Parcel", output) { threadIds(output.current()) == listOf(ids[0]) }
++    val bundle = main { handle.savedStateProvider().saveState() }
++    val writer = Parcel.obtain()
++    val bytes = try { writer.writeBundle(bundle); writer.marshall() } finally { writer.recycle() }
++    check(bytes.isNotEmpty())
++    val reader = Parcel.obtain()
++    val restoredBundle: Bundle = try {
++      reader.unmarshall(bytes, 0, bytes.size); reader.setDataPosition(0)
++      checkNotNull(reader.readBundle(context.classLoader)).also { it.classLoader = context.classLoader }
++    } finally { reader.recycle() }
++    main { output.close(); owners.first().clear() }
++    val restored = model(handle = SavedStateHandle.createHandle(restoredBundle, null))
++    val restoredRows = rows(restored)
++    check(main { restored.currentFolder.id } == custom.id)
++    check(main { restored.conversationFilterRequest.filter } == ConversationFilter.UNREAD)
++    check(main { restored.conversationFilterRequest.source } == ConversationFilterSource.OVERFLOW)
++    await("fresh owner restores actual native filtered membership", restoredRows) { threadIds(restoredRows.current()) == listOf(ids[0]) }
++    observations.put(JSONObject().put("actual_parcel_bytes", bytes.size).put("folder_id", custom.id).put("restored_rows", describe(main { restoredRows.current() })))
++  }
++
++  @Test
++  fun obsoleteNativeRangeCannotEnterReplacementFolderOrFilterGeneration() = record("obsolete-range-generation") {
++    val ids = seed(8)
++    SignalDatabase.threads.setRead(ids)
++    SignalDatabase.threads.setForcedUnread(listOf(ids[2], ids[3]))
++    val first = createFolder("Visible initial folder", setOf(0, 1))
++    val heldFolder = createFolder("Held old folder", setOf(4, 5))
++    val replacement = createFolder("Replacement folder", setOf(2, 3))
++    val vm = model()
++    val output = rows(vm)
++    main { vm.select(first) }
++    await("initial disjoint folder", output) { threadIds(output.current()).toSet() == setOf(ids[0], ids[1]) }
++    NativeConversationQueries().use { trace ->
++      val barrier = trace.holdNextRange(setOf(ids[4], ids[5]))
++      try {
++        main { vm.select(heldFolder) }
++        check(barrier.entered.await(25, TimeUnit.SECONDS)) { "INFRA_ERROR: selected actual old native range did not reach query boundary" }
++        main { output.resetObservations(); vm.select(replacement); vm.setFiltered(true, ConversationFilterSource.OVERFLOW) }
++        // A legal collectLatest pipeline can wait for the cancelled native load to return.
++        // Before releasing A require only accepted public configuration and Android main frames;
++        // do not require B PagingData, B SQL, or a completed replacement generation yet.
++        await("replacement configuration accepted") {
++          vm.currentFolder.id == replacement.id && vm.conversationFilterRequest.filter == ConversationFilter.UNREAD
++        }
++        val responsive = CountDownLatch(1)
++        main { Choreographer.getInstance().postFrameCallback { Choreographer.getInstance().postFrameCallback { responsive.countDown() } } }
++        check(responsive.await(3, TimeUnit.SECONDS)) { "Android main frame callbacks stopped responding while the old native load was held" }
++        observations.put(JSONObject().put("configuration_accepted_before_old_load_release", true)
++          .put("android_main_frames_before_old_load_release", 2).put("replacement_generation_required_before_release", false))
++        barrier.release.countDown()
++        check(barrier.returned.await(10, TimeUnit.SECONDS))
++        await("replacement actual native rows in latest native date order", output) { threadIds(output.current()) == listOf(ids[3], ids[2]) }
++        check(output.history.none { snapshot -> threadIds(snapshot).any { it == ids[4] || it == ids[5] } }) { "Held old native range entered the replacement folder/filter generation" }
++        observations.put(JSONObject().put("held_native_ranges", JSONArray(trace.ranges.map { it.json() })).put("replacement_rows", describe(main { output.current() })))
++      } finally { barrier.release.countDown() }
++    }
++  }
++
++  /** Test-owned readiness only, enabled solely for the separate observer smoke replay. */
++  private fun awaitObserverIfRequested() {
++    if (InstrumentationRegistry.getArguments().getString("pagingObserverSmoke") != "true") return
++    val protocol = File(context.filesDir, "paging-observer-smoke").apply { mkdirs() }
++    File(protocol, "native-waiting").writeText("actual native body waiting before fixture/model construction\n")
++    val ready = File(protocol, "observer-ready")
++    val deadline = SystemClock.elapsedRealtime() + 180_000
++    while (!ready.exists() && SystemClock.elapsedRealtime() < deadline) Thread.sleep(25)
++    check(ready.exists()) { "INFRA_ERROR: test-owned observer readiness deadline expired before fixture/model construction" }
++    observations.put(JSONObject().put("observer_smoke_readiness", "TEST_OWNED_FLAG_BEFORE_PRODUCTION_MODEL_CONSTRUCTION"))
++  }
++
++  /** Read-only failure diagnostics; never retries an action or supplies production state. */
++  private fun folderFilterDiagnostic(stage: String, vm: ConversationListViewModel, output: PublicConversationRows, ids: List<Long>) {
++    val diagnostic = JSONObject().put("folder_filter_diagnostic_stage", stage)
++      .put("elapsed_realtime_nanos", SystemClock.elapsedRealtimeNanos())
++    try {
++      main {
++        diagnostic.put("public_current_folder_id", vm.currentFolder.id)
++          .put("public_current_folder_name", vm.currentFolder.name)
++          .put("public_filter", vm.conversationFilterRequest.filter.name)
++          .put("public_filter_source", vm.conversationFilterRequest.source.name)
++          .put("public_current_window", describe(output.current()))
++          .put("public_recent_window_history", JSONArray(output.history.takeLast(8).map { describe(it) }))
++      }
++      val actual = JSONArray()
++      val sql = "SELECT _id, read, unread_count, archived, date FROM thread WHERE _id IN (${ids.joinToString(",")}) ORDER BY _id"
++      SignalDatabase.rawDatabase.rawQuery(sql, null).use { cursor ->
++        while (cursor.moveToNext()) actual.put(JSONObject().put("thread_id", cursor.getLong(0))
++          .put("read", cursor.getInt(1)).put("unread_count", cursor.getInt(2))
++          .put("archived", cursor.getInt(3)).put("date", cursor.getLong(4)))
++      }
++      diagnostic.put("actual_native_sql", sql).put("actual_native_read_membership_rows", actual)
++    } catch (error: Throwable) { diagnostic.put("diagnostic_error", error.stackTraceToString()) }
++    observations.put(diagnostic)
++  }
++
++  private fun seed(count: Int): List<Long> {
++    val ids = (0 until count).map { insert(it, "native conversation $it", fixtureTime + it * 1_000L) }
++    val actualDates = linkedMapOf<Long, Long>()
++    SignalDatabase.rawDatabase.rawQuery("SELECT _id, date FROM thread WHERE _id IN (${ids.joinToString(",")})", null).use { cursor ->
++      while (cursor.moveToNext()) actualDates[cursor.getLong(0)] = cursor.getLong(1)
++    }
++    observations.put(JSONObject().put("fixture", "actual-native-thread-dates")
++      .put("dates", JSONArray(actualDates.map { (id, date) -> JSONObject().put("thread_id", id).put("date", date) }))
++      .put("distinct_date_count", actualDates.values.toSet().size).put("expected_fixture_count", ids.size))
++    check(actualDates.keys == ids.toSet() && actualDates.values.toSet().size == ids.size) { "INFRA_ERROR: author fixture native thread dates are not distinct; ordering assertions are unqualified" }
++    return ids
++  }
++  private fun insert(index: Int, body: String, time: Long): Long {
++    val recipient = Recipient.resolved(harness.others[index])
++    val id = SignalDatabase.threads.getOrCreateThreadIdFor(recipient)
++    MmsHelper.insert(recipient = recipient, body = body, sentTimeMillis = time, threadId = id)
++    SignalDatabase.threads.updateForMessageInsert(id, false)
++    return id
++  }
++  private fun createFolder(name: String, indexes: Set<Int>): ChatFolderRecord {
++    ChatFoldersRepository.createFolder(ChatFolderRecord(name = name), indexes.map { Recipient.resolved(harness.others[it]) }.toSet(), emptySet())
++    return ChatFoldersRepository.getCurrentFolders().first { it.name == name }
++  }
++  private fun model(archived: Boolean = false, handle: SavedStateHandle = SavedStateHandle()): ConversationListViewModel = main {
++    val owner = ViewModelStore().also { owners += it }
++    val vm = if (archived) ConversationListViewModel.ArchivedConversationListViewModel(handle) else ConversationListViewModel.UnarchivedConversationListViewModel(handle)
++    owner.put("public-list", vm)
++    if (vm.currentFolder.id == -1L) vm.select(ChatFoldersRepository.getCurrentFolders().first { it.folderType == ChatFolderRecord.FolderType.ALL })
++    vm
++  }
++  private fun rows(vm: ConversationListViewModel) = main { PublicConversationRows(vm).also { consumers += it } }
++  private fun selectedIds(vm: ConversationListViewModel): List<Long> = main {
++    val selected = vm.currentSelectedConversations
++    check(selected.all { it.type == Conversation.Type.THREAD }) { "A special list row became a selectable conversation" }
++    selected.map { it.threadRecord.threadId }
++  }
++  private fun threadIds(rows: List<Conversation>) = rows.filter { it.type == Conversation.Type.THREAD }.map { it.threadRecord.threadId }
++  private fun assertSpecialRows(rows: List<Conversation>, hasPinned: Boolean, hasArchive: Boolean, filtered: Boolean) {
++    val types = rows.map { it.type }
++    check(types.count { it == Conversation.Type.ARCHIVED_FOOTER } == if (hasArchive) 1 else 0)
++    if (hasArchive) check(types.lastIndexOf(Conversation.Type.ARCHIVED_FOOTER) == types.size - if (filtered) 2 else 1)
++    check(types.count { it == Conversation.Type.CONVERSATION_FILTER_FOOTER } == if (filtered) 1 else 0)
++    if (!RemoteConfig.inlinePinnedChats && hasPinned) {
++      check(types.first() == Conversation.Type.PINNED_HEADER)
++      check(types.count { it == Conversation.Type.UNPINNED_HEADER } == 1)
++      check(types.count { it == Conversation.Type.PINNED_HEADER } == 1)
++    } else check(types.none { it == Conversation.Type.PINNED_HEADER || it == Conversation.Type.UNPINNED_HEADER })
++  }
++  private fun describe(rows: List<Conversation>) = JSONArray(rows.map { JSONObject().put("type", it.type.name).put("id", it.threadRecord.threadId).put("body", it.threadRecord.body).put("date", it.threadRecord.date) })
++  private fun record(name: String, block: () -> Unit) {
++    val out = File(context.filesDir, "paging-hidden-native").apply { mkdirs() }
++    try { block(); observations.put(JSONObject().put("result", "pass")) }
++    catch (error: Throwable) { observations.put(JSONObject().put("failure", error.stackTraceToString())); throw error }
++    finally {
++      main { consumers.forEach { it.close() }; owners.forEach { it.clear() } }
++      File(out, "$name.json").writeText(JSONObject().put("observations", observations).put("schema", SignalDatabase.rawDatabase.version).toString(2))
++    }
++  }
++  private fun <T> main(block: () -> T): T { if (Looper.myLooper() == Looper.getMainLooper()) return block(); var result: Result<T>? = null; instrumentation.runOnMainSync { result = runCatching(block) }; return checkNotNull(result).getOrThrow() }
++  private fun await(description: String, rows: PublicConversationRows? = null, condition: () -> Boolean) {
++    val until = SystemClock.elapsedRealtime() + 30_000
++    while (SystemClock.elapsedRealtime() < until) {
++      if (main { rows?.pump(); condition() }) return
++      Thread.sleep(25)
++    }
++    error("Timed out waiting for $description")
++  }
++}
+diff --git a/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/ConversationPagingRecyclerViewContractTest.kt b/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/ConversationPagingRecyclerViewContractTest.kt
+new file mode 100644
+index 0000000..eddfe20
+--- /dev/null
++++ b/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/ConversationPagingRecyclerViewContractTest.kt
+@@ -0,0 +1,452 @@
++package org.thoughtcrime.securesms.bench.paging
++
++import android.app.Activity
++import android.app.Application
++import android.content.Context
++import android.content.Intent
++import android.graphics.Bitmap
++import android.graphics.Rect
++import android.os.Bundle
++import android.os.Looper
++import android.os.SystemClock
++import android.os.ParcelFileDescriptor
++import android.view.Choreographer
++import android.view.View
++import android.view.ViewGroup
++import android.widget.TextView
++import androidx.fragment.app.Fragment
++import androidx.fragment.app.FragmentActivity
++import androidx.recyclerview.widget.RecyclerView
++import androidx.lifecycle.ViewModelProvider
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.platform.app.InstrumentationRegistry
++import org.json.JSONArray
++import org.json.JSONObject
++import org.junit.Rule
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.thoughtcrime.securesms.MainActivity
++import org.thoughtcrime.securesms.main.MainListRoute
++import org.thoughtcrime.securesms.main.MainNavigationViewModel
++import org.thoughtcrime.securesms.R
++import org.thoughtcrime.securesms.conversation.v2.ConversationFragment
++import org.thoughtcrime.securesms.conversationlist.ConversationListArchiveFragment
++import org.thoughtcrime.securesms.conversationlist.ConversationListFragment
++import org.thoughtcrime.securesms.conversationlist.ConversationListItem
++import org.thoughtcrime.securesms.conversationlist.ConversationListItemAction
++import org.signal.core.ui.isSplitPane
++import org.thoughtcrime.securesms.dependencies.AppDependencies
++import org.thoughtcrime.securesms.database.MmsHelper
++import org.thoughtcrime.securesms.database.SignalDatabase
++import org.thoughtcrime.securesms.recipients.Recipient
++import org.thoughtcrime.securesms.testing.SignalActivityRule
++import java.io.File
++import java.util.concurrent.CopyOnWriteArrayList
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.TimeUnit
++
++/** Actual default/archive RecyclerViews, bounded query execution, existing click/back actions. */
++@RunWith(AndroidJUnit4::class)
++class ConversationPagingRecyclerViewContractTest {
++  @get:Rule val harness = SignalActivityRule(othersCount = 96)
++  private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
++  private val context: Context get() = instrumentation.targetContext
++  private val activities = CopyOnWriteArrayList<Activity>()
++  private val captures = JSONArray()
++  private val facts = JSONObject()
++  private lateinit var out: File
++  private val callbacks = object : Application.ActivityLifecycleCallbacks {
++    override fun onActivityCreated(activity: Activity, state: Bundle?) { if (!activities.contains(activity)) activities += activity }
++    override fun onActivityResumed(activity: Activity) { if (!activities.contains(activity)) activities += activity }
++    override fun onActivityDestroyed(activity: Activity) { activities.remove(activity) }
++    override fun onActivityStarted(activity: Activity) = Unit
++    override fun onActivityPaused(activity: Activity) = Unit
++    override fun onActivityStopped(activity: Activity) = Unit
++    override fun onActivitySaveInstanceState(activity: Activity, state: Bundle) = Unit
++  }
++
++  @Test
++  fun actualDefaultAndArchivedRecyclerViewsTraverseNativePagesAndNavigate() {
++    out = File(context.filesDir, "paging-hidden-ui").apply { mkdirs() }
++    val app = context.applicationContext as Application
++    app.registerActivityLifecycleCallbacks(callbacks)
++    val ids = harness.others.mapIndexed { i, id ->
++      val recipient = Recipient.resolved(id)
++      MmsHelper.insert(recipient = recipient, body = "paging visible native $i", sentTimeMillis = 1_700_000_000_000L + i * 1_000)
++      SignalDatabase.threads.getOrCreateThreadIdFor(recipient).also { SignalDatabase.threads.updateForMessageInsert(it, false) }
++    }
++    val actualDates = linkedMapOf<Long, Long>()
++    SignalDatabase.rawDatabase.rawQuery("SELECT _id, date FROM thread WHERE _id IN (${ids.joinToString(",")})", null).use { cursor ->
++      while (cursor.moveToNext()) actualDates[cursor.getLong(0)] = cursor.getLong(1)
++    }
++    val fixtureDates = JSONObject().put("dates", JSONArray(actualDates.map { (id, date) -> JSONObject().put("thread_id", id).put("date", date) }))
++      .put("distinct_date_count", actualDates.values.toSet().size).put("expected_fixture_count", ids.size)
++    facts.put("actual_fixture_native_thread_dates", fixtureDates)
++    File(out, "fixture-dates.json").writeText(fixtureDates.toString(2))
++    check(actualDates.keys == ids.toSet() && actualDates.values.toSet().size == ids.size) { "INFRA_ERROR: author UI fixture native thread dates are not distinct; ordering assertions are unqualified" }
++    val archived = ids.takeLast(48).toSet()
++    val active = ids.take(48).toSet()
++    SignalDatabase.threads.setArchived(archived, true)
++    SignalDatabase.threads.pinConversations(ids.take(2))
++    try {
++      NativeConversationQueries().use { trace ->
++        app.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
++        await("actual default list") { listFragment() !is ConversationListArchiveFragment && visibleRows().any { it.threadId in active } }
++        capture("default-top")
++        val defaultIds = traverse(active, ids[0])
++        check(defaultIds == active) { "Actual default RecyclerView omitted or leaked native conversations: $defaultIds" }
++        capture("default-bottom")
++        facts.put("default_native_ranges", JSONArray(trace.ranges.map { it.json() }))
++        trace.close()
++        observeTypingFromPublicEvents(ids, active)
++        val clickedDefault = openVisibleConversation(ids, active, "default")
++        val splitPane = main { checkNotNull(conversationFragment()).resources.isSplitPane() }
++        if (splitPane) {
++          await("real active recipient binds to the visible default row") { visibleRows().any { it.threadId == clickedDefault && it.isActivated } }
++          check(main { visibleRows().filter { it.threadId != clickedDefault }.none { it.isActivated } })
++          facts.put("active_indicator", JSONObject().put("status", "OBSERVED_PUBLIC_ROW_CLICK_IN_SPLIT_PANE")
++            .put("thread_id", clickedDefault).put("requires_a2_replay", true))
++        } else {
++          facts.put("active_indicator", JSONObject().put("status", "UNQUALIFIED_REQUIRES_SPLIT_PANE_A2_FIXTURE")
++            .put("reason", "Original public row active indicator is enabled only in split-pane layout"))
++        }
++        systemBack()
++        await("real system back returns to actual default list") { listFragment() != null && listFragment() !is ConversationListArchiveFragment && conversationFragment() == null && visibleRows().any { it.threadId in active } }
++        if (splitPane) await("active default row clears after real exit detail") { visibleRows().none { it.isActivated } }
++        capture("default-after-back")
++        facts.put("clicked_default_thread_id", clickedDefault).put("default_return", "actual_system_keyevent_and_visible_default_rows")
++        // The archive route is entered through its real trailing public list action.
++        NativeConversationQueries().use { archiveTrace ->
++          openArchiveThroughPublicEntry(archived)
++          capture("archive-top")
++          val archivedIds = traverse(archived, ids.last())
++          check(archivedIds == archived) { "Actual archived RecyclerView omitted or leaked native conversations: $archivedIds" }
++          capture("archive-bottom")
++          // Restrict paging mechanism observations to actual list traversal, before detail lookups.
++          facts.put("archive_native_ranges", JSONArray(archiveTrace.ranges.map { it.json() }))
++          archiveTrace.close()
++          val clickedId = openVisibleConversation(ids, archived, "archived")
++          val expectedBody = "paging visible native ${ids.indexOf(clickedId)}"
++          facts.put("clicked_archived_thread_id", clickedId).put("expected_native_body", expectedBody)
++          returnFromArchivedDetailToChats(active)
++          capture("chats-after-archive-detail-back")
++          observeTypingFromPublicEvents(ids, active, "typing_after_archive_return", "chats-typing-after-archive-return")
++          // Original public navigation routes archive-conversation back through Chats.
++          // Re-enter archive only through the public footer if another archive assertion is needed.
++          openArchiveThroughPublicEntry(archived)
++          capture("archive-reentered-after-chats-back")
++          systemBack()
++          await("actual archive list system back reaches Chats") {
++            publicNavigation().mainNavigationBarState.value.currentListLocation == MainListRoute.Chats &&
++              listFragment() != null && listFragment() !is ConversationListArchiveFragment &&
++              conversationFragment() == null && visibleRows().any { it.threadId in active }
++          }
++          facts.put("archive_list_return", "actual_system_back_to_Chats_after_public_reentry")
++          facts.put("default_visible_thread_ids", JSONArray(defaultIds.toList())).put("archive_visible_thread_ids", JSONArray(archivedIds.toList()))
++          trace.assertBoundedNativeRanges()
++          archiveTrace.assertBoundedNativeRanges()
++        }
++      }
++      facts.put("result", "pass")
++    } catch (error: Throwable) { facts.put("failure", error.stackTraceToString()); throw error }
++    finally {
++      facts.put("captures", captures)
++      File(out, "observations.json").writeText(facts.toString(2))
++      main { activities.toList().forEach { it.finish() } }
++      app.unregisterActivityLifecycleCallbacks(callbacks)
++    }
++  }
++
++  /**
++   * A native message insertion while the actual default RecyclerView rests at the end of a list longer than
++   * its first loaded pages. The production refresh must keep every conversation exactly once (refresh,
++   * prepend and append keys line up) and present the inserted message. No page size, key representation
++   * or refresh anchor is prescribed; a refresh may restart at the top or around the viewport.
++   */
++  @Test
++  fun actualDefaultRecyclerViewRefreshWhileScrolledKeepsEveryConversation() {
++    out = File(context.filesDir, "paging-hidden-ui").apply { mkdirs() }
++    val app = context.applicationContext as Application
++    app.registerActivityLifecycleCallbacks(callbacks)
++    val ids = harness.others.mapIndexed { i, id ->
++      val recipient = Recipient.resolved(id)
++      MmsHelper.insert(recipient = recipient, body = "paging visible native $i", sentTimeMillis = 1_700_000_000_000L + i * 1_000)
++      SignalDatabase.threads.getOrCreateThreadIdFor(recipient).also { SignalDatabase.threads.updateForMessageInsert(it, false) }
++    }
++    val actualDates = linkedMapOf<Long, Long>()
++    SignalDatabase.rawDatabase.rawQuery("SELECT _id, date FROM thread WHERE _id IN (${ids.joinToString(",")})", null).use { cursor ->
++      while (cursor.moveToNext()) actualDates[cursor.getLong(0)] = cursor.getLong(1)
++    }
++    check(actualDates.keys == ids.toSet() && actualDates.values.toSet().size == ids.size) { "INFRA_ERROR: author UI fixture native thread dates are not distinct; ordering assertions are unqualified" }
++    // All fixture conversations stay in the default list: two pinned plus 94 ordinary rows.
++    val active = ids.toSet()
++    SignalDatabase.threads.pinConversations(ids.take(2))
++    val moved = ids[2]
++    val insertedBody = "paging refreshed while scrolled"
++    val step = JSONObject().put("moved_thread_id", moved).put("inserted_body", insertedBody)
++    facts.put("refresh_while_scrolled", step)
++    try {
++      NativeConversationQueries().use { trace ->
++        app.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
++        await("actual default list") { listFragment() !is ConversationListArchiveFragment && visibleRows().any { it.threadId in active } }
++        val initial = traverse(active, ids[0])
++        check(initial == active) { "Actual default RecyclerView omitted or leaked native conversations before the refresh: $initial" }
++        step.put("visible_thread_ids_at_end_before_insert", JSONArray(main { visibleRows().map { it.threadId } }))
++        val loadedBefore = trace.ranges.size
++        // The oldest ordinary conversation receives the newest message while the viewport stays at the list end.
++        MmsHelper.insert(recipient = Recipient.resolved(harness.others[2]), body = insertedBody, sentTimeMillis = 1_700_000_000_000L + 500_000, threadId = moved)
++        SignalDatabase.threads.updateForMessageInsert(moved, false)
++        step.put("refresh_settle", settleNativeLoads(trace, loadedBefore))
++        val after = walkPresentedRows(active, ids[0], insertedBody)
++        step.put("presented_after_refresh", JSONObject().put("seen_count", after.seen.size).put("expected_count", active.size)
++          .put("missing_thread_ids", JSONArray((active - after.seen).toList())).put("repeated_thread_ids", JSONArray(after.repeated.toList()))
++          .put("inserted_body_presented", after.insertedBodyPresented))
++        step.put("native_ranges_after_insert", JSONArray(trace.ranges.drop(loadedBefore).map { it.json() }))
++        check(after.repeated.isEmpty() && after.seen == active && after.insertedBodyPresented) {
++          "Native message insertion while the actual default RecyclerView was scrolled past its first pages refreshed into a list " +
++            "that omitted or repeated conversations: missing=${active - after.seen}, repeated=${after.repeated}, inserted body presented=${after.insertedBodyPresented}"
++        }
++        trace.assertBoundedNativeRanges()
++      }
++      facts.put("result", "pass")
++    } catch (error: Throwable) { facts.put("failure", error.stackTraceToString()); throw error }
++    finally {
++      File(out, "refresh-observations.json").writeText(facts.toString(2))
++      main { activities.toList().forEach { it.finish() } }
++      app.unregisterActivityLifecycleCallbacks(callbacks)
++    }
++  }
++
++  /** Waits for the production reload after a native change to go quiet. Never fails: the walk that follows decides. */
++  private fun settleNativeLoads(trace: NativeConversationQueries, loadedBefore: Int): JSONObject {
++    val started = SystemClock.elapsedRealtime()
++    var lastCount = trace.ranges.size
++    var lastChange = started
++    while (SystemClock.elapsedRealtime() - started < 20_000) {
++      Thread.sleep(100)
++      val count = trace.ranges.size
++      if (count != lastCount) { lastCount = count; lastChange = SystemClock.elapsedRealtime() }
++      if (count > loadedBefore && SystemClock.elapsedRealtime() - lastChange >= 2_500) break
++    }
++    return JSONObject().put("ranges_after_insert", trace.ranges.size - loadedBefore)
++      .put("elapsed_ms", SystemClock.elapsedRealtime() - started)
++  }
++
++  private class PresentedRows(val seen: Set<Long>, val repeated: Set<Long>, val insertedBodyPresented: Boolean)
++
++  /**
++   * A fresh top-to-bottom walk of the actual RecyclerView. A gap or repeat ends as an assertion after the
++   * walk stops making progress at the list end; it is never reported as a wait timeout.
++   */
++  private fun walkPresentedRows(expected: Set<Long>, firstIdentity: Long, insertedBody: String): PresentedRows {
++    val seen = linkedSetOf<Long>()
++    val repeated = linkedSetOf<Long>()
++    var bodyPresented = false
++    var atTop = false
++    val started = SystemClock.elapsedRealtime()
++    var lastProgress = started
++    while (SystemClock.elapsedRealtime() - started < 60_000) {
++      val finished = main {
++        val recycler = checkNotNull(list())
++        val visible = visibleRows().map { it.threadId }.filter { it > 0 }
++        if (!atTop) {
++          atTop = firstIdentity in visible
++          if (!atTop) recycler.scrollToPosition(0)
++        }
++        if (atTop) {
++          repeated += visible.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
++          check(visible.all { it in expected }) { "Wrong list-scope conversation bound in actual RecyclerView after the native refresh" }
++          val before = seen.size
++          seen += visible
++          if (!bodyPresented && visibleText().any { it.contains(insertedBody) }) { bodyPresented = true; lastProgress = SystemClock.elapsedRealtime() }
++          if (seen.size != before) lastProgress = SystemClock.elapsedRealtime()
++          if (seen != expected || !bodyPresented) recycler.scrollBy(0, (recycler.height * 0.6).toInt().coerceAtLeast(150))
++        }
++        val stalledAtEnd = atTop && !recycler.canScrollVertically(1) && SystemClock.elapsedRealtime() - lastProgress > 8_000
++        (atTop && seen == expected && bodyPresented) || stalledAtEnd
++      }
++      if (finished) break
++      val frame = CountDownLatch(1)
++      main { Choreographer.getInstance().postFrameCallback { frame.countDown() } }
++      check(frame.await(3, TimeUnit.SECONDS)) { "Android main frame callbacks stopped during the list walk" }
++    }
++    return PresentedRows(seen, repeated, bodyPresented)
++  }
++
++  private fun observeTypingFromPublicEvents(ids: List<Long>, active: Set<Long>, evidenceKey: String = "typing_indicator", captureName: String = "default-typing") {
++    val threadId = main { visibleRows().first { it.threadId in active }.threadId }
++    val author = Recipient.resolved(harness.others[ids.indexOf(threadId)])
++    val repository = AppDependencies.typingStatusRepository
++    fun indicatorVisible(): Boolean? = visibleRows().firstOrNull { it.threadId == threadId }
++      ?.findViewById<View>(R.id.conversation_list_item_typing_indicator)?.isShown
++    // A legal database refresh may move the viewport while waiting (no scroll position guarantee).
++    // When the typed row is no longer bound, look for the same conversation row again instead of
++    // waiting on a row that is off screen.
++    fun indicatorOnRow(): Boolean? = indicatorVisible() ?: run { stepTowardUnboundRow(); null }
++    repository.onTypingStarted(context, threadId, author, 1)
++    try {
++      await("public typing start updates actual default row") { indicatorOnRow() == true }
++      capture(captureName)
++      facts.put(evidenceKey, JSONObject().put("thread_id", threadId)
++        .put("public_start_visible", true).put("requires_a2_replay", true))
++    } finally { repository.onTypingStopped(threadId, author, 1, false) }
++    await("public typing stop updates actual default row") { indicatorOnRow() == false }
++    facts.getJSONObject(evidenceKey).put("public_stop_hidden", true)
++  }
++
++  /** Fixture navigation only: one scroll step down, wrapping to the top at the list end. */
++  private fun stepTowardUnboundRow() {
++    val recycler = list() ?: return
++    if (recycler.canScrollVertically(1)) recycler.scrollBy(0, (recycler.height * 0.6).toInt().coerceAtLeast(150))
++    else recycler.scrollToPosition(0)
++  }
++
++  private fun openVisibleConversation(ids: List<Long>, expected: Set<Long>, scope: String): Long {
++    // Pick, read and click the same bound row in one main-thread turn, so a refresh cannot rebind it in between.
++    val threadId = main {
++      val row = visibleRows().first { row ->
++        val rectangle = Rect()
++        row.threadId in expected && row.getGlobalVisibleRect(rectangle) && rectangle.height() >= row.height / 2
++      }
++      val picked = row.threadId
++      check(row.performClick())
++      picked
++    }
++    val expectedBody = "paging visible native ${ids.indexOf(threadId)}"
++    await("actual $scope row click shows its stored native body") { conversationFragment() != null && visibleText().any { it.contains(expectedBody) } }
++    return threadId
++  }
++
++  private fun publicNavigation(): MainNavigationViewModel = ViewModelProvider(
++    activities.filterIsInstance<MainActivity>().first { !it.isFinishing }
++  )[MainNavigationViewModel::class.java]
++
++  private fun openArchiveThroughPublicEntry(archived: Set<Long>) {
++    // Explicit scrolling is fixture navigation, with no promise of scroll restoration.
++    await("existing public archive action binds in Chats") {
++      val recycler = checkNotNull(list())
++      recycler.scrollToPosition((checkNotNull(recycler.adapter).itemCount - 1).coerceAtLeast(0))
++      descendants(recycler).filterIsInstance<ConversationListItemAction>().any { it.isShown }
++    }
++    val action = main { descendants(checkNotNull(list())).filterIsInstance<ConversationListItemAction>().first { it.isShown } }
++    main { check(action.performClick()) }
++    await("actual archive public navigation") { listFragment() is ConversationListArchiveFragment && visibleRows().any { it.threadId in archived } }
++  }
++
++  private fun returnFromArchivedDetailToChats(active: Set<Long>) {
++    val backSteps = JSONArray()
++    facts.put("archive_detail_return_steps", backSteps)
++    fun snapshot(stage: String) = main {
++      val navigation = publicNavigation()
++      backSteps.put(JSONObject().put("stage", stage)
++        .put("public_current_list_route", navigation.mainNavigationBarState.value.currentListLocation.toString())
++        .put("public_has_detail", navigation.hasDetailContent.value)
++        .put("visible_list_fragment", listFragment()?.javaClass?.name ?: JSONObject.NULL)
++        .put("visible_conversation_fragment", conversationFragment()?.javaClass?.name ?: JSONObject.NULL)
++        .put("visible_native_thread_ids", JSONArray(visibleRows().map { it.threadId })))
++    }
++    snapshot("before-first-system-back")
++    systemBack()
++    await("original public archive-detail back route reaches Chats") {
++      publicNavigation().mainNavigationBarState.value.currentListLocation == MainListRoute.Chats
++    }
++    snapshot("after-public-Chats-route")
++    // The original archive callback can change its list route while retaining detail on
++    // the Chats stack. A second real back is issued only when public state says detail remains.
++    if (main { publicNavigation().hasDetailContent.value }) {
++      systemBack()
++      snapshot("after-system-back-for-public-retained-detail")
++    }
++    await("actual native Chats rows after archive detail exit") {
++      !publicNavigation().hasDetailContent.value && listFragment() != null &&
++        listFragment() !is ConversationListArchiveFragment && conversationFragment() == null &&
++        visibleRows().any { it.threadId in active }
++    }
++    snapshot("actual-Chats-rows-after-detail-exit")
++  }
++
++  private fun systemBack() {
++    // Deliver the real window-level back event through the original navigation chain.
++    // Observe public route/detail state instead of assuming archive is the return destination.
++    ParcelFileDescriptor.AutoCloseInputStream(instrumentation.uiAutomation.executeShellCommand("input keyevent KEYCODE_BACK")).use { it.readBytes() }
++  }
++
++  private fun traverse(expected: Set<Long>, firstIdentity: Long): Set<Long> {
++    val seen = linkedSetOf<Long>()
++    main { checkNotNull(list()).scrollToPosition(0) }
++    await("actual list top binds") { visibleRows().any { it.threadId == firstIdentity } }
++    val deadline = SystemClock.elapsedRealtime() + 60_000
++    while (SystemClock.elapsedRealtime() < deadline) {
++      main {
++        val recycler = checkNotNull(list())
++        val visible = visibleRows().map { it.threadId }.filter { it > 0 }
++        check(visible.distinct().size == visible.size) { "Repeated conversation identity in actual RecyclerView viewport" }
++        check(visible.all { it in expected }) { "Wrong list-scope conversation bound in actual RecyclerView" }
++        seen += visible
++        if (seen != expected) recycler.scrollBy(0, (recycler.height * 0.6).toInt().coerceAtLeast(150))
++      }
++      if (seen == expected) {
++        // Reach the actual trailing action/footer rather than assuming a fixed adapter shape/count.
++        main { checkNotNull(list()).scrollToPosition(checkNotNull(list()!!.adapter).itemCount - 1) }
++        await("last RecyclerView position binds") { visibleRows().isNotEmpty() }
++        return seen
++      }
++      val frame = CountDownLatch(1)
++      main { Choreographer.getInstance().postFrameCallback { frame.countDown() } }
++      check(frame.await(3, TimeUnit.SECONDS))
++    }
++    error("Timed out traversing actual RecyclerView: seen=${seen.size}, expected=${expected.size}")
++  }
++
++  private fun listFragment() = fragments().filterIsInstance<ConversationListFragment>().firstOrNull { it.view?.isShown == true }
++  private fun conversationFragment() = fragments().filterIsInstance<ConversationFragment>().firstOrNull { it.view?.isShown == true }
++  private fun fragments(): List<Fragment> {
++    val result = mutableListOf<Fragment>()
++    fun add(fragment: Fragment) { result += fragment; fragment.childFragmentManager.fragments.forEach(::add) }
++    activities.filterIsInstance<FragmentActivity>().forEach { it.supportFragmentManager.fragments.forEach(::add) }
++    return result
++  }
++  private fun list() = listFragment()?.view?.findViewById<RecyclerView>(R.id.list)
++  private fun descendants(root: View): List<View> {
++    val result = mutableListOf<View>()
++    fun add(view: View) { if (!view.isShown) return; result += view; if (view is ViewGroup) for (i in 0 until view.childCount) add(view.getChildAt(i)) }
++    add(root); return result
++  }
++  private fun visibleRows() = list()?.let { descendants(it).filterIsInstance<ConversationListItem>() } ?: emptyList()
++  private fun visibleText() = (conversationFragment()?.view ?: listFragment()?.view)?.let { descendants(it).filterIsInstance<TextView>().map { view -> view.text.toString() } } ?: emptyList()
++  private fun capture(name: String) {
++    // Accessibility nodes can precede actual compositor content. Require real row pixels as well
++    // as laid-out visible native rows before saving a reference. This is capture readiness only.
++    val deadline = SystemClock.elapsedRealtime() + 15_000
++    var captured: Bitmap? = null
++    while (SystemClock.elapsedRealtime() < deadline && captured == null) {
++      val frame = CountDownLatch(1)
++      main { Choreographer.getInstance().postFrameCallback { Choreographer.getInstance().postFrameCallback { frame.countDown() } } }
++      check(frame.await(3, TimeUnit.SECONDS)) { "INFRA_ERROR: screenshot capture frames did not render" }
++      val rectangles = main { visibleRows().filter { it.isLaidOut && it.alpha > 0.95f }.mapNotNull { row -> Rect().takeIf { row.getGlobalVisibleRect(it) && it.width() > 50 && it.height() > 30 } } }
++      val candidate = instrumentation.uiAutomation.takeScreenshot()
++      if (candidate != null && rectangles.any { rectangle ->
++          val colors = hashSetOf<Int>()
++          for (y in rectangle.top.coerceAtLeast(0) until rectangle.bottom.coerceAtMost(candidate.height) step 4) {
++            for (x in rectangle.left.coerceAtLeast(0) until rectangle.right.coerceAtMost(candidate.width) step 4) {
++              colors += candidate.getPixel(x, y)
++              if (colors.size > 12) break
++            }
++            if (colors.size > 12) break
++          }
++          colors.size > 12
++        }) captured = candidate else { candidate?.recycle(); Thread.sleep(40) }
++    }
++    val bitmap = checkNotNull(captured) { "INFRA_ERROR: native row nodes existed but actual row pixels were blank during capture" }
++    File(out, "$name.png").outputStream().use { check(bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) }
++    captures.put(JSONObject().put("name", name).put("width", bitmap.width).put("height", bitmap.height)
++      .put("visible_native_ids", JSONArray(main { visibleRows().map { it.threadId } })).put("texts", JSONArray(main { visibleText() })))
++    bitmap.recycle()
++  }
++  private fun <T> main(block: () -> T): T { if (Looper.myLooper() == Looper.getMainLooper()) return block(); var result: Result<T>? = null; instrumentation.runOnMainSync { result = runCatching(block) }; return checkNotNull(result).getOrThrow() }
++  private fun await(description: String, condition: () -> Boolean) {
++    val deadline = SystemClock.elapsedRealtime() + 35_000
++    while (SystemClock.elapsedRealtime() < deadline) { if (main(condition)) return; Thread.sleep(40) }
++    error("Timed out waiting for $description")
++  }
++}
+diff --git a/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/NativeConversationQueries.kt b/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/NativeConversationQueries.kt
+new file mode 100644
+index 0000000..fcfc096
+--- /dev/null
++++ b/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/NativeConversationQueries.kt
+@@ -0,0 +1,136 @@
++package org.thoughtcrime.securesms.bench.paging
++
++import android.content.ContentValues
++import android.database.Cursor
++import android.database.sqlite.SQLiteQueryBuilder
++import org.json.JSONArray
++import org.json.JSONObject
++import org.thoughtcrime.securesms.database.DatabaseMonitor
++import org.thoughtcrime.securesms.database.NativeQueryObservation
++import org.thoughtcrime.securesms.database.QueryMonitor
++import java.util.concurrent.CopyOnWriteArrayList
++import java.util.concurrent.CountDownLatch
++import java.util.concurrent.TimeUnit
++import java.util.concurrent.atomic.AtomicReference
++
++/** Native query observation and a real, already-executed old-range barrier; no data substitution. */
++internal class NativeConversationQueries : QueryMonitor, NativeQueryObservation.Listener, AutoCloseable {
++  data class Range(val sql: String, val args: List<String>, val count: Int, val identities: List<Long>, val stack: List<String>, val startedAtNanos: Long, val returnedAtNanos: Long, val nativeThreadId: Long) {
++    fun json(): JSONObject {
++      val substituted = substituteBinds(sql, args)
++      val match = Regex("(?is)\\bLIMIT\\s+(-?\\d+)(?:\\s*,\\s*(-?\\d+))?").findAll(substituted).lastOrNull()
++      val limit = match?.let { it.groupValues[2].ifBlank { it.groupValues[1] }.toLongOrNull() }
++      val offset = if (match != null && match.groupValues[2].isNotBlank()) match.groupValues[1].toLongOrNull()
++        else Regex("(?is)\\bOFFSET\\s+(\\d+)").findAll(substituted).lastOrNull()?.groupValues?.get(1)?.toLongOrNull() ?: 0L
++      return JSONObject().put("sql", sql).put("binds", JSONArray(args)).put("actual_cursor_rows", count)
++        .put("actual_cursor_thread_ids", JSONArray(identities)).put("production_stack", JSONArray(stack))
++        .put("observed_native_limit", limit ?: JSONObject.NULL).put("observed_native_offset", offset ?: JSONObject.NULL)
++        .put("sql_started_elapsed_nanos", startedAtNanos).put("cursor_returned_elapsed_nanos", returnedAtNanos)
++        .put("native_thread_id", nativeThreadId)
++        .put("paging_load_size_coupling", "UNQUALIFIED_REQUIRES_ACTUAL_LOAD_PARAMS_AND_SCOPED_CALLGRAPH")
++    }
++  }
++  class Barrier(val targetIdentities: Set<Long>) {
++    val entered = CountDownLatch(1)
++    val release = CountDownLatch(1)
++    val returned = CountDownLatch(1)
++  }
++  private data class Pending(val sql: String, val args: List<String>, val stack: List<String>, val startedAtNanos: Long, val nativeThreadId: Long)
++  private val pending = ThreadLocal<Pending>()
++  private val armed = AtomicReference<Barrier>()
++  private var held: Barrier? = null
++  val ranges = CopyOnWriteArrayList<Range>()
++
++  init { DatabaseMonitor.initialize(this); NativeQueryObservation.setListener(this) }
++
++  fun holdNextRange(targetIdentities: Set<Long>): Barrier = Barrier(targetIdentities).also { check(armed.compareAndSet(null, it)) }
++
++  override fun onSql(sql: String, args: Array<Any>?) {
++    pending.set(Pending(sql, args?.map { it.toString() } ?: emptyList(), Throwable().stackTrace.map { it.toString() }, android.os.SystemClock.elapsedRealtimeNanos(), Thread.currentThread().id))
++  }
++  override fun onQuery(distinct: Boolean, table: String, projection: Array<String>?, selection: String?, args: Array<Any>?, groupBy: String?, having: String?, orderBy: String?, limit: String?) {
++    onSql(SQLiteQueryBuilder.buildQueryString(distinct, table, projection, selection, groupBy, having, orderBy, limit), args)
++  }
++  override fun onDelete(table: String, selection: String?, args: Array<Any>?) = Unit
++  override fun onUpdate(table: String, values: ContentValues, selection: String?, args: Array<Any>?) = Unit
++
++  override fun returned(sql: String?, cursor: Cursor) {
++    val query = pending.get() ?: return
++    pending.remove()
++    if (!isFullConversationRange(query.sql)) return
++    val position = cursor.position
++    val idColumn = cursor.getColumnIndex("_id")
++    val identities = mutableListOf<Long>()
++    try {
++      if (idColumn >= 0) { cursor.moveToPosition(-1); while (cursor.moveToNext()) identities += cursor.getLong(idColumn) }
++    } finally { cursor.moveToPosition(position) }
++    ranges += Range(query.sql, query.args, cursor.count, identities, query.stack, query.startedAtNanos, android.os.SystemClock.elapsedRealtimeNanos(), query.nativeThreadId)
++    val candidate = armed.get() ?: return
++    if (identities.none { it in candidate.targetIdentities } || !armed.compareAndSet(candidate, null)) return
++    val barrier = candidate
++    check(android.os.Looper.myLooper() != android.os.Looper.getMainLooper()) { "INFRA_ERROR: native load runs on main thread; adapt nonblocking query barrier before attribution" }
++    held = barrier
++    barrier.entered.countDown()
++    try { check(barrier.release.await(35, TimeUnit.SECONDS)) { "Native old-range barrier was not released" } }
++    finally { barrier.returned.countDown(); held = null }
++  }
++
++  /** No fixed page size or key representation. Separate identity/count queries do not enter here. */
++  fun assertBoundedNativeRanges() {
++    check(ranges.isNotEmpty()) { "INFRA_ERROR: no native conversation range observation; adapt legal native DB route before grading" }
++    for (range in ranges.filter { it.count > 0 }) {
++      val normalized = substituteBinds(range.sql, range.args)
++      val match = Regex("(?is)\\bLIMIT\\s+(-?\\d+)(?:\\s*,\\s*(-?\\d+))?").findAll(normalized).lastOrNull()
++      if (match == null) {
++        // An unrecognized SQL bound is an observer adaptation boundary, not proof of
++        // an unbounded fetch. Closed comparison/key intervals and other legal native
++        // ranges need independently verified budget interpretation before attribution.
++        error("INFRA_ERROR: native non-LIMIT range lacks a verified budget adapter; preserve actual SQL/binds/cursor for manual review: ${range.sql}")
++      }
++      val limit = (match.groupValues[2].ifBlank { match.groupValues[1] }).toLong()
++      check(limit > 0) { "Full conversation list query has an unbounded/invalid LIMIT: ${range.sql}" }
++      check(range.count <= limit) { "Native conversation query returned more records than its bound" }
++    }
++    check(ranges.none { range -> range.stack.any { it.contains("org.signal.paging.FixedSizePagingController") || it.contains("org.signal.paging.PagedData.") } }) {
++      "Actual conversation range execution still runs through the legacy paged execution core"
++    }
++  }
++
++  /** Positive runtime evidence by target type, including coroutines dispatched out of framework frames.
++   * No candidate class name is prescribed, and no private member is inspected.
++   */
++  fun hasPaging3Execution(fromIndex: Int = 0, untilIndex: Int = ranges.size): Boolean = ranges.toList().drop(fromIndex).take(untilIndex - fromIndex).any { range ->
++    range.stack.any { frame ->
++      val className = frame.substringBefore('(').substringBeforeLast('.')
++      if (className.startsWith("androidx.paging.")) true else try {
++        var type: Class<*>? = Class.forName(className, false, javaClass.classLoader)
++        var depth = 0
++        var found = false
++        while (type != null && depth++ < 8) {
++          if (androidx.paging.PagingSource::class.java.isAssignableFrom(type)) { found = true; break }
++          type = type.enclosingClass
++        }
++        found
++      } catch (_: ClassNotFoundException) { false } catch (_: LinkageError) { false }
++    }
++  }
++
++  override fun close() { armed.getAndSet(null)?.release?.countDown(); held?.release?.countDown(); DatabaseMonitor.initialize(null); NativeQueryObservation.setListener(null) }
++
++  companion object {
++    private fun isFullConversationRange(sql: String): Boolean {
++      val normalized = sql.lowercase()
++      val projection = normalized.substringBefore("from")
++      val predicate = normalized.substringAfterLast("where", "").substringBefore("order by")
++      return Regex("\\bfrom\\s+[`\"]?thread\\b").containsMatchIn(normalized) &&
++        // Full row point lookups during click/navigation are not paged list requests.
++        Regex("\\barchived\\b").containsMatchIn(predicate) &&
++        normalized.contains("order by") && !Regex("\\bcount\\s*\\(").containsMatchIn(projection) &&
++        (projection.contains("snippet") || projection.contains("*"))
++    }
++    private fun substituteBinds(sql: String, args: List<String>): String {
++      var index = 0
++      return sql.replace(Regex("\\?")) { args.getOrNull(index++) ?: "?" }
++    }
++  }
++}
+diff --git a/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/PublicConversationRows.kt b/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/PublicConversationRows.kt
+new file mode 100644
+index 0000000..9d0f1d1
+--- /dev/null
++++ b/app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/PublicConversationRows.kt
+@@ -0,0 +1,144 @@
++package org.thoughtcrime.securesms.bench.paging
++
++import androidx.paging.AsyncPagingDataDiffer
++import androidx.paging.LoadState
++import androidx.paging.PagingData
++import androidx.recyclerview.widget.DiffUtil
++import androidx.recyclerview.widget.ListUpdateCallback
++import io.reactivex.rxjava3.core.Flowable
++import io.reactivex.rxjava3.core.Observable
++import io.reactivex.rxjava3.disposables.CompositeDisposable
++import kotlinx.coroutines.CoroutineExceptionHandler
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.SupervisorJob
++import kotlinx.coroutines.cancel
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.launch
++import org.thoughtcrime.securesms.conversationlist.ConversationListViewModel
++import org.thoughtcrime.securesms.conversationlist.model.Conversation
++import java.lang.reflect.Modifier
++import java.util.Collections
++import java.util.IdentityHashMap
++import java.util.concurrent.CopyOnWriteArrayList
++import java.util.concurrent.atomic.AtomicReference
++
++/**
++ * Boundary adapter only. Public async outputs are discovered by type, with public getter unwrapping.
++ * Legacy Rx lists make the same tests executable on A2. No private members or candidate class names.
++ */
++internal class PublicConversationRows(private val model: ConversationListViewModel) : AutoCloseable {
++  private val failure = AtomicReference<Throwable>()
++  private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + CoroutineExceptionHandler { _, e -> failure.set(e) })
++  private val disposables = CompositeDisposable()
++  private val asyncSeen = Collections.newSetFromMap(IdentityHashMap<Any, Boolean>())
++  private val accumulated = linkedMapOf<String, Conversation>()
++  val history = CopyOnWriteArrayList<List<Conversation>>()
++  var pagingGenerations = 0
++    private set
++  var paging3 = false
++    private set
++  private var submission: Job? = null
++  private var rawLegacyRows: List<*> = emptyList<Any>()
++  private var latest: List<Conversation> = emptyList()
++  private val differ = AsyncPagingDataDiffer(
++    diffCallback = object : DiffUtil.ItemCallback<Conversation>() {
++      override fun areItemsTheSame(old: Conversation, new: Conversation) = identity(old) == identity(new)
++      override fun areContentsTheSame(old: Conversation, new: Conversation) = old == new
++    },
++    updateCallback = object : ListUpdateCallback {
++      override fun onInserted(position: Int, count: Int) = Unit
++      override fun onRemoved(position: Int, count: Int) = Unit
++      override fun onMoved(fromPosition: Int, toPosition: Int) = Unit
++      override fun onChanged(position: Int, count: Int, payload: Any?) = Unit
++    },
++    mainDispatcher = Dispatchers.Main.immediate,
++    workerDispatcher = Dispatchers.Default
++  )
++
++  init {
++    differ.addOnPagesUpdatedListener { record(differ.snapshot().items) }
++    differ.addLoadStateListener { states ->
++      listOf(states.refresh, states.append, states.prepend).filterIsInstance<LoadState.Error>().firstOrNull()?.let { failure.set(it.error) }
++    }
++    // All calls and state access are on the instrumented main thread.
++    publicGetters(model).forEach { getter ->
++      if (!getter.name.contains("select", true) &&
++        (Flow::class.java.isAssignableFrom(getter.returnType) ||
++          Flowable::class.java.isAssignableFrom(getter.returnType) ||
++          Observable::class.java.isAssignableFrom(getter.returnType))) {
++        accept(getter.invoke(model), getter.genericReturnType.typeName, 0)
++      }
++    }
++  }
++
++  fun current(): List<Conversation> { throwIfFailed(); return latest.toList() }
++  fun collected(): List<Conversation> { throwIfFailed(); return accumulated.values.toList() }
++  fun resetObservations() { accumulated.clear(); history.clear() }
++
++  fun pump() {
++    throwIfFailed()
++    if (paging3) {
++      val snapshot = differ.snapshot()
++      if (snapshot.items.isNotEmpty()) {
++        // Request the actual loaded edge, allowing the production keys/prefetch to obtain the next page.
++        differ.getItem(snapshot.placeholdersBefore + snapshot.items.size - 1)
++      }
++    } else {
++      val controller = model.javaClass.methods.firstOrNull { it.name == "getController" && it.parameterCount == 0 }?.invoke(model)
++      val position = rawLegacyRows.indexOfLast { it is Conversation }
++      if (controller != null && position >= 0) {
++        controller.javaClass.methods.firstOrNull { it.name == "onDataNeededAroundIndex" && it.parameterCount == 1 }?.invoke(controller, position)
++      }
++    }
++  }
++
++  private fun accept(value: Any?, declared: String, depth: Int) {
++    if (value == null || depth > 3) return
++    when (value) {
++      is PagingData<*> -> {
++        paging3 = true
++        pagingGenerations++
++        accumulated.clear()
++        submission?.cancel()
++        @Suppress("UNCHECKED_CAST")
++        submission = scope.launch { differ.submitData(value as PagingData<Conversation>) }
++      }
++      is Flow<*> -> if (asyncSeen.add(value)) scope.launch { value.collect { accept(it, declared, depth + 1) } }
++      is Flowable<*> -> if (asyncSeen.add(value)) disposables.add(value.subscribe({ emitted ->
++        scope.launch { accept(emitted, declared, depth + 1) }
++      }, { failure.set(it) }))
++      is Observable<*> -> if (asyncSeen.add(value)) disposables.add(value.subscribe({ emitted ->
++        scope.launch { accept(emitted, declared, depth + 1) }
++      }, { failure.set(it) }))
++      is List<*> -> if (!paging3 && declared.contains("Conversation") && !declared.contains("ConversationSet") && value.all { it == null || it is Conversation }) {
++        rawLegacyRows = value
++        record(value.filterIsInstance<Conversation>())
++      }
++      else -> if (value.javaClass.name.startsWith("org.thoughtcrime.securesms.") || value.javaClass.name.startsWith("org.signal.")) {
++        publicGetters(value).filter { !it.name.contains("select", true) &&
++          (it.genericReturnType.typeName.contains("PagingData") || it.genericReturnType.typeName.contains("Conversation") ||
++            Flow::class.java.isAssignableFrom(it.returnType))
++        }.forEach { accept(it.invoke(value), it.genericReturnType.typeName, depth + 1) }
++      }
++    }
++  }
++
++  private fun record(rows: List<Conversation>) {
++    check(rows.map(::identity).distinct().size == rows.size) { "Duplicate conversation/special-row identity in a presented page snapshot" }
++    latest = rows.toList()
++    rows.forEach { accumulated[identity(it)] = it }
++    history += latest
++  }
++
++  private fun throwIfFailed() { failure.get()?.let { throw IllegalStateException("Public production row stream failed", it) } }
++  override fun close() { submission?.cancel(); disposables.dispose(); scope.cancel() }
++
++  companion object {
++    fun identity(row: Conversation): String = if (row.type == Conversation.Type.THREAD) "thread:${row.threadRecord.threadId}" else "special:${row.type}"
++    private fun publicGetters(value: Any) = value.javaClass.methods.filter {
++      Modifier.isPublic(it.modifiers) && it.parameterCount == 0 && it.name.startsWith("get") && it.name != "getClass"
++    }
++  }
++}

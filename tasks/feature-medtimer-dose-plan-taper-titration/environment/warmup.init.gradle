@@ -1,0 +1,11 @@
+// Image warm-up only (the start's unit tests run once while the image builds): failures are recorded, not fatal;
+// Robolectric downloads its android-all runtimes from the Maven Central mirror of this build into /root/.m2.
+def benchCentral = (System.getenv('BENCH_MAVEN_CENTRAL') ?: 'https://maven.aliyun.com/repository/central/')
+allprojects {
+    tasks.withType(Test).configureEach {
+        maxHeapSize = '3g'
+        maxParallelForks = 1
+        ignoreFailures = true
+        systemProperty 'robolectric.dependency.repo.url', benchCentral.replaceAll('/+$', '')
+    }
+}

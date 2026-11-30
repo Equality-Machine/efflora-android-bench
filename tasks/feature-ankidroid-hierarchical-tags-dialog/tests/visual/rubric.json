@@ -1,0 +1,39 @@
+{
+  "allowed": [
+    "One-pixel/anti-aliasing differences from the same Android API 29 renderer."
+  ],
+  "required": [
+    "「A collection without\n  any \"::\" looks and behaves exactly as before.」: preserve the displayed flat tag names, checked states, order, existing dialog controls and note-editor content."
+  ],
+  "screens": {
+    "flat_note_editor": {
+      "steps": [
+        "Create and save the fixed seed note with ten flat tags.",
+        "Open a new note through the pre-existing public NoteEditor Intent, with programming/faces/colors selected."
+      ],
+      "required": [
+        "「A collection without\n  any \"::\" looks and behaves exactly as before.」: the existing note-editor layout, fixed note text and selected tags match the start."
+      ]
+    },
+    "flat_tags_initial": {
+      "steps": [
+        "Create the fixed seed note and open the target note.",
+        "Tap the existing tag button to open its flat-tag dialog."
+      ],
+      "required": [
+        "「A collection without\n  any \"::\" looks and behaves exactly as before.」: selected tags precede other tags and each group retains its case-insensitive alphabetical order and checkboxes."
+      ]
+    },
+    "flat_tags_reopened": {
+      "steps": [
+        "Open the same flat-tag dialog.",
+        "Uncheck colors, check cars, confirm, and reopen the dialog."
+      ],
+      "required": [
+        "「A collection without\n  any \"::\" looks and behaves exactly as before.」: cars/faces/programming remain selected, the updated flat-tag ordering and existing controls match the start."
+      ]
+    }
+  },
+  "pixel_checks": [],
+  "structure_ignore": []
+}

@@ -1,0 +1,9 @@
+{"version": 1, "screen": "permissions_open_links_dialog", "width": 1080, "height": 2209,
+ "nodes": [
+  {"text": "Open links in apps", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/radioListDialogTitle", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [209, 812, 871, 883]},
+  {"text": "Always Allow", "desc": "", "res": "", "cls": "android.widget.RadioButton", "checked": false, "selected": false, "enabled": true, "bounds": [209, 904, 871, 1030]},
+  {"text": "Ask Each Time", "desc": "", "res": "", "cls": "android.widget.RadioButton", "checked": true, "selected": false, "enabled": true, "bounds": [209, 1030, 871, 1156]},
+  {"text": "Never Allow", "desc": "", "res": "", "cls": "android.widget.RadioButton", "checked": false, "selected": false, "enabled": true, "bounds": [209, 1156, 871, 1282]},
+  {"text": "Cancel", "desc": "", "res": "", "cls": "android.widget.Button", "checked": null, "selected": false, "enabled": true, "bounds": [388, 1287, 619, 1413]},
+  {"text": "Save", "desc": "", "res": "", "cls": "android.widget.Button", "checked": null, "selected": false, "enabled": true, "bounds": [640, 1287, 871, 1413]}
+ ]}

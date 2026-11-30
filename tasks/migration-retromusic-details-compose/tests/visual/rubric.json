@@ -1,0 +1,83 @@
+{
+  "allowed": [
+    "「exact pixel positions, sizes, the typeface and animations may differ」: rows, buttons and sections may sit a few pixels elsewhere or be a little larger or smaller, and the text may be drawn in another typeface, as long as the same elements are there in the same order.",
+    "The screens are drawn by Robolectric's native graphics in a JVM test; anti-aliasing and other small rendering noise are not differences.",
+    "Rounded corners on the big cover or artist picture and on the album cards: on the start these pictures sit in rounded Material cards (40 dp corners for the big picture, 16 dp for the album cards), which the JVM renderer that drew the reference leaves unclipped, so the reference shows them square. Rounded corners up to those radii are not a difference; a picture of another shape or aspect (a circle, a wide banner) still is.",
+    "The selected rows' highlight may differ a little in shade and corner radius, as long as the selected rows are marked and the others are not."
+  ],
+  "required": [
+    "「Content, structure, colours, theme, shapes, button styles, text case, font weight and the order of rows and sections must match」: every text of the reference is on the screen with the same wording and the same letter case, in the same order from top to bottom; a missing, added or reworded text, row or section is a failure.",
+    "「Content, structure, colours, theme, shapes, button styles, text case, font weight and the order of rows and sections must match」: the same theme as the reference (light or dark) and the same colours, including the colour taken from the screen's big picture on the Play all outline and text and on the filled Shuffle button; a different theme or another colour of these is a failure.",
+    "「**Play all** is outlined and **Shuffle** is filled, both tinted with the colour taken from the screen's big picture」: where the reference shows them, Play all is an outlined rounded button with a play icon and Shuffle a filled rounded button with a shuffle icon, side by side; a button of another style is a failure."
+  ],
+  "screens": {
+    "album_light_top": {
+      "steps": [
+        "Open the app (light theme, portrait phone, 411 x 891 dp) with the test library: Nora Lane's albums Blue Horizons (2021), City Lights and Night Drive",
+        "Open the album Blue Horizons from the Albums tab",
+        "Wait until the cover's colour shows on the Shuffle button; the screen is at its top"
+      ],
+      "required": [
+        "「Content, structure, colours, theme, shapes, button styles, text case, font weight and the order of rows and sections must match」: the top bar with the back arrow at the left and the Sort order, Tag editor (pencil) and overflow icons at the right; the big blue cover (a square picture); the round orange artist picture left of the bold title \"Blue Horizons\" with \"Nora Lane • 2021 • 25:38\" under it; Play all (outlined) and Shuffle (filled), both blue; the \"Songs\" section title; the rows \"- Harbor Lights 02:41\", \"1 Morning Tide 03:34\", \"2 Paper Boats 03:07\", \"3 Lighthouse 04:05\", each with its three-dot menu button at the right."
+      ]
+    },
+    "album_light_bottom": {
+      "steps": [
+        "Open the album Blue Horizons from the Albums tab (light theme, portrait phone)",
+        "Scroll to the end of the screen; the screenshot starts at the section \"More from Nora Lane\""
+      ],
+      "required": [
+        "「Content, structure, colours, theme, shapes, button styles, text case, font weight and the order of rows and sections must match」: the section \"More from Nora Lane\" with the album cards City Lights (red) and Night Drive (purple), square pictures, their titles under them; then \"About Blue Horizons\" with its text collapsed to four lines and ending in an ellipsis; then the bold labels \"Listeners\" and \"Scrobbles\" with \"1.23 M\" and \"45.6 K\" under them, in this order; a missing section or figure is a failure."
+      ]
+    },
+    "album_dark_top": {
+      "steps": [
+        "Switch the system to dark mode",
+        "Open the album Blue Horizons from the Albums tab (portrait phone); the screen is at its top"
+      ],
+      "required": [
+        "「The album screen (light, dark and landscape), the artist screen and the selection mode are compared semantically with today's screens.」: the dark theme (a near-black background with light texts and white top bar icons) with the same elements as on the light album screen: back arrow, Sort order, Tag editor and overflow icons, the big blue cover (a square picture), the round orange artist picture, the title \"Blue Horizons\" and \"Nora Lane • 2021 • 25:38\", Play all (outlined) and Shuffle (filled) in blue, \"Songs\" and the rows Harbor Lights, Morning Tide, Paper Boats, Lighthouse with their track numbers, lengths and menu buttons; a light screen is a failure."
+      ]
+    },
+    "album_landscape": {
+      "steps": [
+        "Turn the phone to landscape (891 x 411 dp)",
+        "Open the album Blue Horizons from the Albums tab; the screen is at its top"
+      ],
+      "required": [
+        "「The album screen (light, dark and landscape), the artist screen and the selection mode are compared semantically with today's screens.」: the app's navigation rail at the left (\"For you\" selected, the other destinations as icons), the top bar with the back arrow and the Sort order, Tag editor and overflow icons, the big blue cover (a square picture) on the left half and, to its right, the round orange artist picture, \"Blue Horizons\", \"Nora Lane • 2021 • 25:38\", Play all and Shuffle side by side, \"Songs\" and the first rows (Harbor Lights, Morning Tide, Paper Boats) with their lengths and menu buttons; a portrait layout squeezed into the landscape window is a failure."
+      ]
+    },
+    "artist_top": {
+      "steps": [
+        "Open the app (light theme, portrait phone) with the test library",
+        "Open the artist Nora Lane from the Artists tab",
+        "Wait until the picture's colour shows on the Shuffle button; the screen is at its top"
+      ],
+      "required": [
+        "「Content, structure, colours, theme, shapes, button styles, text case, font weight and the order of rows and sections must match」: the top bar with only the back arrow and the overflow icon; the big orange artist picture (a square picture); the bold name \"Nora Lane\" with \"3 Albums • 12 Songs • 42:50\" under it; Play all (outlined) and Shuffle (filled), both orange; the \"Albums\" section title with its sort button at the right; the row of album cards (square pictures) Blue Horizons (blue), City Lights (red) and Night Drive (purple, cut off at the edge) with their titles."
+      ]
+    },
+    "artist_bottom": {
+      "steps": [
+        "Open the artist Nora Lane from the Artists tab (light theme, portrait phone)",
+        "Scroll to the end of the screen; the screenshot starts at the section \"Biography\""
+      ],
+      "required": [
+        "「The **About …** and **Biography** texts start collapsed to four lines and expand or collapse when tapped; **Listeners** and **Scrobbles** use the same short number format.」: the section title \"Biography\", the biography text collapsed to four lines ending in an ellipsis, then the bold labels \"Listeners\" and \"Scrobbles\" with \"987.65 K\" and \"12.35 M\" under them; an expanded text or another number format is a failure."
+      ]
+    },
+    "album_selection": {
+      "steps": [
+        "Open the album Blue Horizons from the Albums tab (light theme, portrait phone)",
+        "Long-press the song Morning Tide",
+        "Tap the song Lighthouse; the screenshot shows the selection bar and the screen from the \"Songs\" section down"
+      ],
+      "required": [
+        "「a bar shows how many items are selected in the same words as today (\"2 selected\") and offers the same actions」: the selection bar at the top with the back (close) arrow, \"2 selected\", the action icons and the overflow icon of the reference; under it \"Songs\" and the rows Harbor Lights, Morning Tide, Paper Boats, Lighthouse, Salt and Glass, Undertow and Echoes with their track numbers and lengths, Morning Tide and Lighthouse marked as selected by a rounded grey highlight (without their menu buttons) and the others not; then \"More from Nora Lane\" with City Lights and Night Drive and \"About Blue Horizons\"."
+      ]
+    }
+  },
+  "pixel_checks": [],
+  "structure_ignore": []
+}

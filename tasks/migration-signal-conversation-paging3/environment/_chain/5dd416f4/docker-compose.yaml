@@ -1,0 +1,7 @@
+services:
+  main:
+    init: true
+    devices:
+      - "/dev/kvm"
+    environment:
+      - LANG=C.UTF-8

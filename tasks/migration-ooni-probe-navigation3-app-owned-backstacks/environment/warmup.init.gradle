@@ -1,0 +1,28 @@
+// Image warm-up only (passed with -I by warmup.sh, never installed in init.d): the start's own tests run once to
+// cache their dependencies; a failing start test must not fail the image build.
+// It also adds benchResolveDeviceTestTools to :androidApp: the files AGP only fetches when instrumented tests run on a
+// device (the start's androidTestUtil, the test orchestrator; the Unified Test Platform's host plugins), so that
+// connected tests run offline later.
+allprojects {
+    plugins.withId('com.android.application') {
+        tasks.register('benchResolveDeviceTestTools') { task ->
+            def wanted = project.configurations.matching { c ->
+                c.canBeResolved && (c.name == 'androidTestUtil' || c.name.toLowerCase().contains('test-platform') ||
+                    c.name.toLowerCase().contains('utp'))
+            }
+            task.doLast {
+                wanted.each { c ->
+                    def files = c.resolve()
+                    println "benchResolveDeviceTestTools: ${c.name}: ${files.size()} files"
+                }
+            }
+        }
+    }
+}
+allprojects {
+    tasks.withType(Test).configureEach {
+        ignoreFailures = true
+        // results of a warm-up run never come back from the build cache later
+        outputs.cacheIf { false }
+    }
+}

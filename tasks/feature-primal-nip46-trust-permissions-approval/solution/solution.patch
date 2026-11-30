@@ -1,0 +1,2660 @@
+diff --git a/app/src/main/kotlin/net/primal/android/navigation/PrimalAppNavigation.kt b/app/src/main/kotlin/net/primal/android/navigation/PrimalAppNavigation.kt
+index 877e26d4467b1b5a650ef5233ef229d3e90d956e..4893e0f1eba3aaec2e50a3cca440e2357eae5e31 100644
+--- a/app/src/main/kotlin/net/primal/android/navigation/PrimalAppNavigation.kt
++++ b/app/src/main/kotlin/net/primal/android/navigation/PrimalAppNavigation.kt
+@@ -12,6 +12,8 @@ import androidx.compose.animation.fadeOut
+ import androidx.compose.animation.slideInHorizontally
+ import androidx.compose.animation.slideOutHorizontally
+ import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.compose.material3.ExperimentalMaterial3Api
+ import androidx.compose.runtime.Composable
+ import androidx.compose.ui.Modifier
+@@ -95,6 +97,8 @@ import net.primal.android.nostrconnect.NostrConnectBottomSheet
+ import net.primal.android.nostrconnect.NostrConnectViewModel
+ import net.primal.android.nostrconnect.list.ActiveSessionsBottomSheet
+ import net.primal.android.nostrconnect.list.ActiveSessionsViewModel
++import net.primal.android.nostrconnect.pending.PendingRequestsBottomSheet
++import net.primal.android.nostrconnect.pending.PendingRequestsViewModel
+ import net.primal.android.notes.feed.note.ui.events.NoteCallbacks
+ import net.primal.android.notes.home.HomeFeedContract
+ import net.primal.android.notes.home.HomeFeedScreen
+@@ -489,24 +493,28 @@ fun PrimalAppNavigation(startDestination: String) {
+         }
+     }
+ 
+-    SharedTransitionLayout {
+-        AppOverlays(
+-            onRemoteSessionClick = { navController.navigateToActiveSessions() },
+-        ) {
+-            PiPManagerProvider {
+-                LiveStreamOverlay(
+-                    navController = navController,
+-                    noteCallbacks = noteCallbacksHandler(navController = navController),
+-                ) {
+-                    PrimalAppNavigation(
++    Box(modifier = Modifier.fillMaxSize()) {
++        SharedTransitionLayout {
++            AppOverlays(
++                onRemoteSessionClick = { navController.navigateToActiveSessions() },
++            ) {
++                PiPManagerProvider {
++                    LiveStreamOverlay(
+                         navController = navController,
+-                        startDestination = startDestination,
+-                        drawerDestinationHandler = drawerDestinationHandler,
+-                        topLevelDestinationHandler = topLevelDestinationHandler,
+-                    )
++                        noteCallbacks = noteCallbacksHandler(navController = navController),
++                    ) {
++                        PrimalAppNavigation(
++                            navController = navController,
++                            startDestination = startDestination,
++                            drawerDestinationHandler = drawerDestinationHandler,
++                            topLevelDestinationHandler = topLevelDestinationHandler,
++                        )
++                    }
+                 }
+             }
+         }
++
++        PendingRequestsBottomSheet(viewModel = hiltViewModel<PendingRequestsViewModel>())
+     }
+ }
+ 
+diff --git a/app/src/main/kotlin/net/primal/android/navigation/SettingsNavigation.kt b/app/src/main/kotlin/net/primal/android/navigation/SettingsNavigation.kt
+index 1000c1b35fd2fc242e79b7d26f826184f0ca8355..ef25bcefd6f11a5288af43aab43571b7d0d1f351 100644
+--- a/app/src/main/kotlin/net/primal/android/navigation/SettingsNavigation.kt
++++ b/app/src/main/kotlin/net/primal/android/navigation/SettingsNavigation.kt
+@@ -18,6 +18,8 @@ import net.primal.android.settings.connected.ConnectedAppsScreen
+ import net.primal.android.settings.connected.ConnectedAppsViewModel
+ import net.primal.android.settings.connected.details.ConnectedAppDetailsScreen
+ import net.primal.android.settings.connected.details.ConnectedAppDetailsViewModel
++import net.primal.android.settings.connected.permissions.PermissionsScreen
++import net.primal.android.settings.connected.permissions.PermissionsViewModel
+ import net.primal.android.settings.content.ContentDisplaySettingsScreen
+ import net.primal.android.settings.content.ContentDisplaySettingsViewModel
+ import net.primal.android.settings.home.PrimalSettingsSection
+@@ -60,6 +62,8 @@ private fun NavController.navigateToMediaUploads() = navigate(route = "media_upl
+ fun NavController.navigateToConnectedApps() = navigate(route = "connected_apps")
+ private fun NavController.navigateToConnectedAppDetails(connectionId: String) =
+     navigate(route = "connected_apps/$connectionId")
++private fun NavController.navigateToConnectedAppPermissions(connectionId: String) =
++    navigate(route = "connected_apps/$connectionId/permissions")
+ 
+ fun NavController.navigateToLinkPrimalWallet(
+     appName: String? = null,
+@@ -129,6 +133,7 @@ fun NavGraphBuilder.settingsNavigation(route: String, navController: NavControll
+         zaps(route = "zaps_settings", navController = navController)
+         connectedApps(route = "connected_apps", navController = navController)
+         connectedAppDetails(route = "connected_apps/{$CONNECTION_ID}", navController = navController)
++        connectedAppPermissions(route = "connected_apps/{$CONNECTION_ID}/permissions", navController = navController)
+     }
+ 
+ private fun NavGraphBuilder.home(
+@@ -403,9 +408,34 @@ private fun NavGraphBuilder.connectedAppDetails(route: String, navController: Na
+         popExitTransition = { primalSlideOutHorizontallyToEnd },
+     ) {
+         val viewModel = hiltViewModel<ConnectedAppDetailsViewModel>()
++        val connectionId = it.arguments?.getString(CONNECTION_ID)
+         LockToOrientationPortrait()
+         ConnectedAppDetailsScreen(
+             viewModel = viewModel,
+             onClose = { navController.navigateUp() },
++            onPermissionsClick = {
++                connectionId?.let { id -> navController.navigateToConnectedAppPermissions(connectionId = id) }
++            },
++        )
++    }
++
++private fun NavGraphBuilder.connectedAppPermissions(route: String, navController: NavController) =
++    composable(
++        route = route,
++        arguments = listOf(
++            navArgument(CONNECTION_ID) {
++                type = NavType.StringType
++            },
++        ),
++        enterTransition = { primalSlideInHorizontallyFromEnd },
++        exitTransition = { primalScaleOut },
++        popEnterTransition = { primalScaleIn },
++        popExitTransition = { primalSlideOutHorizontallyToEnd },
++    ) {
++        val viewModel = hiltViewModel<PermissionsViewModel>()
++        LockToOrientationPortrait()
++        PermissionsScreen(
++            viewModel = viewModel,
++            onClose = { navController.navigateUp() },
+         )
+     }
+diff --git a/app/src/main/kotlin/net/primal/android/nostrconnect/NostrConnectViewModel.kt b/app/src/main/kotlin/net/primal/android/nostrconnect/NostrConnectViewModel.kt
+index 0534a3abddbe63abc76b237042cff8ee3335c4fa..b73edcf881ebbeddbf1446c3e433251212b7b953 100644
+--- a/app/src/main/kotlin/net/primal/android/nostrconnect/NostrConnectViewModel.kt
++++ b/app/src/main/kotlin/net/primal/android/nostrconnect/NostrConnectViewModel.kt
+@@ -34,6 +34,7 @@ import net.primal.android.wallet.repository.isValidExchangeRate
+ import net.primal.core.utils.CurrencyConversionUtils.fromSatsToUsd
+ import net.primal.core.utils.onFailure
+ import net.primal.core.utils.onSuccess
++import net.primal.domain.account.model.TrustLevel
+ import net.primal.domain.nostr.cryptography.utils.hexToNpubHrp
+ import timber.log.Timber
+ 
+@@ -179,6 +180,7 @@ class NostrConnectViewModel @Inject constructor(
+                 signerPubKey = signerKeyPair.pubKey,
+                 userPubKey = selectedAccount.pubkey,
+                 connectionUrl = connectionUrl,
++                trustLevel = state.value.trustLevel.asDomainTrustLevel(),
+             ).onSuccess {
+                 runCatching { tokenUpdater.updateTokenForRemoteSigner() }
+                 signerSessionHandler.startSession(connectionId = it.connectionId)
+@@ -192,3 +194,10 @@ class NostrConnectViewModel @Inject constructor(
+         }
+     }
+ }
++
++private fun NostrConnectContract.TrustLevel.asDomainTrustLevel(): TrustLevel =
++    when (this) {
++        NostrConnectContract.TrustLevel.LOW -> TrustLevel.Low
++        NostrConnectContract.TrustLevel.MEDIUM -> TrustLevel.Medium
++        NostrConnectContract.TrustLevel.FULL -> TrustLevel.Full
++    }
+diff --git a/app/src/main/kotlin/net/primal/android/nostrconnect/model/SignerPermissions.kt b/app/src/main/kotlin/net/primal/android/nostrconnect/model/SignerPermissions.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..0aff626be766566d04b8393a9e66ff769c85e20e
+--- /dev/null
++++ b/app/src/main/kotlin/net/primal/android/nostrconnect/model/SignerPermissions.kt
+@@ -0,0 +1,41 @@
++package net.primal.android.nostrconnect.model
++
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.res.stringResource
++import net.primal.android.R
++
++const val PERMISSION_GET_PUBLIC_KEY = "get_public_key"
++const val PERMISSION_NIP04_ENCRYPT = "nip04_encrypt"
++const val PERMISSION_NIP04_DECRYPT = "nip04_decrypt"
++const val PERMISSION_NIP44_ENCRYPT = "nip44_encrypt"
++const val PERMISSION_NIP44_DECRYPT = "nip44_decrypt"
++const val PERMISSION_SIGN_EVENT_PREFIX = "sign_event:"
++
++val STANDARD_SIGNER_PERMISSIONS = listOf(
++    PERMISSION_GET_PUBLIC_KEY,
++    PERMISSION_NIP04_ENCRYPT,
++    PERMISSION_NIP04_DECRYPT,
++    PERMISSION_NIP44_ENCRYPT,
++    PERMISSION_NIP44_DECRYPT,
++)
++
++fun String.signEventKindOrNull(): Int? =
++    if (startsWith(PERMISSION_SIGN_EVENT_PREFIX)) {
++        removePrefix(PERMISSION_SIGN_EVENT_PREFIX).toIntOrNull()
++    } else {
++        null
++    }
++
++@Composable
++fun signerPermissionLabel(permissionId: String): String {
++    val signEventKind = permissionId.signEventKindOrNull()
++    return when {
++        signEventKind != null -> stringResource(id = R.string.nostr_connect_permission_sign_event, signEventKind)
++        permissionId == PERMISSION_GET_PUBLIC_KEY -> stringResource(id = R.string.nostr_connect_permission_get_public_key)
++        permissionId == PERMISSION_NIP04_ENCRYPT -> stringResource(id = R.string.nostr_connect_permission_nip04_encrypt)
++        permissionId == PERMISSION_NIP04_DECRYPT -> stringResource(id = R.string.nostr_connect_permission_nip04_decrypt)
++        permissionId == PERMISSION_NIP44_ENCRYPT -> stringResource(id = R.string.nostr_connect_permission_nip44_encrypt)
++        permissionId == PERMISSION_NIP44_DECRYPT -> stringResource(id = R.string.nostr_connect_permission_nip44_decrypt)
++        else -> permissionId
++    }
++}
+diff --git a/app/src/main/kotlin/net/primal/android/nostrconnect/pending/PendingRequestsBottomSheet.kt b/app/src/main/kotlin/net/primal/android/nostrconnect/pending/PendingRequestsBottomSheet.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..9a645e66f5c2138b4c73f56ef5de79298fde3718
+--- /dev/null
++++ b/app/src/main/kotlin/net/primal/android/nostrconnect/pending/PendingRequestsBottomSheet.kt
+@@ -0,0 +1,329 @@
++package net.primal.android.nostrconnect.pending
++
++import androidx.activity.compose.BackHandler
++import androidx.compose.foundation.BorderStroke
++import androidx.compose.foundation.background
++import androidx.compose.foundation.gestures.detectTapGestures
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.ColumnScope
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxHeight
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.navigationBarsPadding
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.wrapContentHeight
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.selection.toggleable
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.Checkbox
++import androidx.compose.material3.CheckboxDefaults
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.input.pointer.pointerInput
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.semantics.heading
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.lifecycle.Lifecycle
++import net.primal.android.R
++import net.primal.android.core.compose.button.PrimalFilledButton
++import net.primal.android.core.compose.runtime.DisposableLifecycleObserverEffect
++import net.primal.android.nostrconnect.model.signerPermissionLabel
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.PendingRequestGroupUi
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.PendingRequestKey
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.PendingRequestUi
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.UiEvent
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.UiState
++import net.primal.android.theme.AppTheme
++import net.primal.domain.account.model.PendingRequestDecision
++
++private val DangerColor = Color(0xFFFA3C3C)
++private val ScrimColor = Color.Black.copy(alpha = 0.32f)
++
++/**
++ * App-wide approval sheet. It shows itself whenever at least one remote signer request waits for the user's decision.
++ */
++@Composable
++fun PendingRequestsBottomSheet(viewModel: PendingRequestsViewModel) {
++    val state by viewModel.state.collectAsState()
++
++    DisposableLifecycleObserverEffect(viewModel) {
++        if (it == Lifecycle.Event.ON_START) {
++            viewModel.setEvent(UiEvent.AppForegrounded)
++        }
++    }
++
++    PendingRequestsBottomSheet(
++        state = state,
++        eventPublisher = viewModel::setEvent,
++    )
++}
++
++/**
++ * The approval sheet is drawn as a modal, bottom-aligned sheet overlaying the app's content. Tapping the scrim or
++ * pressing back dismisses it.
++ */
++@Composable
++fun PendingRequestsBottomSheet(state: UiState, eventPublisher: (UiEvent) -> Unit) {
++    if (!state.isVisible) return
++
++    val onDismiss = { eventPublisher(UiEvent.DismissSheet) }
++    BackHandler(onBack = onDismiss)
++    Box(
++        modifier = Modifier
++            .fillMaxSize()
++            .background(color = ScrimColor)
++            .pointerInput(Unit) { detectTapGestures(onTap = { onDismiss() }) },
++        contentAlignment = Alignment.BottomCenter,
++    ) {
++        // The sheet's background is drawn with the shape instead of clipping the sheet (as `Surface` does), so that
++        // touches are hit-tested against the plain sheet bounds.
++        Box(
++            modifier = Modifier
++                .fillMaxWidth()
++                .fillMaxHeight(fraction = 0.9f)
++                .wrapContentHeight(align = Alignment.Bottom)
++                .background(
++                    color = AppTheme.extraColorScheme.surfaceVariantAlt2,
++                    shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
++                )
++                .pointerInput(Unit) { detectTapGestures(onTap = {}) },
++        ) {
++            Column(horizontalAlignment = Alignment.CenterHorizontally) {
++                Box(
++                    modifier = Modifier
++                        .padding(vertical = 16.dp)
++                        .size(width = 32.dp, height = 4.dp)
++                        .background(
++                            color = AppTheme.extraColorScheme.onSurfaceVariantAlt3.copy(alpha = 0.4f),
++                            shape = RoundedCornerShape(2.dp),
++                        ),
++                )
++                PendingRequestsContent(
++                    state = state,
++                    eventPublisher = eventPublisher,
++                )
++            }
++        }
++    }
++}
++
++@Composable
++private fun ColumnScope.PendingRequestsContent(state: UiState, eventPublisher: (UiEvent) -> Unit) {
++    Column(
++        modifier = Modifier
++            .weight(weight = 1f, fill = false)
++            .padding(horizontal = 26.dp)
++            .navigationBarsPadding()
++            .padding(bottom = 24.dp),
++    ) {
++        HeaderSection(
++            allSelected = state.allSelected,
++            onSelectAllClick = { eventPublisher(UiEvent.SelectAllClick) },
++        )
++
++        Column(
++            modifier = Modifier
++                .weight(weight = 1f, fill = false)
++                .verticalScroll(rememberScrollState())
++                .padding(vertical = 12.dp),
++            verticalArrangement = Arrangement.spacedBy(16.dp),
++        ) {
++            state.groups.forEach { group ->
++                PendingRequestGroup(
++                    group = group,
++                    selectedRequests = state.selectedRequests,
++                    onRequestClick = { eventPublisher(UiEvent.RequestClick(it)) },
++                )
++            }
++        }
++
++        ActionButtons(
++            enabled = state.selectedRequests.isNotEmpty(),
++            onDecision = { eventPublisher(UiEvent.Resolve(it)) },
++        )
++    }
++}
++
++@Composable
++private fun HeaderSection(allSelected: Boolean, onSelectAllClick: () -> Unit) {
++    Row(
++        modifier = Modifier.fillMaxWidth(),
++        horizontalArrangement = Arrangement.SpaceBetween,
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        Text(
++            modifier = Modifier.semantics { heading() },
++            text = stringResource(id = R.string.nostr_connect_pending_requests_title),
++            style = AppTheme.typography.bodyLarge.copy(lineHeight = 24.sp),
++            color = AppTheme.colorScheme.onPrimary,
++            fontWeight = FontWeight.SemiBold,
++        )
++
++        TextButton(onClick = onSelectAllClick) {
++            Text(
++                color = AppTheme.colorScheme.secondary,
++                text = if (allSelected) {
++                    stringResource(id = R.string.nostr_connect_deselect_all_button)
++                } else {
++                    stringResource(id = R.string.nostr_connect_select_all_button)
++                },
++                style = AppTheme.typography.titleMedium.copy(lineHeight = 20.sp),
++                fontWeight = FontWeight.Normal,
++            )
++        }
++    }
++}
++
++@Composable
++private fun PendingRequestGroup(
++    group: PendingRequestGroupUi,
++    selectedRequests: Set<PendingRequestKey>,
++    onRequestClick: (PendingRequestKey) -> Unit,
++) {
++    Column(
++        modifier = Modifier
++            .fillMaxWidth()
++            .background(
++                color = AppTheme.extraColorScheme.surfaceVariantAlt1,
++                shape = AppTheme.shapes.medium,
++            )
++            .padding(vertical = 8.dp),
++    ) {
++        Text(
++            modifier = Modifier
++                .padding(horizontal = 14.dp, vertical = 6.dp)
++                .semantics { heading() },
++            text = group.appName ?: stringResource(id = R.string.nostr_connect_unknown_app),
++            style = AppTheme.typography.titleMedium.copy(lineHeight = 20.sp),
++            fontWeight = FontWeight.Bold,
++            color = AppTheme.colorScheme.onPrimary,
++        )
++
++        group.requests.forEach { request ->
++            PendingRequestRow(
++                request = request,
++                checked = selectedRequests.contains(request.key),
++                onClick = { onRequestClick(request.key) },
++            )
++        }
++    }
++}
++
++@Composable
++private fun PendingRequestRow(
++    request: PendingRequestUi,
++    checked: Boolean,
++    onClick: () -> Unit,
++) {
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .toggleable(
++                value = checked,
++                role = Role.Checkbox,
++                onValueChange = { onClick() },
++            )
++            .padding(horizontal = 4.dp),
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        Checkbox(
++            checked = checked,
++            onCheckedChange = null,
++            modifier = Modifier.padding(10.dp),
++            colors = CheckboxDefaults.colors(
++                checkedColor = AppTheme.colorScheme.primary,
++                uncheckedColor = AppTheme.extraColorScheme.onSurfaceVariantAlt3,
++            ),
++        )
++        Text(
++            text = signerPermissionLabel(permissionId = request.requestTypeId),
++            style = AppTheme.typography.bodyLarge,
++            color = AppTheme.colorScheme.onPrimary,
++        )
++    }
++}
++
++@Composable
++private fun ActionButtons(enabled: Boolean, onDecision: (PendingRequestDecision) -> Unit) {
++    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            horizontalArrangement = Arrangement.spacedBy(12.dp),
++        ) {
++            DecisionButton(
++                modifier = Modifier.weight(1f),
++                text = stringResource(id = R.string.nostr_connect_allow_once_button),
++                enabled = enabled,
++                primary = true,
++                onClick = { onDecision(PendingRequestDecision.AllowOnce) },
++            )
++            DecisionButton(
++                modifier = Modifier.weight(1f),
++                text = stringResource(id = R.string.nostr_connect_always_allow_button),
++                enabled = enabled,
++                primary = true,
++                onClick = { onDecision(PendingRequestDecision.AlwaysAllow) },
++            )
++        }
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            horizontalArrangement = Arrangement.spacedBy(12.dp),
++        ) {
++            DecisionButton(
++                modifier = Modifier.weight(1f),
++                text = stringResource(id = R.string.nostr_connect_reject_once_button),
++                enabled = enabled,
++                primary = false,
++                onClick = { onDecision(PendingRequestDecision.RejectOnce) },
++            )
++            DecisionButton(
++                modifier = Modifier.weight(1f),
++                text = stringResource(id = R.string.nostr_connect_always_reject_button),
++                enabled = enabled,
++                primary = false,
++                onClick = { onDecision(PendingRequestDecision.AlwaysReject) },
++            )
++        }
++    }
++}
++
++@Composable
++private fun DecisionButton(
++    modifier: Modifier,
++    text: String,
++    enabled: Boolean,
++    primary: Boolean,
++    onClick: () -> Unit,
++) {
++    PrimalFilledButton(
++        modifier = modifier,
++        height = 45.dp,
++        enabled = enabled,
++        containerColor = if (primary) AppTheme.colorScheme.primary else Color.Transparent,
++        contentColor = if (primary) Color.White else DangerColor,
++        border = if (primary) {
++            BorderStroke(width = 0.dp, color = Color.Unspecified)
++        } else {
++            BorderStroke(width = 1.dp, color = DangerColor.copy(alpha = 0.4f))
++        },
++        textStyle = AppTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
++        onClick = onClick,
++    ) {
++        Text(text = text, maxLines = 1)
++    }
++}
+diff --git a/app/src/main/kotlin/net/primal/android/nostrconnect/pending/PendingRequestsContract.kt b/app/src/main/kotlin/net/primal/android/nostrconnect/pending/PendingRequestsContract.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c02ce8d8b9f412c75f521bec4dfb43e117aa90c0
+--- /dev/null
++++ b/app/src/main/kotlin/net/primal/android/nostrconnect/pending/PendingRequestsContract.kt
+@@ -0,0 +1,48 @@
++package net.primal.android.nostrconnect.pending
++
++import net.primal.android.core.errors.UiError
++import net.primal.domain.account.model.PendingRequestDecision
++import net.primal.domain.account.model.SessionEvent
++
++interface PendingRequestsContract {
++    data class UiState(
++        val groups: List<PendingRequestGroupUi> = emptyList(),
++        val selectedRequests: Set<PendingRequestKey> = emptySet(),
++        val dismissed: Boolean = false,
++        val error: UiError? = null,
++    ) {
++        val allRequests: List<PendingRequestUi> get() = groups.flatMap { it.requests }
++
++        val allSelected: Boolean
++            get() = allRequests.isNotEmpty() && allRequests.all { selectedRequests.contains(it.key) }
++
++        val isVisible: Boolean get() = groups.isNotEmpty() && !dismissed
++    }
++
++    data class PendingRequestGroupUi(
++        val sessionId: String,
++        val connectionId: String,
++        val appName: String?,
++        val requests: List<PendingRequestUi>,
++    )
++
++    data class PendingRequestUi(
++        val key: PendingRequestKey,
++        val requestTypeId: String,
++        val sessionEvent: SessionEvent,
++    )
++
++    data class PendingRequestKey(
++        val sessionId: String,
++        val eventId: String,
++    )
++
++    sealed class UiEvent {
++        data class RequestClick(val key: PendingRequestKey) : UiEvent()
++        data object SelectAllClick : UiEvent()
++        data class Resolve(val decision: PendingRequestDecision) : UiEvent()
++        data object DismissSheet : UiEvent()
++        data object AppForegrounded : UiEvent()
++        data object DismissError : UiEvent()
++    }
++}
+diff --git a/app/src/main/kotlin/net/primal/android/nostrconnect/pending/PendingRequestsViewModel.kt b/app/src/main/kotlin/net/primal/android/nostrconnect/pending/PendingRequestsViewModel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..29367b4191943f1b3030bca700c01b9d0df2ded9
+--- /dev/null
++++ b/app/src/main/kotlin/net/primal/android/nostrconnect/pending/PendingRequestsViewModel.kt
+@@ -0,0 +1,140 @@
++package net.primal.android.nostrconnect.pending
++
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.viewModelScope
++import dagger.hilt.android.lifecycle.HiltViewModel
++import javax.inject.Inject
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.getAndUpdate
++import kotlinx.coroutines.launch
++import net.primal.android.core.errors.UiError
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.PendingRequestGroupUi
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.PendingRequestKey
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.PendingRequestUi
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.UiEvent
++import net.primal.android.nostrconnect.pending.PendingRequestsContract.UiState
++import net.primal.domain.account.model.PendingRequestDecision
++import net.primal.domain.account.model.PendingSessionEvent
++import net.primal.domain.account.repository.SessionEventRepository
++import timber.log.Timber
++
++@HiltViewModel
++class PendingRequestsViewModel @Inject constructor(
++    private val sessionEventRepository: SessionEventRepository,
++) : ViewModel() {
++
++    private var lastObservedKeys = emptySet<PendingRequestKey>()
++    private var resolvingKeys = emptySet<PendingRequestKey>()
++
++    private val _state = MutableStateFlow(UiState())
++    val state = _state.asStateFlow()
++    private fun setState(reducer: UiState.() -> UiState) = _state.getAndUpdate(reducer)
++
++    fun setEvent(event: UiEvent) {
++        when (event) {
++            is UiEvent.RequestClick -> toggleRequest(event.key)
++            UiEvent.SelectAllClick -> toggleSelectAll()
++            is UiEvent.Resolve -> resolveSelectedRequests(event.decision)
++            UiEvent.DismissSheet -> setState { copy(dismissed = true, selectedRequests = emptySet()) }
++            UiEvent.AppForegrounded -> setState { copy(dismissed = false) }
++            UiEvent.DismissError -> setState { copy(error = null) }
++        }
++    }
++
++    init {
++        observePendingRequests()
++    }
++
++    private fun observePendingRequests() =
++        viewModelScope.launch {
++            sessionEventRepository.observePendingEvents()
++                .collect { pendingEvents ->
++                    val allGroups = pendingEvents.asGroups()
++                    val keys = allGroups.flatMap { group -> group.requests.map { it.key } }.toSet()
++                    val hasNewRequests = (keys - lastObservedKeys).isNotEmpty()
++                    lastObservedKeys = keys
++                    resolvingKeys = resolvingKeys.intersect(keys)
++
++                    val groups = allGroups.withoutResolvingRequests()
++                    val visibleKeys = groups.flatMap { group -> group.requests.map { it.key } }.toSet()
++                    setState {
++                        copy(
++                            groups = groups,
++                            selectedRequests = selectedRequests.intersect(visibleKeys),
++                            dismissed = if (hasNewRequests) false else dismissed,
++                        )
++                    }
++                }
++        }
++
++    private fun toggleRequest(key: PendingRequestKey) {
++        setState {
++            if (allRequests.none { it.key == key }) {
++                this
++            } else if (selectedRequests.contains(key)) {
++                copy(selectedRequests = selectedRequests - key)
++            } else {
++                copy(selectedRequests = selectedRequests + key)
++            }
++        }
++    }
++
++    private fun toggleSelectAll() {
++        setState {
++            if (allSelected) {
++                copy(selectedRequests = emptySet())
++            } else {
++                copy(selectedRequests = allRequests.map { it.key }.toSet())
++            }
++        }
++    }
++
++    private fun resolveSelectedRequests(decision: PendingRequestDecision) {
++        val current = state.value
++        val selectedEvents = current.allRequests
++            .filter { current.selectedRequests.contains(it.key) }
++            .map { it.sessionEvent }
++        if (selectedEvents.isEmpty()) return
++
++        val resolvedKeys = selectedEvents.map { PendingRequestKey(sessionId = it.sessionId, eventId = it.eventId) }
++        resolvingKeys = resolvingKeys + resolvedKeys
++        setState {
++            copy(
++                selectedRequests = selectedRequests - resolvedKeys.toSet(),
++                groups = groups.withoutResolvingRequests(),
++            )
++        }
++
++        viewModelScope.launch {
++            runCatching {
++                sessionEventRepository.resolvePendingEvents(events = selectedEvents, decision = decision)
++            }.onFailure {
++                Timber.w(it)
++                resolvingKeys = resolvingKeys - resolvedKeys.toSet()
++                setState { copy(error = UiError.GenericError(it.message)) }
++            }
++        }
++    }
++
++    private fun List<PendingRequestGroupUi>.withoutResolvingRequests(): List<PendingRequestGroupUi> =
++        this.map { group -> group.copy(requests = group.requests.filterNot { resolvingKeys.contains(it.key) }) }
++            .filter { it.requests.isNotEmpty() }
++
++    private fun List<PendingSessionEvent>.asGroups(): List<PendingRequestGroupUi> =
++        this.groupBy { it.sessionEvent.sessionId }
++            .map { (sessionId, events) ->
++                PendingRequestGroupUi(
++                    sessionId = sessionId,
++                    connectionId = events.first().connectionId,
++                    appName = events.first().appName,
++                    requests = events.map {
++                        PendingRequestUi(
++                            key = PendingRequestKey(sessionId = sessionId, eventId = it.sessionEvent.eventId),
++                            requestTypeId = it.sessionEvent.requestTypeId,
++                            sessionEvent = it.sessionEvent,
++                        )
++                    },
++                )
++            }
++}
+diff --git a/app/src/main/kotlin/net/primal/android/settings/connected/details/ConnectedAppDetailsScreen.kt b/app/src/main/kotlin/net/primal/android/settings/connected/details/ConnectedAppDetailsScreen.kt
+index aa04618798f582d0a5223a574748270b39a9679e..d6a88524c707d9bb989129326472d0ece6c74381 100644
+--- a/app/src/main/kotlin/net/primal/android/settings/connected/details/ConnectedAppDetailsScreen.kt
++++ b/app/src/main/kotlin/net/primal/android/settings/connected/details/ConnectedAppDetailsScreen.kt
+@@ -88,7 +88,11 @@ private val EditButtonContainerColorLight = Color(0xFFD5D5D5)
+ private const val SECONDS_TO_MILLIS = 1000L
+ 
+ @Composable
+-fun ConnectedAppDetailsScreen(viewModel: ConnectedAppDetailsViewModel, onClose: () -> Unit) {
++fun ConnectedAppDetailsScreen(
++    viewModel: ConnectedAppDetailsViewModel,
++    onClose: () -> Unit,
++    onPermissionsClick: () -> Unit = {},
++) {
+     val uiState = viewModel.state.collectAsState()
+ 
+     LaunchedEffect(viewModel, onClose) {
+@@ -103,6 +107,7 @@ fun ConnectedAppDetailsScreen(viewModel: ConnectedAppDetailsViewModel, onClose:
+         state = uiState.value,
+         onClose = onClose,
+         eventPublisher = viewModel::setEvent,
++        onPermissionsClick = onPermissionsClick,
+     )
+ }
+ 
+@@ -112,6 +117,7 @@ fun ConnectedAppDetailsScreen(
+     state: UiState,
+     onClose: () -> Unit,
+     eventPublisher: (UiEvent) -> Unit,
++    onPermissionsClick: () -> Unit = {},
+ ) {
+     val snackbarHostState = remember { SnackbarHostState() }
+     val context = LocalContext.current
+@@ -143,6 +149,7 @@ fun ConnectedAppDetailsScreen(
+                         .padding(horizontal = 12.dp),
+                     state = state,
+                     eventPublisher = eventPublisher,
++                    onPermissionsClick = onPermissionsClick,
+                 )
+             }
+         },
+@@ -154,6 +161,7 @@ fun ConnectedAppDetailsContent(
+     modifier: Modifier = Modifier,
+     state: UiState,
+     eventPublisher: (UiEvent) -> Unit,
++    onPermissionsClick: () -> Unit = {},
+ ) {
+     LazyColumn(modifier = modifier) {
+         item(key = "Header", contentType = "Header") {
+@@ -172,6 +180,10 @@ fun ConnectedAppDetailsContent(
+             )
+         }
+ 
++        item(key = "Permissions", contentType = "Permissions") {
++            PermissionsSection(onClick = onPermissionsClick)
++        }
++
+         item(key = "Spacer", contentType = "Spacer") {
+             Spacer(modifier = Modifier.height(24.dp))
+         }
+@@ -305,6 +317,37 @@ private fun HeaderSection(
+     }
+ }
+ 
++@Composable
++private fun PermissionsSection(onClick: () -> Unit) {
++    Card(
++        modifier = Modifier.fillMaxWidth(),
++        colors = CardDefaults.cardColors(
++            containerColor = AppTheme.extraColorScheme.surfaceVariantAlt3,
++        ),
++    ) {
++        Row(
++            modifier = Modifier
++                .fillMaxWidth()
++                .clickable(onClick = onClick)
++                .padding(horizontal = 16.dp, vertical = 14.dp),
++            horizontalArrangement = Arrangement.SpaceBetween,
++            verticalAlignment = Alignment.CenterVertically,
++        ) {
++            Text(
++                text = stringResource(id = R.string.settings_connected_app_details_permissions),
++                style = AppTheme.typography.bodyLarge,
++                color = AppTheme.extraColorScheme.onSurfaceVariantAlt1,
++                fontWeight = FontWeight.Normal,
++            )
++            Icon(
++                imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
++                contentDescription = null,
++                tint = AppTheme.extraColorScheme.onSurfaceVariantAlt3,
++            )
++        }
++    }
++}
++
+ @Composable
+ private fun AppSummarySection(
+     iconUrl: String?,
+diff --git a/app/src/main/kotlin/net/primal/android/settings/connected/permissions/PermissionsContract.kt b/app/src/main/kotlin/net/primal/android/settings/connected/permissions/PermissionsContract.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a4f37d98fb8dcaef4df62a4951014e3cc900eb13
+--- /dev/null
++++ b/app/src/main/kotlin/net/primal/android/settings/connected/permissions/PermissionsContract.kt
+@@ -0,0 +1,27 @@
++package net.primal.android.settings.connected.permissions
++
++import net.primal.android.core.errors.UiError
++import net.primal.domain.account.model.PermissionAction
++
++interface PermissionsContract {
++    data class UiState(
++        val loading: Boolean = true,
++        val permissions: List<PermissionUi> = emptyList(),
++        val editingPermissionId: String? = null,
++        val error: UiError? = null,
++    ) {
++        val editingPermission: PermissionUi? get() = permissions.find { it.permissionId == editingPermissionId }
++    }
++
++    data class PermissionUi(
++        val permissionId: String,
++        val action: PermissionAction,
++    )
++
++    sealed class UiEvent {
++        data class PermissionClick(val permissionId: String) : UiEvent()
++        data class ChangePermission(val permissionId: String, val action: PermissionAction) : UiEvent()
++        data object DismissPermissionDialog : UiEvent()
++        data object DismissError : UiEvent()
++    }
++}
+diff --git a/app/src/main/kotlin/net/primal/android/settings/connected/permissions/PermissionsScreen.kt b/app/src/main/kotlin/net/primal/android/settings/connected/permissions/PermissionsScreen.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7ab4fb62e812e1b808b2f2918569cd3c3d2bc267
+--- /dev/null
++++ b/app/src/main/kotlin/net/primal/android/settings/connected/permissions/PermissionsScreen.kt
+@@ -0,0 +1,250 @@
++package net.primal.android.settings.connected.permissions
++
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.selection.selectable
++import androidx.compose.foundation.selection.selectableGroup
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.AlertDialog
++import androidx.compose.material3.Card
++import androidx.compose.material3.CardDefaults
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.RadioButton
++import androidx.compose.material3.Scaffold
++import androidx.compose.material3.SnackbarHost
++import androidx.compose.material3.SnackbarHostState
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.collectAsState
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.tooling.preview.Preview
++import androidx.compose.ui.unit.dp
++import net.primal.android.R
++import net.primal.android.core.compose.PrimalDivider
++import net.primal.android.core.compose.PrimalLoadingSpinner
++import net.primal.android.core.compose.PrimalTopAppBar
++import net.primal.android.core.compose.SnackbarErrorHandler
++import net.primal.android.core.compose.icons.PrimalIcons
++import net.primal.android.core.compose.icons.primaliconpack.ArrowBack
++import net.primal.android.core.compose.preview.PrimalPreview
++import net.primal.android.core.errors.resolveUiErrorMessage
++import net.primal.android.nostrconnect.model.signerPermissionLabel
++import net.primal.android.settings.connected.permissions.PermissionsContract.PermissionUi
++import net.primal.android.settings.connected.permissions.PermissionsContract.UiEvent
++import net.primal.android.settings.connected.permissions.PermissionsContract.UiState
++import net.primal.android.theme.AppTheme
++import net.primal.android.theme.domain.PrimalTheme
++import net.primal.domain.account.model.PermissionAction
++
++private val PermissionActionOptions = listOf(PermissionAction.Approve, PermissionAction.Deny, PermissionAction.Ask)
++
++@Composable
++fun PermissionsScreen(viewModel: PermissionsViewModel, onClose: () -> Unit) {
++    val uiState by viewModel.state.collectAsState()
++
++    PermissionsScreen(
++        state = uiState,
++        onClose = onClose,
++        eventPublisher = viewModel::setEvent,
++    )
++}
++
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++fun PermissionsScreen(
++    state: UiState,
++    onClose: () -> Unit,
++    eventPublisher: (UiEvent) -> Unit,
++) {
++    val snackbarHostState = remember { SnackbarHostState() }
++    val context = LocalContext.current
++
++    SnackbarErrorHandler(
++        error = state.error,
++        snackbarHostState = snackbarHostState,
++        errorMessageResolver = { it.resolveUiErrorMessage(context) },
++        onErrorDismiss = { eventPublisher(UiEvent.DismissError) },
++    )
++
++    Scaffold(
++        topBar = {
++            PrimalTopAppBar(
++                title = stringResource(id = R.string.settings_connected_app_permissions_title),
++                navigationIcon = PrimalIcons.ArrowBack,
++                onNavigationIconClick = onClose,
++            )
++        },
++        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
++        content = { paddingValues ->
++            if (state.loading) {
++                PrimalLoadingSpinner()
++            } else {
++                Column(
++                    modifier = Modifier
++                        .fillMaxSize()
++                        .padding(paddingValues)
++                        .verticalScroll(rememberScrollState())
++                        .padding(horizontal = 12.dp, vertical = 16.dp),
++                ) {
++                    PermissionsCard(
++                        permissions = state.permissions,
++                        onPermissionClick = { eventPublisher(UiEvent.PermissionClick(it.permissionId)) },
++                    )
++                    Spacer(modifier = Modifier.height(16.dp))
++                }
++            }
++        },
++    )
++
++    state.editingPermission?.let { permission ->
++        PermissionActionDialog(
++            permission = permission,
++            onActionSelected = { eventPublisher(UiEvent.ChangePermission(permission.permissionId, it)) },
++            onDismiss = { eventPublisher(UiEvent.DismissPermissionDialog) },
++        )
++    }
++}
++
++@Composable
++private fun PermissionsCard(permissions: List<PermissionUi>, onPermissionClick: (PermissionUi) -> Unit) {
++    Card(
++        modifier = Modifier.fillMaxWidth(),
++        colors = CardDefaults.cardColors(
++            containerColor = AppTheme.extraColorScheme.surfaceVariantAlt3,
++        ),
++    ) {
++        permissions.forEachIndexed { index, permission ->
++            PermissionRow(
++                permission = permission,
++                onClick = { onPermissionClick(permission) },
++            )
++            if (index != permissions.lastIndex) {
++                PrimalDivider()
++            }
++        }
++    }
++}
++
++@Composable
++private fun PermissionRow(permission: PermissionUi, onClick: () -> Unit) {
++    Row(
++        modifier = Modifier
++            .fillMaxWidth()
++            .clickable(onClick = onClick)
++            .padding(horizontal = 16.dp, vertical = 14.dp),
++        horizontalArrangement = Arrangement.SpaceBetween,
++        verticalAlignment = Alignment.CenterVertically,
++    ) {
++        Text(
++            modifier = Modifier.weight(1f),
++            text = signerPermissionLabel(permissionId = permission.permissionId),
++            style = AppTheme.typography.bodyLarge,
++            color = AppTheme.colorScheme.onPrimary,
++        )
++        Text(
++            modifier = Modifier.padding(start = 12.dp),
++            text = permission.action.label(),
++            style = AppTheme.typography.bodyMedium,
++            fontWeight = FontWeight.SemiBold,
++            color = when (permission.action) {
++                PermissionAction.Approve -> AppTheme.colorScheme.secondary
++                PermissionAction.Deny -> AppTheme.colorScheme.error
++                PermissionAction.Ask -> AppTheme.extraColorScheme.onSurfaceVariantAlt1
++            },
++        )
++    }
++}
++
++@Composable
++private fun PermissionActionDialog(
++    permission: PermissionUi,
++    onActionSelected: (PermissionAction) -> Unit,
++    onDismiss: () -> Unit,
++) {
++    AlertDialog(
++        containerColor = AppTheme.colorScheme.surfaceVariant,
++        title = {
++            Text(text = signerPermissionLabel(permissionId = permission.permissionId))
++        },
++        text = {
++            Column(modifier = Modifier.selectableGroup()) {
++                PermissionActionOptions.forEach { action ->
++                    Row(
++                        modifier = Modifier
++                            .fillMaxWidth()
++                            .selectable(
++                                selected = action == permission.action,
++                                role = Role.RadioButton,
++                                onClick = { onActionSelected(action) },
++                            )
++                            .padding(vertical = 8.dp),
++                        verticalAlignment = Alignment.CenterVertically,
++                    ) {
++                        RadioButton(
++                            selected = action == permission.action,
++                            onClick = null,
++                        )
++                        Text(
++                            modifier = Modifier.padding(start = 12.dp),
++                            text = action.label(),
++                            style = AppTheme.typography.bodyLarge,
++                        )
++                    }
++                }
++            }
++        },
++        onDismissRequest = onDismiss,
++        confirmButton = {},
++        dismissButton = {
++            TextButton(onClick = onDismiss) {
++                Text(text = stringResource(id = R.string.settings_connected_app_permissions_dialog_dismiss))
++            }
++        },
++    )
++}
++
++@Composable
++private fun PermissionAction.label(): String =
++    when (this) {
++        PermissionAction.Approve -> stringResource(id = R.string.settings_connected_app_permissions_allow)
++        PermissionAction.Deny -> stringResource(id = R.string.settings_connected_app_permissions_deny)
++        PermissionAction.Ask -> stringResource(id = R.string.settings_connected_app_permissions_ask)
++    }
++
++@Preview
++@Composable
++fun PreviewPermissionsScreen() {
++    PrimalPreview(primalTheme = PrimalTheme.Sunset) {
++        PermissionsScreen(
++            state = UiState(
++                loading = false,
++                permissions = listOf(
++                    PermissionUi("get_public_key", PermissionAction.Approve),
++                    PermissionUi("nip04_encrypt", PermissionAction.Ask),
++                    PermissionUi("nip04_decrypt", PermissionAction.Deny),
++                    PermissionUi("nip44_encrypt", PermissionAction.Ask),
++                    PermissionUi("nip44_decrypt", PermissionAction.Ask),
++                    PermissionUi("sign_event:1", PermissionAction.Approve),
++                ),
++            ),
++            onClose = {},
++            eventPublisher = {},
++        )
++    }
++}
+diff --git a/app/src/main/kotlin/net/primal/android/settings/connected/permissions/PermissionsViewModel.kt b/app/src/main/kotlin/net/primal/android/settings/connected/permissions/PermissionsViewModel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a87d46b03b7d6f7a21833c183374ebb849844449
+--- /dev/null
++++ b/app/src/main/kotlin/net/primal/android/settings/connected/permissions/PermissionsViewModel.kt
+@@ -0,0 +1,99 @@
++package net.primal.android.settings.connected.permissions
++
++import androidx.lifecycle.SavedStateHandle
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.viewModelScope
++import dagger.hilt.android.lifecycle.HiltViewModel
++import javax.inject.Inject
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.getAndUpdate
++import kotlinx.coroutines.launch
++import net.primal.android.core.errors.UiError
++import net.primal.android.navigation.connectionIdOrThrow
++import net.primal.android.nostrconnect.model.STANDARD_SIGNER_PERMISSIONS
++import net.primal.android.nostrconnect.model.signEventKindOrNull
++import net.primal.android.settings.connected.permissions.PermissionsContract.PermissionUi
++import net.primal.android.settings.connected.permissions.PermissionsContract.UiEvent
++import net.primal.android.settings.connected.permissions.PermissionsContract.UiState
++import net.primal.domain.account.model.AppConnection
++import net.primal.domain.account.model.PermissionAction
++import net.primal.domain.account.repository.ConnectionRepository
++
++@HiltViewModel
++class PermissionsViewModel @Inject constructor(
++    savedStateHandle: SavedStateHandle,
++    private val connectionRepository: ConnectionRepository,
++) : ViewModel() {
++
++    private val connectionId: String = savedStateHandle.connectionIdOrThrow
++
++    private val _state = MutableStateFlow(UiState())
++    val state = _state.asStateFlow()
++    private fun setState(reducer: UiState.() -> UiState) = _state.getAndUpdate(reducer)
++
++    fun setEvent(event: UiEvent) {
++        viewModelScope.launch {
++            when (event) {
++                is UiEvent.PermissionClick -> setState { copy(editingPermissionId = event.permissionId) }
++                is UiEvent.ChangePermission -> updatePermission(event.permissionId, event.action)
++                UiEvent.DismissPermissionDialog -> setState { copy(editingPermissionId = null) }
++                UiEvent.DismissError -> setState { copy(error = null) }
++            }
++        }
++    }
++
++    init {
++        observeConnection()
++    }
++
++    private fun observeConnection() =
++        viewModelScope.launch {
++            connectionRepository.observeConnection(connectionId = connectionId).collect { connection ->
++                setState {
++                    copy(
++                        loading = false,
++                        permissions = connection?.asPermissionsUi() ?: emptyList(),
++                    )
++                }
++            }
++        }
++
++    private fun updatePermission(permissionId: String, action: PermissionAction) {
++        setState {
++            copy(
++                editingPermissionId = null,
++                permissions = permissions.map {
++                    if (it.permissionId == permissionId) it.copy(action = action) else it
++                },
++            )
++        }
++        viewModelScope.launch {
++            runCatching {
++                connectionRepository.updatePermission(
++                    connectionId = connectionId,
++                    permissionId = permissionId,
++                    action = action,
++                )
++            }.onFailure {
++                setState { copy(error = UiError.GenericError(it.message)) }
++            }
++        }
++    }
++
++    private fun AppConnection.asPermissionsUi(): List<PermissionUi> {
++        val actions = permissions.associate { it.permissionId to it.defaultAction }
++        val signEventPermissions = permissions
++            .mapNotNull { permission -> permission.permissionId.signEventKindOrNull()?.let { permission.permissionId to it } }
++            .distinctBy { it.first }
++            .sortedBy { it.second }
++            .map { it.first }
++
++        return (STANDARD_SIGNER_PERMISSIONS + signEventPermissions).map { permissionId ->
++            PermissionUi(
++                permissionId = permissionId,
++                action = actions[permissionId] ?: PermissionAction.Ask,
++            )
++        }
++    }
++}
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 009079a9d3aae861a880086d80308e8283c6efb3..2ca5eee779fcca68eaf4e6d9f358a9aa2e8d7bc8 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -1032,6 +1032,12 @@
+     <string name="settings_connected_app_details_delete_connection">Delete Connection</string>
+     <string name="settings_connected_app_details_auto_start_session">Auto start session</string>
+     <string name="settings_connected_app_details_last_session">Last Session: %1$s</string>
++    <string name="settings_connected_app_details_permissions">Permissions</string>
++    <string name="settings_connected_app_permissions_title">Permissions</string>
++    <string name="settings_connected_app_permissions_allow">Allow</string>
++    <string name="settings_connected_app_permissions_deny">Deny</string>
++    <string name="settings_connected_app_permissions_ask">Ask</string>
++    <string name="settings_connected_app_permissions_dialog_dismiss">Cancel</string>
+ 
+     <string name="biometric_prompt_title">Authenticate</string>
+     <string name="biometric_prompt_description">This ensures that only you can access the private key.</string>
+@@ -1455,4 +1461,15 @@
+     <string name="nostr_connect_disconnect_button">Disconnect</string>
+     <string name="nostr_connect_sessions_disconnected_toast">Sessions disconnected.</string>
+     <string name="nostr_connect_no_active_sessions">No active Nostr Connect sessions found.</string>
++    <string name="nostr_connect_pending_requests_title">Pending Requests</string>
++    <string name="nostr_connect_allow_once_button">Allow Once</string>
++    <string name="nostr_connect_always_allow_button">Always Allow</string>
++    <string name="nostr_connect_reject_once_button">Reject Once</string>
++    <string name="nostr_connect_always_reject_button">Always Reject</string>
++    <string name="nostr_connect_permission_get_public_key">Read public key</string>
++    <string name="nostr_connect_permission_nip04_encrypt">Encrypt data (NIP-04)</string>
++    <string name="nostr_connect_permission_nip04_decrypt">Decrypt data (NIP-04)</string>
++    <string name="nostr_connect_permission_nip44_encrypt">Encrypt data (NIP-44)</string>
++    <string name="nostr_connect_permission_nip44_decrypt">Decrypt data (NIP-44)</string>
++    <string name="nostr_connect_permission_sign_event">Sign event (kind %1$d)</string>
+ </resources>
+diff --git a/data/account/local/schemas/net.primal.data.account.local.db.AccountDatabase/5.json b/data/account/local/schemas/net.primal.data.account.local.db.AccountDatabase/5.json
+new file mode 100644
+index 0000000000000000000000000000000000000000..ea7b405cd892db22d36de67c4abc7df38ee22ede
+--- /dev/null
++++ b/data/account/local/schemas/net.primal.data.account.local.db.AccountDatabase/5.json
+@@ -0,0 +1,312 @@
++{
++  "formatVersion": 1,
++  "database": {
++    "version": 5,
++    "identityHash": "391be2256b0d1af9ded7b338bafa4469",
++    "entities": [
++      {
++        "tableName": "AppConnectionData",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`connectionId` TEXT NOT NULL, `relays` TEXT NOT NULL, `secret` TEXT NOT NULL, `name` TEXT, `url` TEXT, `image` TEXT, `clientPubKey` TEXT NOT NULL, `signerPubKey` TEXT NOT NULL, `userPubKey` TEXT NOT NULL, `autoStart` INTEGER NOT NULL, `trustLevel` TEXT NOT NULL, PRIMARY KEY(`connectionId`))",
++        "fields": [
++          {
++            "fieldPath": "connectionId",
++            "columnName": "connectionId",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "relays",
++            "columnName": "relays",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "secret",
++            "columnName": "secret",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "name",
++            "columnName": "name",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "url",
++            "columnName": "url",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "image",
++            "columnName": "image",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "clientPubKey",
++            "columnName": "clientPubKey",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "signerPubKey",
++            "columnName": "signerPubKey",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "userPubKey",
++            "columnName": "userPubKey",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "autoStart",
++            "columnName": "autoStart",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "trustLevel",
++            "columnName": "trustLevel",
++            "affinity": "TEXT",
++            "notNull": true
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": false,
++          "columnNames": [
++            "connectionId"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_AppConnectionData_signerPubKey",
++            "unique": false,
++            "columnNames": [
++              "signerPubKey"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_AppConnectionData_signerPubKey` ON `${TABLE_NAME}` (`signerPubKey`)"
++          },
++          {
++            "name": "index_AppConnectionData_clientPubKey",
++            "unique": true,
++            "columnNames": [
++              "clientPubKey"
++            ],
++            "orders": [],
++            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_AppConnectionData_clientPubKey` ON `${TABLE_NAME}` (`clientPubKey`)"
++          },
++          {
++            "name": "index_AppConnectionData_userPubKey",
++            "unique": false,
++            "columnNames": [
++              "userPubKey"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_AppConnectionData_userPubKey` ON `${TABLE_NAME}` (`userPubKey`)"
++          }
++        ]
++      },
++      {
++        "tableName": "AppPermissionData",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`permissionId` TEXT NOT NULL, `connectionId` TEXT NOT NULL, `permissionName` TEXT NOT NULL, `defaultAction` TEXT NOT NULL, PRIMARY KEY(`connectionId`, `permissionId`))",
++        "fields": [
++          {
++            "fieldPath": "permissionId",
++            "columnName": "permissionId",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "connectionId",
++            "columnName": "connectionId",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "permissionName",
++            "columnName": "permissionName",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "defaultAction",
++            "columnName": "defaultAction",
++            "affinity": "TEXT",
++            "notNull": true
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": false,
++          "columnNames": [
++            "connectionId",
++            "permissionId"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_AppPermissionData_connectionId",
++            "unique": false,
++            "columnNames": [
++              "connectionId"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_AppPermissionData_connectionId` ON `${TABLE_NAME}` (`connectionId`)"
++          }
++        ]
++      },
++      {
++        "tableName": "AppSessionData",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sessionId` TEXT NOT NULL, `connectionId` TEXT NOT NULL, `startedAt` INTEGER NOT NULL, `endedAt` INTEGER, `activeRelayCount` INTEGER NOT NULL, PRIMARY KEY(`sessionId`))",
++        "fields": [
++          {
++            "fieldPath": "sessionId",
++            "columnName": "sessionId",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "connectionId",
++            "columnName": "connectionId",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "startedAt",
++            "columnName": "startedAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "endedAt",
++            "columnName": "endedAt",
++            "affinity": "INTEGER"
++          },
++          {
++            "fieldPath": "activeRelayCount",
++            "columnName": "activeRelayCount",
++            "affinity": "INTEGER",
++            "notNull": true
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": false,
++          "columnNames": [
++            "sessionId"
++          ]
++        }
++      },
++      {
++        "tableName": "SessionEventData",
++        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`eventId` TEXT NOT NULL, `sessionId` TEXT NOT NULL, `clientPubKey` TEXT NOT NULL, `requestState` TEXT NOT NULL, `requestedAt` INTEGER NOT NULL, `completedAt` INTEGER, `requestType` TEXT NOT NULL, `requestTypeId` TEXT NOT NULL, `eventKind` TEXT, `thirdPartyPubKey` TEXT, `plaintext` TEXT, `ciphertext` TEXT, `responsePayload` TEXT, `requestPayload` TEXT, `userApproved` INTEGER, PRIMARY KEY(`sessionId`, `eventId`))",
++        "fields": [
++          {
++            "fieldPath": "eventId",
++            "columnName": "eventId",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "sessionId",
++            "columnName": "sessionId",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "clientPubKey",
++            "columnName": "clientPubKey",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "requestState",
++            "columnName": "requestState",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "requestedAt",
++            "columnName": "requestedAt",
++            "affinity": "INTEGER",
++            "notNull": true
++          },
++          {
++            "fieldPath": "completedAt",
++            "columnName": "completedAt",
++            "affinity": "INTEGER"
++          },
++          {
++            "fieldPath": "requestType",
++            "columnName": "requestType",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "requestTypeId",
++            "columnName": "requestTypeId",
++            "affinity": "TEXT",
++            "notNull": true
++          },
++          {
++            "fieldPath": "eventKind",
++            "columnName": "eventKind",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "thirdPartyPubKey",
++            "columnName": "thirdPartyPubKey",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "plaintext",
++            "columnName": "plaintext",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "ciphertext",
++            "columnName": "ciphertext",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "responsePayload",
++            "columnName": "responsePayload",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "requestPayload",
++            "columnName": "requestPayload",
++            "affinity": "TEXT"
++          },
++          {
++            "fieldPath": "userApproved",
++            "columnName": "userApproved",
++            "affinity": "INTEGER"
++          }
++        ],
++        "primaryKey": {
++          "autoGenerate": false,
++          "columnNames": [
++            "sessionId",
++            "eventId"
++          ]
++        },
++        "indices": [
++          {
++            "name": "index_SessionEventData_requestState",
++            "unique": false,
++            "columnNames": [
++              "requestState"
++            ],
++            "orders": [],
++            "createSql": "CREATE INDEX IF NOT EXISTS `index_SessionEventData_requestState` ON `${TABLE_NAME}` (`requestState`)"
++          }
++        ]
++      }
++    ],
++    "setupQueries": [
++      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
++      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '391be2256b0d1af9ded7b338bafa4469')"
++    ]
++  }
++}
+\ No newline at end of file
+diff --git a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppConnectionData.kt b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppConnectionData.kt
+index 8383e294cf2d654c652f0afc09ea11204a92f261..2c2604138237315e7c4cbbc51cebe14eb3e39232 100644
+--- a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppConnectionData.kt
++++ b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppConnectionData.kt
+@@ -24,4 +24,5 @@ data class AppConnectionData(
+     val signerPubKey: Encryptable<String>,
+     val userPubKey: Encryptable<String>,
+     val autoStart: Boolean,
++    val trustLevel: TrustLevel = TrustLevel.Medium,
+ )
+diff --git a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppPermissionData.kt b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppPermissionData.kt
+index a69f761e7e78f2ff029e8a6d019792b5ec2157ad..356370f1d9e822d1f5be60b36d3b4daa2fad05e8 100644
+--- a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppPermissionData.kt
++++ b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppPermissionData.kt
+@@ -1,12 +1,14 @@
+ package net.primal.data.account.local.dao
+ 
+ import androidx.room.Entity
+-import androidx.room.PrimaryKey
++import androidx.room.Index
+ import net.primal.shared.data.local.encryption.Encryptable
+ 
+-@Entity
++@Entity(
++    primaryKeys = ["connectionId", "permissionId"],
++    indices = [Index(value = ["connectionId"])],
++)
+ data class AppPermissionData(
+-    @PrimaryKey
+     val permissionId: String,
+     val connectionId: String,
+     val permissionName: Encryptable<String>,
+diff --git a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppPermissionDataDao.kt b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppPermissionDataDao.kt
+index 753e67eff37c142714ddeac9f4b0a2ab15254022..4636de89c54305344cde3dc088cd3a2e389f1a9a 100644
+--- a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppPermissionDataDao.kt
++++ b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/AppPermissionDataDao.kt
+@@ -3,6 +3,7 @@ package net.primal.data.account.local.dao
+ import androidx.room.Dao
+ import androidx.room.Query
+ import androidx.room.Upsert
++import kotlinx.coroutines.flow.Flow
+ 
+ @Dao
+ interface AppPermissionDataDao {
+@@ -11,4 +12,10 @@ interface AppPermissionDataDao {
+ 
+     @Query("DELETE FROM AppPermissionData WHERE connectionId = :connectionId")
+     suspend fun deletePermissionsByConnectionId(connectionId: String)
++
++    @Query("SELECT * FROM AppPermissionData WHERE connectionId = :connectionId")
++    suspend fun getPermissionsByConnectionId(connectionId: String): List<AppPermissionData>
++
++    @Query("SELECT * FROM AppPermissionData WHERE connectionId = :connectionId")
++    fun observePermissionsByConnectionId(connectionId: String): Flow<List<AppPermissionData>>
+ }
+diff --git a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/PendingSessionEventData.kt b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/PendingSessionEventData.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..1d3ecc4401db26e885328d959c666e514e0b9808
+--- /dev/null
++++ b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/PendingSessionEventData.kt
+@@ -0,0 +1,11 @@
++package net.primal.data.account.local.dao
++
++import androidx.room.Embedded
++import net.primal.shared.data.local.encryption.Encryptable
++
++data class PendingSessionEventData(
++    @Embedded
++    val event: SessionEventData,
++    val connectionId: String,
++    val connectionName: Encryptable<String>?,
++)
+diff --git a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/SessionEventData.kt b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/SessionEventData.kt
+index 182701f8a2fb9335f5324c0e0b10cfbf714f5282..8b6732f92b26364d20f16ed293669dd610aca5e1 100644
+--- a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/SessionEventData.kt
++++ b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/SessionEventData.kt
+@@ -1,12 +1,14 @@
+ package net.primal.data.account.local.dao
+ 
+ import androidx.room.Entity
+-import androidx.room.PrimaryKey
++import androidx.room.Index
+ import net.primal.shared.data.local.encryption.Encryptable
+ 
+-@Entity
++@Entity(
++    primaryKeys = ["sessionId", "eventId"],
++    indices = [Index(value = ["requestState"])],
++)
+ data class SessionEventData(
+-    @PrimaryKey
+     val eventId: String,
+     val sessionId: String,
+     val clientPubKey: Encryptable<String>,
+@@ -20,4 +22,8 @@ data class SessionEventData(
+     val plaintext: Encryptable<String>?,
+     val ciphertext: Encryptable<String>?,
+     val responsePayload: Encryptable<String>?,
++    /** Serialized remote signer request, kept so that a pending request can be answered later. */
++    val requestPayload: Encryptable<String>? = null,
++    /** User's decision for a pending request (`true` = allow, `false` = reject) waiting to be answered. */
++    val userApproved: Boolean? = null,
+ )
+diff --git a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/SessionEventDataDao.kt b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/SessionEventDataDao.kt
+index 2ebcfcc4092774c3ea3174f1a93fccc8d792ac9f..b4a25ec388d37cb86e483fbe7486c31a55476323 100644
+--- a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/SessionEventDataDao.kt
++++ b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/SessionEventDataDao.kt
+@@ -4,6 +4,7 @@ import androidx.room.Dao
+ import androidx.room.Query
+ import androidx.room.Upsert
+ import kotlinx.coroutines.flow.Flow
++import net.primal.shared.data.local.encryption.Encryptable
+ 
+ @Dao
+ interface SessionEventDataDao {
+@@ -12,4 +13,75 @@ interface SessionEventDataDao {
+ 
+     @Query("SELECT * FROM SessionEventData WHERE sessionId = :sessionId ORDER BY requestedAt DESC")
+     fun observeEventsBySessionId(sessionId: String): Flow<List<SessionEventData>>
++
++    @Query(
++        """
++        SELECT e.*, s.connectionId AS connectionId, c.name AS connectionName
++        FROM SessionEventData e
++        JOIN AppSessionData s ON e.sessionId = s.sessionId
++        JOIN AppConnectionData c ON s.connectionId = c.connectionId
++        WHERE e.requestState = 'Pending' AND e.userApproved IS NULL
++        ORDER BY e.requestedAt ASC
++    """,
++    )
++    fun observeUndecidedPendingEvents(): Flow<List<PendingSessionEventData>>
++
++    @Query(
++        """
++        SELECT e.*, s.connectionId AS connectionId, c.name AS connectionName
++        FROM SessionEventData e
++        JOIN AppSessionData s ON e.sessionId = s.sessionId
++        JOIN AppConnectionData c ON s.connectionId = c.connectionId
++        WHERE e.requestState = 'Pending' AND e.userApproved IS NOT NULL AND c.signerPubKey = :signerPubKey
++        ORDER BY e.requestedAt ASC
++    """,
++    )
++    fun observeDecidedPendingEvents(signerPubKey: Encryptable<String>): Flow<List<PendingSessionEventData>>
++
++    @Query(
++        """
++        SELECT e.*, s.connectionId AS connectionId, c.name AS connectionName
++        FROM SessionEventData e
++        JOIN AppSessionData s ON e.sessionId = s.sessionId
++        JOIN AppConnectionData c ON s.connectionId = c.connectionId
++        WHERE e.sessionId = :sessionId AND e.eventId = :eventId
++    """,
++    )
++    suspend fun findPendingSessionEvent(sessionId: String, eventId: String): PendingSessionEventData?
++
++    @Query(
++        """
++        UPDATE SessionEventData SET userApproved = :approved
++        WHERE sessionId = :sessionId AND eventId = :eventId AND requestState = 'Pending' AND userApproved IS NULL
++    """,
++    )
++    suspend fun setUserDecision(
++        sessionId: String,
++        eventId: String,
++        approved: Boolean,
++    ): Int
++
++    @Query(
++        """
++        UPDATE SessionEventData
++        SET requestState = :requestState, completedAt = :completedAt, responsePayload = :responsePayload,
++            userApproved = NULL
++        WHERE sessionId = :sessionId AND eventId = :eventId AND requestState = 'Pending' AND userApproved IS NOT NULL
++    """,
++    )
++    suspend fun completePendingEvent(
++        sessionId: String,
++        eventId: String,
++        requestState: RequestState,
++        completedAt: Long,
++        responsePayload: Encryptable<String>?,
++    ): Int
++
++    @Query(
++        """
++        DELETE FROM SessionEventData
++        WHERE sessionId IN (SELECT sessionId FROM AppSessionData WHERE connectionId = :connectionId)
++    """,
++    )
++    suspend fun deleteEventsByConnectionId(connectionId: String)
+ }
+diff --git a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/TrustLevel.kt b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/TrustLevel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..442a5cccf7e94422165ee9d07583d211f3589f9d
+--- /dev/null
++++ b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/dao/TrustLevel.kt
+@@ -0,0 +1,7 @@
++package net.primal.data.account.local.dao
++
++enum class TrustLevel {
++    Full,
++    Medium,
++    Low,
++}
+diff --git a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/db/AccountDatabase.kt b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/db/AccountDatabase.kt
+index 2db7d1ac3913b14ef60873dc671a57c699b0a7c7..a4b7466c7cb06862d575f48b39a7c94f92752959 100644
+--- a/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/db/AccountDatabase.kt
++++ b/data/account/local/src/commonMain/kotlin/net/primal/data/account/local/db/AccountDatabase.kt
+@@ -25,7 +25,7 @@ import net.primal.shared.data.local.serialization.ListsTypeConverters
+         AppSessionData::class,
+         SessionEventData::class,
+     ],
+-    version = 4,
++    version = 5,
+     exportSchema = true,
+ )
+ @TypeConverters(
+diff --git a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/manager/NostrRelayManager.kt b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/manager/NostrRelayManager.kt
+index 5006d478bbf3a8e4c3ac19ca8003325dfcb1d04c..156c483f3ec02c2ab8e243d4cdf44baf2d0dca2e 100644
+--- a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/manager/NostrRelayManager.kt
++++ b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/manager/NostrRelayManager.kt
+@@ -128,7 +128,8 @@ internal class NostrRelayManager(
+             scope.launch {
+                 client.incomingMethods.collect { method ->
+                     Napier.d(tag = "Signer") { "Got method in `NostrRelayManager`: $method" }
+-                    if (cache.seen(method.id)) return@collect
++                    val cacheKey = "${method.clientPubKey}:${method.id}"
++                    if (cache.seen(cacheKey)) return@collect
+                     Napier.d(tag = "Signer") { "We didn't previously see this method." }
+ 
+                     if (!_incomingMethods.tryEmit(method)) {
+@@ -136,19 +137,20 @@ internal class NostrRelayManager(
+                     }
+ 
+                     Napier.d(tag = "Signer") { "Emitted method: $method" }
+-                    cache.mark(method.id)
++                    cache.mark(cacheKey)
+                 }
+             }
+ 
+             scope.launch {
+                 client.errors.collect { error ->
+-                    if (cache.seen(error.id)) return@collect
++                    val cacheKey = "${error.clientPubKey}:${error.id}"
++                    if (cache.seen(cacheKey)) return@collect
+ 
+                     if (!_errors.tryEmit(error)) {
+                         _errors.emit(error)
+                     }
+ 
+-                    cache.mark(error.id)
++                    cache.mark(cacheKey)
+                 }
+             }
+         }
+diff --git a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/mappers/ConnectionMappers.kt b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/mappers/ConnectionMappers.kt
+index 330acc7f8ccb83efb52e610d05b3b8c24754a454..6abc0463b9c2954cf80a6a77098c39548a8eff71 100644
+--- a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/mappers/ConnectionMappers.kt
++++ b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/mappers/ConnectionMappers.kt
+@@ -3,9 +3,11 @@ package net.primal.data.account.repository.mappers
+ import net.primal.data.account.local.dao.AppConnection as AppConnectionPO
+ import net.primal.data.account.local.dao.AppPermissionData as AppPermissionDataPO
+ import net.primal.data.account.local.dao.PermissionAction as PermissionActionPO
++import net.primal.data.account.local.dao.TrustLevel as TrustLevelPO
+ import net.primal.domain.account.model.AppConnection as AppConnectionDO
+ import net.primal.domain.account.model.AppPermission as AppPermissionDO
+ import net.primal.domain.account.model.PermissionAction as PermissionActionDO
++import net.primal.domain.account.model.TrustLevel as TrustLevelDO
+ 
+ fun AppConnectionPO.asDomain() =
+     AppConnectionDO(
+@@ -19,6 +21,7 @@ fun AppConnectionPO.asDomain() =
+         image = this.data.image?.decrypted,
+         permissions = this.permissions.map { it.asDomain() },
+         autoStart = this.data.autoStart,
++        trustLevel = this.data.trustLevel.asDomain(),
+     )
+ 
+ fun AppPermissionDataPO.asDomain() =
+@@ -34,3 +37,24 @@ fun PermissionActionPO.asDomain() =
+         PermissionActionPO.Deny -> PermissionActionDO.Deny
+         PermissionActionPO.Ask -> PermissionActionDO.Ask
+     }
++
++fun PermissionActionDO.asPersistence() =
++    when (this) {
++        PermissionActionDO.Approve -> PermissionActionPO.Approve
++        PermissionActionDO.Deny -> PermissionActionPO.Deny
++        PermissionActionDO.Ask -> PermissionActionPO.Ask
++    }
++
++fun TrustLevelPO.asDomain() =
++    when (this) {
++        TrustLevelPO.Full -> TrustLevelDO.Full
++        TrustLevelPO.Medium -> TrustLevelDO.Medium
++        TrustLevelPO.Low -> TrustLevelDO.Low
++    }
++
++fun TrustLevelDO.asPersistence() =
++    when (this) {
++        TrustLevelDO.Full -> TrustLevelPO.Full
++        TrustLevelDO.Medium -> TrustLevelPO.Medium
++        TrustLevelDO.Low -> TrustLevelPO.Low
++    }
+diff --git a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/mappers/SessionEventMappers.kt b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/mappers/SessionEventMappers.kt
+index ed74510a64631957cc45d059b7ed8826e5caa825..275f783c8880d26ae2897752ab2a51ac5fa78514 100644
+--- a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/mappers/SessionEventMappers.kt
++++ b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/mappers/SessionEventMappers.kt
+@@ -1,5 +1,6 @@
+ package net.primal.data.account.repository.mappers
+ 
++import net.primal.core.utils.serialization.CommonJsonEncodeDefaults
+ import net.primal.data.account.local.dao.RequestState as RequestStatePO
+ import net.primal.data.account.local.dao.SessionEventData
+ import net.primal.data.account.local.dao.SignerMethodType
+@@ -22,29 +23,74 @@ fun buildSessionEventData(
+     completedAt: Long,
+     method: RemoteSignerMethod,
+     response: RemoteSignerMethodResponse,
+-): SessionEventData? {
+-    val requestTypeId = method.toRequestTypeId() ?: return null
+-    val requestType = method.toDataType()
++): SessionEventData? =
++    buildSessionEventDataOrNull(
++        sessionId = sessionId,
++        requestedAt = requestedAt,
++        completedAt = completedAt,
++        method = method,
++        requestState = response.asRequestState(),
++        responsePayload = response.asResponsePayload(),
++    )
+ 
+-    val domainRequestState = if (response is RemoteSignerMethodResponse.Success) {
++/**
++ * Builds a request log entry for a request that waits for the user's decision. The entry keeps the full request
++ * so that it can be answered once the user decides.
++ */
++fun buildPendingSessionEventData(
++    sessionId: String,
++    requestedAt: Long,
++    method: RemoteSignerMethod,
++): SessionEventData? =
++    buildSessionEventDataOrNull(
++        sessionId = sessionId,
++        requestedAt = requestedAt,
++        completedAt = null,
++        method = method,
++        requestState = RequestStateDO.Pending,
++        responsePayload = null,
++    )?.copy(requestPayload = method.encodeToRequestPayload().asEncryptable())
++
++internal fun RemoteSignerMethodResponse.asRequestState(): RequestStateDO =
++    if (this is RemoteSignerMethodResponse.Success) {
+         RequestStateDO.Approved
+     } else {
+         RequestStateDO.Rejected
+     }
+ 
++internal fun RemoteSignerMethodResponse.asResponsePayload(): String =
++    when (this) {
++        is RemoteSignerMethodResponse.Success -> this.result
++        is RemoteSignerMethodResponse.Error -> this.error
++    }
++
++internal fun RemoteSignerMethod.encodeToRequestPayload(): String =
++    CommonJsonEncodeDefaults.encodeToString(RemoteSignerMethod.serializer(), this)
++
++internal fun String.decodeToRemoteSignerMethodOrNull(): RemoteSignerMethod? =
++    runCatching { CommonJsonEncodeDefaults.decodeFromString(RemoteSignerMethod.serializer(), this) }.getOrNull()
++
++private fun buildSessionEventDataOrNull(
++    sessionId: String,
++    requestedAt: Long,
++    completedAt: Long?,
++    method: RemoteSignerMethod,
++    requestState: RequestStateDO,
++    responsePayload: String?,
++): SessionEventData? {
++    val requestTypeId = method.toRequestTypeId() ?: return null
++    val requestType = method.toDataType()
++
+     val baseData = SessionEventData(
+         eventId = method.id,
+         sessionId = sessionId,
+         clientPubKey = method.clientPubKey.asEncryptable(),
+-        requestState = domainRequestState.asPersistence(),
++        requestState = requestState.asPersistence(),
+         requestedAt = requestedAt,
+         completedAt = completedAt,
+         requestType = requestType,
+         requestTypeId = requestTypeId.asEncryptable(),
+-        responsePayload = when (response) {
+-            is RemoteSignerMethodResponse.Success -> response.result.asEncryptable()
+-            is RemoteSignerMethodResponse.Error -> response.error.asEncryptable()
+-        },
++        responsePayload = responsePayload?.asEncryptable(),
+         eventKind = null,
+         thirdPartyPubKey = null,
+         plaintext = null,
+@@ -163,7 +209,7 @@ private fun RemoteSignerMethod.toDataType(): SignerMethodType {
+     }
+ }
+ 
+-private fun RemoteSignerMethod.toRequestTypeId(): String? {
++internal fun RemoteSignerMethod.toRequestTypeId(): String? {
+     return when (this) {
+         is RemoteSignerMethod.GetPublicKey -> REQ_ID_GET_PUBLIC_KEY
+         is RemoteSignerMethod.Nip04Decrypt -> REQ_ID_NIP04_DECRYPT
+@@ -175,7 +221,7 @@ private fun RemoteSignerMethod.toRequestTypeId(): String? {
+     }
+ }
+ 
+-private fun RequestStateDO.asPersistence(): RequestStatePO =
++internal fun RequestStateDO.asPersistence(): RequestStatePO =
+     when (this) {
+         RequestStateDO.Pending -> RequestStatePO.Pending
+         RequestStateDO.Approved -> RequestStatePO.Approved
+@@ -188,3 +234,25 @@ private fun RequestStatePO.asDomain(): RequestStateDO =
+         RequestStatePO.Approved -> RequestStateDO.Approved
+         RequestStatePO.Rejected -> RequestStateDO.Rejected
+     }
++
++private val STANDARD_PERMISSION_IDS = setOf(
++    REQ_ID_GET_PUBLIC_KEY,
++    REQ_ID_NIP04_ENCRYPT,
++    REQ_ID_NIP04_DECRYPT,
++    REQ_ID_NIP44_ENCRYPT,
++    REQ_ID_NIP44_DECRYPT,
++)
++
++/**
++ * Normalizes a NIP-46 permission (e.g. `sign_event:1`, `nip44_encrypt`) to a request type id,
++ * or returns `null` if it does not describe a request type that can be gated.
++ */
++internal fun String.asPermissionIdOrNull(): String? {
++    val value = this.trim().lowercase()
++    if (value in STANDARD_PERMISSION_IDS) return value
++    if (value.startsWith(REQ_ID_PREFIX_SIGN_EVENT)) {
++        val kind = value.removePrefix(REQ_ID_PREFIX_SIGN_EVENT).trim().toIntOrNull() ?: return null
++        if (kind >= 0) return "$REQ_ID_PREFIX_SIGN_EVENT$kind"
++    }
++    return null
++}
+diff --git a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/ConnectionRepositoryImpl.kt b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/ConnectionRepositoryImpl.kt
+index 265f2f7acc1d4d2e6a45a95c620432b85909d4ef..31018411823f5c3a50e6d5cea87500b5d83c4d98 100644
+--- a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/ConnectionRepositoryImpl.kt
++++ b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/ConnectionRepositoryImpl.kt
+@@ -7,9 +7,12 @@ import net.primal.core.utils.Result
+ import net.primal.core.utils.asSuccess
+ import net.primal.core.utils.coroutines.DispatcherProvider
+ import net.primal.data.account.local.dao.AppConnectionData
++import net.primal.data.account.local.dao.AppPermissionData
+ import net.primal.data.account.local.db.AccountDatabase
+ import net.primal.data.account.repository.mappers.asDomain
++import net.primal.data.account.repository.mappers.asPersistence
+ import net.primal.domain.account.model.AppConnection
++import net.primal.domain.account.model.PermissionAction
+ import net.primal.domain.account.repository.ConnectionRepository
+ import net.primal.shared.data.local.db.withTransaction
+ import net.primal.shared.data.local.encryption.asEncryptable
+@@ -36,6 +39,7 @@ class ConnectionRepositoryImpl(
+     override suspend fun deleteConnection(connectionId: String) =
+         withContext(dispatchers.io()) {
+             database.withTransaction {
++                database.sessionEvents().deleteEventsByConnectionId(connectionId = connectionId)
+                 database.sessions().deleteSessionsByConnectionId(connectionId = connectionId)
+                 database.permissions().deletePermissionsByConnectionId(connectionId = connectionId)
+                 database.connections().deleteConnection(connectionId = connectionId)
+@@ -56,22 +60,39 @@ class ConnectionRepositoryImpl(
+ 
+     override suspend fun saveConnection(secret: String, connection: AppConnection) =
+         withContext(dispatchers.io()) {
+-            database.connections().upsertAll(
+-                data = listOf(
+-                    AppConnectionData(
+-                        connectionId = connection.connectionId,
+-                        relays = connection.relays.asEncryptable(),
+-                        secret = secret.asEncryptable(),
+-                        name = connection.name?.asEncryptable(),
+-                        url = connection.url?.asEncryptable(),
+-                        image = connection.image?.asEncryptable(),
+-                        clientPubKey = connection.clientPubKey.asEncryptable(),
+-                        signerPubKey = connection.signerPubKey.asEncryptable(),
+-                        userPubKey = connection.userPubKey.asEncryptable(),
+-                        autoStart = connection.autoStart,
++            database.withTransaction {
++                database.connections().upsertAll(
++                    data = listOf(
++                        AppConnectionData(
++                            connectionId = connection.connectionId,
++                            relays = connection.relays.asEncryptable(),
++                            secret = secret.asEncryptable(),
++                            name = connection.name?.asEncryptable(),
++                            url = connection.url?.asEncryptable(),
++                            image = connection.image?.asEncryptable(),
++                            clientPubKey = connection.clientPubKey.asEncryptable(),
++                            signerPubKey = connection.signerPubKey.asEncryptable(),
++                            userPubKey = connection.userPubKey.asEncryptable(),
++                            autoStart = connection.autoStart,
++                            trustLevel = connection.trustLevel.asPersistence(),
++                        ),
+                     ),
+-                ),
+-            )
++                )
++
++                database.permissions().deletePermissionsByConnectionId(connectionId = connection.connectionId)
++                database.permissions().upsertAll(
++                    data = connection.permissions
++                        .distinctBy { it.permissionId }
++                        .map {
++                            AppPermissionData(
++                                permissionId = it.permissionId,
++                                connectionId = connection.connectionId,
++                                permissionName = it.permissionName.asEncryptable(),
++                                defaultAction = it.defaultAction.asPersistence(),
++                            )
++                        },
++                )
++            }
+         }
+ 
+     override suspend fun getUserPubKey(clientPubKey: String): Result<String> =
+@@ -93,4 +114,23 @@ class ConnectionRepositoryImpl(
+             database.connections().updateConnectionAutoStart(connectionId, autoStart)
+         }
+     }
++
++    override suspend fun updatePermission(
++        connectionId: String,
++        permissionId: String,
++        action: PermissionAction,
++    ) {
++        withContext(dispatchers.io()) {
++            database.permissions().upsertAll(
++                data = listOf(
++                    AppPermissionData(
++                        permissionId = permissionId,
++                        connectionId = connectionId,
++                        permissionName = permissionId.asEncryptable(),
++                        defaultAction = action.asPersistence(),
++                    ),
++                ),
++            )
++        }
++    }
+ }
+diff --git a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/InternalSessionEventRepository.kt b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/InternalSessionEventRepository.kt
+index e3191dfb83e6f35b7e8466c1cd5a765a09df0392..0b3549b63af5930687583478f8d9654c8a06f40a 100644
+--- a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/InternalSessionEventRepository.kt
++++ b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/InternalSessionEventRepository.kt
+@@ -2,11 +2,19 @@ package net.primal.data.account.repository.repository
+ 
+ import kotlin.time.Clock
+ import kotlin.time.ExperimentalTime
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.withContext
+ import net.primal.core.utils.coroutines.DispatcherProvider
++import net.primal.data.account.local.dao.PendingSessionEventData
+ import net.primal.data.account.local.db.AccountDatabase
+ import net.primal.data.account.remote.method.model.RemoteSignerMethod
+ import net.primal.data.account.remote.method.model.RemoteSignerMethodResponse
++import net.primal.data.account.repository.mappers.asPersistence
++import net.primal.data.account.repository.mappers.asRequestState
++import net.primal.data.account.repository.mappers.asResponsePayload
++import net.primal.data.account.repository.mappers.buildPendingSessionEventData
+ import net.primal.data.account.repository.mappers.buildSessionEventData
++import net.primal.shared.data.local.encryption.asEncryptable
+ 
+ @OptIn(ExperimentalTime::class)
+ internal class InternalSessionEventRepository(
+@@ -31,4 +39,40 @@ internal class InternalSessionEventRepository(
+             accountDatabase.sessionEvents().upsert(data = sessionEventData)
+         }
+     }
++
++    suspend fun savePendingSessionEvent(
++        sessionId: String,
++        requestedAt: Long,
++        method: RemoteSignerMethod,
++    ) = withContext(dispatchers.io()) {
++        buildPendingSessionEventData(
++            sessionId = sessionId,
++            requestedAt = requestedAt,
++            method = method,
++        )?.let { sessionEventData ->
++            accountDatabase.sessionEvents().upsert(data = sessionEventData)
++        }
++    }
++
++    fun observeDecidedPendingEvents(signerPubKey: String): Flow<List<PendingSessionEventData>> =
++        accountDatabase.sessionEvents().observeDecidedPendingEvents(signerPubKey = signerPubKey.asEncryptable())
++
++    /**
++     * Completes the pending request with given response.
++     * Returns `true` if the request was still waiting to be answered and the response should be sent.
++     */
++    suspend fun completePendingSessionEvent(
++        sessionId: String,
++        eventId: String,
++        response: RemoteSignerMethodResponse,
++    ): Boolean =
++        withContext(dispatchers.io()) {
++            accountDatabase.sessionEvents().completePendingEvent(
++                sessionId = sessionId,
++                eventId = eventId,
++                requestState = response.asRequestState().asPersistence(),
++                completedAt = Clock.System.now().epochSeconds,
++                responsePayload = response.asResponsePayload().asEncryptable(),
++            ) > 0
++        }
+ }
+diff --git a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/SessionEventRepositoryImpl.kt b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/SessionEventRepositoryImpl.kt
+index 329e8e4adb7b4013f4a5d40dcccb378281e6c41c..327f823e3213cc0652cfe2569a3dfc08c09aac0e 100644
+--- a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/SessionEventRepositoryImpl.kt
++++ b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/SessionEventRepositoryImpl.kt
+@@ -3,11 +3,18 @@ package net.primal.data.account.repository.repository
+ import kotlinx.coroutines.flow.Flow
+ import kotlinx.coroutines.flow.distinctUntilChanged
+ import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.withContext
+ import net.primal.core.utils.coroutines.DispatcherProvider
++import net.primal.data.account.local.dao.AppPermissionData
++import net.primal.data.account.local.dao.PermissionAction as PermissionActionPO
+ import net.primal.data.account.local.db.AccountDatabase
+ import net.primal.data.account.repository.mappers.asDomain
++import net.primal.domain.account.model.PendingRequestDecision
++import net.primal.domain.account.model.PendingSessionEvent
+ import net.primal.domain.account.model.SessionEvent
+ import net.primal.domain.account.repository.SessionEventRepository
++import net.primal.shared.data.local.db.withTransaction
++import net.primal.shared.data.local.encryption.asEncryptable
+ 
+ class SessionEventRepositoryImpl(
+     private val database: AccountDatabase,
+@@ -18,4 +25,56 @@ class SessionEventRepositoryImpl(
+             .map { list -> list.mapNotNull { it.asDomain() } }
+             .distinctUntilChanged()
+     }
++
++    override fun observePendingEvents(): Flow<List<PendingSessionEvent>> {
++        return database.sessionEvents().observeUndecidedPendingEvents()
++            .map { list ->
++                list.mapNotNull { pending ->
++                    pending.event.asDomain()?.let { sessionEvent ->
++                        PendingSessionEvent(
++                            connectionId = pending.connectionId,
++                            appName = pending.connectionName?.decrypted,
++                            sessionEvent = sessionEvent,
++                        )
++                    }
++                }
++            }
++            .distinctUntilChanged()
++    }
++
++    override suspend fun resolvePendingEvents(events: List<SessionEvent>, decision: PendingRequestDecision) =
++        withContext(dispatchers.io()) {
++            database.withTransaction {
++                events.forEach { event ->
++                    val pending = database.sessionEvents().findPendingSessionEvent(
++                        sessionId = event.sessionId,
++                        eventId = event.eventId,
++                    ) ?: return@forEach
++
++                    val updated = database.sessionEvents().setUserDecision(
++                        sessionId = event.sessionId,
++                        eventId = event.eventId,
++                        approved = decision.approve,
++                    )
++
++                    if (updated > 0 && decision.remember) {
++                        val permissionId = pending.event.requestTypeId.decrypted
++                        database.permissions().upsertAll(
++                            data = listOf(
++                                AppPermissionData(
++                                    permissionId = permissionId,
++                                    connectionId = pending.connectionId,
++                                    permissionName = permissionId.asEncryptable(),
++                                    defaultAction = if (decision.approve) {
++                                        PermissionActionPO.Approve
++                                    } else {
++                                        PermissionActionPO.Deny
++                                    },
++                                ),
++                            ),
++                        )
++                    }
++                }
++            }
++        }
+ }
+diff --git a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/SignerConnectionInitializer.kt b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/SignerConnectionInitializer.kt
+index 54453f1e9bb3ba0c2e589da0e25e9344ce84374b..92f9da94278fd93d4cb933225cb54977eb01ed4c 100644
+--- a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/SignerConnectionInitializer.kt
++++ b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/repository/SignerConnectionInitializer.kt
+@@ -7,8 +7,11 @@ import net.primal.core.utils.Result
+ import net.primal.core.utils.runCatching
+ import net.primal.data.account.remote.method.model.RemoteSignerMethodResponse
+ import net.primal.data.account.repository.manager.NostrRelayManager
++import net.primal.data.account.repository.mappers.asPermissionIdOrNull
+ import net.primal.domain.account.model.AppConnection
+ import net.primal.domain.account.model.AppPermission
++import net.primal.domain.account.model.PermissionAction
++import net.primal.domain.account.model.TrustLevel
+ import net.primal.domain.account.repository.ConnectionRepository
+ 
+ private const val NOSTR_CONNECT_PREFIX = "nostrconnect://"
+@@ -17,6 +20,7 @@ private const val IMAGE_PARAM = "image"
+ private const val URL_PARAM = "url"
+ private const val RELAY_PARAM = "relay"
+ private const val SECRET_PARAM = "secret"
++private const val PERMS_PARAM = "perms"
+ 
+ @OptIn(ExperimentalUuidApi::class)
+ class SignerConnectionInitializer internal constructor(
+@@ -27,13 +31,27 @@ class SignerConnectionInitializer internal constructor(
+         signerPubKey: String,
+         userPubKey: String,
+         connectionUrl: String,
++    ): Result<AppConnection> =
++        initialize(
++            signerPubKey = signerPubKey,
++            userPubKey = userPubKey,
++            connectionUrl = connectionUrl,
++            trustLevel = TrustLevel.Medium,
++        )
++
++    suspend fun initialize(
++        signerPubKey: String,
++        userPubKey: String,
++        connectionUrl: String,
++        trustLevel: TrustLevel,
+     ): Result<AppConnection> =
+         runCatching {
+-            val (appConnection, secret) = parseConnectionUrlOrThrow(
++            val (parsedConnection, secret) = parseConnectionUrlOrThrow(
+                 signerPubKey = signerPubKey,
+                 userPubKey = userPubKey,
+                 connectionUrl = connectionUrl,
+             )
++            val appConnection = parsedConnection.copy(trustLevel = trustLevel)
+ 
+             nostrRelayManager.connectToRelays(relays = appConnection.relays.toSet())
+             nostrRelayManager.sendResponse(
+@@ -95,6 +113,16 @@ class SignerConnectionInitializer internal constructor(
+             )
+ 
+     private fun extractPermsOrEmpty(url: Url): List<AppPermission> {
+-        return emptyList()
++        return url.parameters.getAll(PERMS_PARAM).orEmpty()
++            .flatMap { it.split(",") }
++            .mapNotNull { it.asPermissionIdOrNull() }
++            .distinct()
++            .map { permissionId ->
++                AppPermission(
++                    permissionId = permissionId,
++                    permissionName = permissionId,
++                    defaultAction = PermissionAction.Approve,
++                )
++            }
+     }
+ }
+diff --git a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/service/RemoteSignerServiceImpl.kt b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/service/RemoteSignerServiceImpl.kt
+index 02d31d77a77c5885473ac97527cb4c9c7ab9b7b4..58accd2584d164a4b02a35716b90dd9f0ffd3d07 100644
+--- a/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/service/RemoteSignerServiceImpl.kt
++++ b/data/account/repository/src/commonMain/kotlin/net/primal/data/account/repository/service/RemoteSignerServiceImpl.kt
+@@ -5,14 +5,23 @@ import kotlin.time.Clock
+ import kotlinx.coroutines.CoroutineScope
+ import kotlinx.coroutines.SupervisorJob
+ import kotlinx.coroutines.cancel
++import kotlinx.coroutines.flow.first
+ import kotlinx.coroutines.launch
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import net.primal.data.account.local.dao.PendingSessionEventData
+ import net.primal.data.account.remote.method.model.RemoteSignerMethod
+ import net.primal.data.account.remote.method.model.RemoteSignerMethodResponse
+ import net.primal.data.account.repository.handler.RemoteSignerMethodResponseBuilder
+ import net.primal.data.account.repository.manager.NostrRelayManager
+ import net.primal.data.account.repository.manager.model.RelayEvent
++import net.primal.data.account.repository.mappers.decodeToRemoteSignerMethodOrNull
++import net.primal.data.account.repository.mappers.toRequestTypeId
+ import net.primal.data.account.repository.repository.InternalSessionEventRepository
++import net.primal.domain.account.model.AppConnection
+ import net.primal.domain.account.model.AppSession
++import net.primal.domain.account.model.PermissionAction
++import net.primal.domain.account.model.TrustLevel
+ import net.primal.domain.account.repository.ConnectionRepository
+ import net.primal.domain.account.repository.SessionRepository
+ import net.primal.domain.account.service.RemoteSignerService
+@@ -33,6 +42,7 @@ class RemoteSignerServiceImpl internal constructor(
+     private var relaySessionMap = emptyMap<String, List<String>>()
+     private var activeClientPubKeys = HashSet<String>()
+     private var clientSessionMap = emptyMap<String, String>()
++    private val sessionMutex = Mutex()
+ 
+     override fun initialize() {
+         Napier.d(tag = "Signer") { "RemoteSignerService started." }
+@@ -40,6 +50,7 @@ class RemoteSignerServiceImpl internal constructor(
+         observeRelayEvents()
+         observeMethods()
+         observeErrors()
++        observeUserDecisions()
+     }
+ 
+     private fun observeOngoingSessions() =
+@@ -108,30 +119,133 @@ class RemoteSignerServiceImpl internal constructor(
+     private fun processMethod(method: RemoteSignerMethod) =
+         scope.launch {
+             val requestedAt = Clock.System.now().epochSeconds
+-            if (!activeClientPubKeys.contains(method.clientPubKey)) {
+-                val connection = connectionRepository
+-                    .getConnectionByClientPubKey(clientPubKey = method.clientPubKey).getOrNull() ?: return@launch
++            val connection = connectionRepository
++                .getConnectionByClientPubKey(clientPubKey = method.clientPubKey).getOrNull()
+ 
+-                if (connection.autoStart) {
+-                    sessionRepository.startSession(connectionId = connection.connectionId)
+-                } else {
+-                    return@launch
++            val sessionId = resolveSessionIdOrNull(method = method, connection = connection) ?: return@launch
++
++            when (resolveRequestHandling(method = method, connection = connection)) {
++                RequestHandling.Respond -> {
++                    val response = remoteSignerMethodResponseBuilder.build(method)
++                    internalSessionEventRepository.saveSessionEvent(
++                        sessionId = sessionId,
++                        requestedAt = requestedAt,
++                        method = method,
++                        response = response,
++                    )
++                    Napier.d(tag = "Signer") { "Response $response" }
++                    sendResponse(response = response)
++                }
++
++                RequestHandling.Reject -> {
++                    val response = RemoteSignerMethodResponse.Error(
++                        id = method.id,
++                        error = "Permission denied by the user.",
++                        clientPubKey = method.clientPubKey,
++                    )
++                    internalSessionEventRepository.saveSessionEvent(
++                        sessionId = sessionId,
++                        requestedAt = requestedAt,
++                        method = method,
++                        response = response,
++                    )
++                    Napier.d(tag = "Signer") { "Response $response" }
++                    sendResponse(response = response)
++                }
++
++                RequestHandling.WaitForUser -> {
++                    Napier.d(tag = "Signer") { "Request ${method.id} is waiting for the user's approval." }
++                    internalSessionEventRepository.savePendingSessionEvent(
++                        sessionId = sessionId,
++                        requestedAt = requestedAt,
++                        method = method,
++                    )
+                 }
+             }
++        }
++
++    /**
++     * Returns the id of the ongoing session in which the given request should be handled. If the app has no ongoing
++     * session, a new session is started when the app's "auto start session" is enabled. Returns `null` if the request
++     * should be ignored.
++     */
++    private suspend fun resolveSessionIdOrNull(method: RemoteSignerMethod, connection: AppConnection?): String? {
++        clientSessionMap[method.clientPubKey]?.let { return it }
++        if (connection == null) return null
+ 
+-            val response = remoteSignerMethodResponseBuilder.build(method)
+-            clientSessionMap[method.clientPubKey]?.let { sessionId ->
+-                internalSessionEventRepository.saveSessionEvent(
+-                    sessionId = sessionId,
+-                    requestedAt = requestedAt,
+-                    method = method,
+-                    response = response,
+-                )
++        return sessionMutex.withLock {
++            clientSessionMap[method.clientPubKey]
++                ?: sessionRepository.observeSessionsByConnectionId(connectionId = connection.connectionId)
++                    .first()
++                    .firstOrNull { it.sessionEndedAt == null }
++                    ?.sessionId
++                ?: if (connection.autoStart) {
++                    sessionRepository.startSession(connectionId = connection.connectionId).getOrNull()
++                } else {
++                    null
++                }
++        }
++    }
++
++    private fun resolveRequestHandling(method: RemoteSignerMethod, connection: AppConnection?): RequestHandling {
++        if (method is RemoteSignerMethod.Connect || method is RemoteSignerMethod.Ping) return RequestHandling.Respond
++        if (connection == null) return RequestHandling.Respond
++
++        return when (connection.trustLevel) {
++            TrustLevel.Full -> RequestHandling.Respond
++            TrustLevel.Low -> RequestHandling.WaitForUser
++            TrustLevel.Medium -> {
++                val permissionId = method.toRequestTypeId()
++                val action = connection.permissions.firstOrNull { it.permissionId == permissionId }?.defaultAction
++                when (action) {
++                    PermissionAction.Approve -> RequestHandling.Respond
++                    PermissionAction.Deny -> RequestHandling.Reject
++                    PermissionAction.Ask, null -> RequestHandling.WaitForUser
++                }
+             }
+-            Napier.d(tag = "Signer") { "Response $response" }
++        }
++    }
++
++    private fun observeUserDecisions() =
++        scope.launch {
++            internalSessionEventRepository.observeDecidedPendingEvents(signerPubKey = signerKeyPair.pubKey)
++                .collect { decidedEvents ->
++                    decidedEvents.forEach { pending ->
++                        runCatching { answerDecidedRequest(pending = pending) }
++                            .onFailure {
++                                Napier.w(tag = "Signer", throwable = it) { "Failed to answer the approved request." }
++                            }
++                    }
++                }
++        }
+ 
++    private suspend fun answerDecidedRequest(pending: PendingSessionEventData) {
++        val event = pending.event
++        val approved = event.userApproved ?: return
++        val clientPubKey = event.clientPubKey.decrypted
++        val method = event.requestPayload?.decrypted?.decodeToRemoteSignerMethodOrNull()
++
++        val response = if (approved && method != null) {
++            remoteSignerMethodResponseBuilder.build(method)
++        } else {
++            RemoteSignerMethodResponse.Error(
++                id = event.eventId,
++                error = if (approved) "Couldn't process the request." else "Request rejected by the user.",
++                clientPubKey = clientPubKey,
++            )
++        }
++
++        val shouldSend = internalSessionEventRepository.completePendingSessionEvent(
++            sessionId = event.sessionId,
++            eventId = event.eventId,
++            response = response,
++        )
++
++        if (shouldSend) {
++            Napier.d(tag = "Signer") { "Response to the user's decision $response" }
+             sendResponse(response = response)
+         }
++    }
+ 
+     private suspend fun sendResponse(response: RemoteSignerMethodResponse) {
+         Napier.d(tag = "Signer") { "Sending response: $response" }
+@@ -153,4 +267,10 @@ class RemoteSignerServiceImpl internal constructor(
+             .invokeOnCompletion { scope.cancel() }
+         nostrRelayManager.disconnectFromAll()
+     }
++
++    private enum class RequestHandling {
++        Respond,
++        Reject,
++        WaitForUser,
++    }
+ }
+diff --git a/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/AppConnection.kt b/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/AppConnection.kt
+index edf52ab693b02e866d26e5748780e70ad9d49b17..c8b7ac2ac2d16bfe4c85880c09f932abeb88e80f 100644
+--- a/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/AppConnection.kt
++++ b/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/AppConnection.kt
+@@ -11,4 +11,5 @@ data class AppConnection(
+     val image: String?,
+     val permissions: List<AppPermission>,
+     val autoStart: Boolean,
++    val trustLevel: TrustLevel = TrustLevel.Medium,
+ )
+diff --git a/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/PendingRequestDecision.kt b/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/PendingRequestDecision.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..6225b0b4979549836536cf80b8593df795fda5fc
+--- /dev/null
++++ b/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/PendingRequestDecision.kt
+@@ -0,0 +1,8 @@
++package net.primal.domain.account.model
++
++enum class PendingRequestDecision(val approve: Boolean, val remember: Boolean) {
++    AllowOnce(approve = true, remember = false),
++    AlwaysAllow(approve = true, remember = true),
++    RejectOnce(approve = false, remember = false),
++    AlwaysReject(approve = false, remember = true),
++}
+diff --git a/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/PendingSessionEvent.kt b/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/PendingSessionEvent.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..b41873ecceec7d7d4408038459a94cf1147564a1
+--- /dev/null
++++ b/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/PendingSessionEvent.kt
+@@ -0,0 +1,10 @@
++package net.primal.domain.account.model
++
++/**
++ * A remote signer request that waits for the user's decision.
++ */
++data class PendingSessionEvent(
++    val connectionId: String,
++    val appName: String?,
++    val sessionEvent: SessionEvent,
++)
+diff --git a/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/TrustLevel.kt b/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/TrustLevel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..761c8ae66c4c22e48b25e5d569c843dfa24b08bb
+--- /dev/null
++++ b/domain/account/src/commonMain/kotlin/net/primal/domain/account/model/TrustLevel.kt
+@@ -0,0 +1,7 @@
++package net.primal.domain.account.model
++
++enum class TrustLevel {
++    Full,
++    Medium,
++    Low,
++}
+diff --git a/domain/account/src/commonMain/kotlin/net/primal/domain/account/repository/ConnectionRepository.kt b/domain/account/src/commonMain/kotlin/net/primal/domain/account/repository/ConnectionRepository.kt
+index 8ce54208456ef1050c1169d18b208b21f0242e57..360d7e95b213ddda1d53a68d0da4b190605ed656 100644
+--- a/domain/account/src/commonMain/kotlin/net/primal/domain/account/repository/ConnectionRepository.kt
++++ b/domain/account/src/commonMain/kotlin/net/primal/domain/account/repository/ConnectionRepository.kt
+@@ -3,6 +3,7 @@ package net.primal.domain.account.repository
+ import kotlinx.coroutines.flow.Flow
+ import net.primal.core.utils.Result
+ import net.primal.domain.account.model.AppConnection
++import net.primal.domain.account.model.PermissionAction
+ 
+ interface ConnectionRepository {
+     fun observeAllConnections(signerPubKey: String): Flow<List<AppConnection>>
+@@ -24,4 +25,13 @@ interface ConnectionRepository {
+     suspend fun updateConnectionName(connectionId: String, name: String)
+ 
+     suspend fun updateConnectionAutoStart(connectionId: String, autoStart: Boolean)
++
++    /**
++     * Sets the user's choice for the given permission (e.g. `get_public_key`, `sign_event:1`) of a connection.
++     */
++    suspend fun updatePermission(
++        connectionId: String,
++        permissionId: String,
++        action: PermissionAction,
++    )
+ }
+diff --git a/domain/account/src/commonMain/kotlin/net/primal/domain/account/repository/SessionEventRepository.kt b/domain/account/src/commonMain/kotlin/net/primal/domain/account/repository/SessionEventRepository.kt
+index 507ece8bf6fa73c8eeb14d11874cf80bd36dae5e..69088965fef217382a313733842d25a4db9d6e1f 100644
+--- a/domain/account/src/commonMain/kotlin/net/primal/domain/account/repository/SessionEventRepository.kt
++++ b/domain/account/src/commonMain/kotlin/net/primal/domain/account/repository/SessionEventRepository.kt
+@@ -1,8 +1,21 @@
+ package net.primal.domain.account.repository
+ 
+ import kotlinx.coroutines.flow.Flow
++import net.primal.domain.account.model.PendingRequestDecision
++import net.primal.domain.account.model.PendingSessionEvent
+ import net.primal.domain.account.model.SessionEvent
+ 
+ interface SessionEventRepository {
+     fun getEventsForSession(sessionId: String): Flow<List<SessionEvent>>
++
++    /**
++     * Observes all requests that wait for the user's decision.
++     */
++    fun observePendingEvents(): Flow<List<PendingSessionEvent>>
++
++    /**
++     * Records the user's decision for the given waiting requests. The running remote signer answers them.
++     * "Always" decisions also update the permission of the request type for the request's connection.
++     */
++    suspend fun resolvePendingEvents(events: List<SessionEvent>, decision: PendingRequestDecision)
+ }

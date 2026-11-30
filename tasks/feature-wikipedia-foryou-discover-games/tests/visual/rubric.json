@@ -1,0 +1,46 @@
+{
+  "allowed": [
+    "「Exact spacing and fonts may differ.」",
+    "Small anti-aliasing and rendering noise of Robolectric's software renderer."
+  ],
+  "required": [
+    "「same content, order, wording, colors and theme」: every text, button, switch and illustration of the reference is on the screen with the same wording, in the same order from top to bottom; a missing, additional or reworded text or control is a failure.",
+    "「same content, order, wording, colors and theme」: the same colors and theme as the reference: the Home screen's black background with white texts and the blue button, the light settings screen with its blue switches and link; a different color of any of these is a failure."
+  ],
+  "screens": {
+    "foryou_all_modules_hidden": {
+      "steps": [
+        "Fresh installation, English",
+        "In the Home feed settings' For You modules list, switch off every module",
+        "Open the Home screen on the For You tab"
+      ],
+      "allowed": [],
+      "required": [
+        "「Apart from the two new modules and their entries, the For You tab (also its \"Your feed is empty\" state) and the For You modules list of the Home feed settings look as they do today」: the \"Wikipedia\" wordmark, the \"Community\" and \"For you\" tabs with \"For you\" selected and the \"EN\" language button at the top; then the illustration of a page with a magnifying glass, the title \"Your feed is empty\", the text \"Turn on the For you modules to start seeing content based on your preferences.\" with \"For you\" in bold, and the filled blue \"Manage modules\" button, as in the reference."
+      ]
+    },
+    "foryou_modules_settings": {
+      "steps": [
+        "Fresh installation, English, every module switched on",
+        "Open the Home feed settings' For You modules list (picture cut below the \"Places of interest\" row)"
+      ],
+      "allowed": [],
+      "required": [
+        "「Apart from the two new modules and their entries, the For You tab (also its \"Your feed is empty\" state) and the For You modules list of the Home feed settings look as they do today」: the top bar \"For you\" with its back arrow, the description \"Turning off a module hides it from your \\\"For you\\\" feed. You can re-enable it here at any time.\", then the rows \"Based on your interests\" (with its subtitle and the link \"What's driving your feed\"), \"Because you read\", \"Continue reading\" and \"Places of interest\" in this order, each with its subtitle and a switched-on blue switch, as in the reference."
+      ]
+    },
+    "foryou_modules_settings_places_off": {
+      "steps": [
+        "Fresh installation, English, every module switched on",
+        "Open the Home feed settings' For You modules list",
+        "Switch \"Places of interest\" off with its switch (picture cut below the \"Places of interest\" row)"
+      ],
+      "allowed": [],
+      "required": [
+        "「Apart from the two new modules and their entries, the For You tab (also its \"Your feed is empty\" state) and the For You modules list of the Home feed settings look as they do today」: the top bar \"For you\" with its back arrow, the description, and the rows \"Based on your interests\" (with the link \"What's driving your feed\"), \"Because you read\" and \"Continue reading\" with switched-on blue switches, then \"Places of interest\" with its subtitle and a switched-off switch drawn as in the reference (outlined, without the blue track); no warning dialog is shown."
+      ]
+    }
+  },
+  "pixel_checks": [],
+  "structure_ignore": []
+}

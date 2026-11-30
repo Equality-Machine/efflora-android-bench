@@ -1,0 +1,42 @@
+diff --git a/main/res/values/keys.xml b/main/res/values/keys.xml
+new file mode 100644
+index 0000000..e861d68
+--- /dev/null
++++ b/main/res/values/keys.xml
+@@ -0,0 +1,36 @@
++<?xml version="1.0" encoding="UTF-8"?>
++<resources xmlns:tools="http://schemas.android.com/tools">
++    <!-- Google Maps -->
++    <string name="maps_api2_key" translatable="false"></string>
++
++    <!-- Opencaching.de -->
++    <string name="oc_de_okapi_consumer_key" translatable="false"></string>
++    <string name="oc_de_okapi_consumer_secret" translatable="false"></string>
++
++    <!-- Opencaching.pl -->
++    <string name="oc_pl_okapi_consumer_key" translatable="false"></string>
++    <string name="oc_pl_okapi_consumer_secret" translatable="false"></string>
++
++    <!-- Opencaching.us -->
++    <string name="oc_us_okapi_consumer_key" translatable="false"></string>
++    <string name="oc_us_okapi_consumer_secret" translatable="false"></string>
++
++    <!-- Opencaching.nl -->
++    <string name="oc_nl_okapi_consumer_key" translatable="false"></string>
++    <string name="oc_nl_okapi_consumer_secret" translatable="false"></string>
++
++    <!-- Opencaching.ro -->
++    <string name="oc_ro_okapi_consumer_key" translatable="false"></string>
++    <string name="oc_ro_okapi_consumer_secret" translatable="false"></string>
++
++    <!-- Opencache.uk -->
++    <string name="oc_uk2_okapi_consumer_key" translatable="false"></string>
++    <string name="oc_uk2_okapi_consumer_secret" translatable="false"></string>
++
++    <!-- Geocaching.su -->
++    <string name="su_consumer_key" translatable="false"></string>
++    <string name="su_consumer_secret" translatable="false"></string>
++
++    <!-- Geocaching.com public ALC API -->
++    <string name="alc_consumer_key" translatable="false"></string>
++</resources>

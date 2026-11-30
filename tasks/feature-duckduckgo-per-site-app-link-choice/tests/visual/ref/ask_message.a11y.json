@@ -1,0 +1,16 @@
+{"version": 1, "screen": "ask_message", "width": 1080, "height": 2209,
+ "nodes": [
+  {"text": "applink-a.test", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/omnibarTextInput", "cls": "android.widget.EditText", "checked": null, "selected": false, "enabled": false, "bounds": [152, 21, 707, 136]},
+  {"text": "", "desc": "Tabs", "res": "com.duckduckgo.mobile.android.debug:id/tabsImageView", "cls": "android.widget.ImageView", "checked": null, "selected": false, "enabled": true, "bounds": [859, 26, 964, 131]},
+  {"text": "2", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/tabCount", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [880, 46, 943, 109]},
+  {"text": "", "desc": "Clear Data", "res": "com.duckduckgo.mobile.android.debug:id/fireIconImageView", "cls": "android.widget.ImageView", "checked": null, "selected": false, "enabled": true, "bounds": [775, 47, 838, 110]},
+  {"text": "", "desc": "Browser menu", "res": "com.duckduckgo.mobile.android.debug:id/browserMenuImageView", "cls": "android.widget.ImageView", "checked": null, "selected": false, "enabled": true, "bounds": [985, 47, 1048, 110]},
+  {"text": "Page applink-a.test/x", "desc": "", "res": "", "cls": "android.webkit.WebView", "checked": null, "selected": false, "enabled": true, "bounds": [0, 168, 1080, 2209]},
+  {"text": "Page applink-a.test/x", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 212, 1042, 294]},
+  {"text": "", "desc": "Same site next", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [42, 338, 1042, 483]},
+  {"text": "Same site next", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [63, 375, 443, 446]},
+  {"text": "", "desc": "Same site more", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [42, 506, 1042, 651]},
+  {"text": "Same site more", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [63, 540, 467, 614]},
+  {"text": "You can open this link in com.duckduckgo.mobile.android.debug.test.", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/snackbar_text", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [63, 1947, 766, 2125]},
+  {"text": "Open in app", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/snackbar_action", "cls": "android.widget.Button", "checked": null, "selected": false, "enabled": true, "bounds": [787, 1973, 1038, 2099]}
+ ]}

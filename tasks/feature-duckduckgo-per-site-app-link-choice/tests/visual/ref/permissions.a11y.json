@@ -1,0 +1,19 @@
+{"version": 1, "screen": "permissions", "width": 1080, "height": 2209,
+ "nodes": [
+  {"text": "", "desc": "Navigate up", "res": "", "cls": "android.widget.ImageButton", "checked": null, "selected": false, "enabled": true, "bounds": [0, 10, 147, 157]},
+  {"text": "Permissions", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 48, 492, 119]},
+  {"text": "General Permissions", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/sectionHeaderText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 201, 1038, 252]},
+  {"text": "Notifications", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/primaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 306, 386, 363]},
+  {"text": "Enabled", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/secondaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 363, 1037, 414]},
+  {"text": "Open Links in Apps", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/primaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 456, 504, 513]},
+  {"text": "Ask Each Time", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/secondaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 513, 1037, 564]},
+  {"text": "Site Permissions", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/sectionHeaderText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 617, 1038, 668]},
+  {"text": "Location", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/primaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 722, 310, 779]},
+  {"text": "Ask Each Time", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/secondaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 779, 1037, 830]},
+  {"text": "Camera", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/primaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 872, 293, 929]},
+  {"text": "Ask Each Time", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/secondaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 929, 1037, 980]},
+  {"text": "Microphone", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/primaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 1022, 370, 1079]},
+  {"text": "Ask Each Time", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/secondaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 1079, 1037, 1130]},
+  {"text": "Digital Rights Management (DRM)", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/primaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 1172, 783, 1229]},
+  {"text": "Ask Each Time", "desc": "", "res": "com.duckduckgo.mobile.android.debug:id/secondaryText", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 1229, 1037, 1280]}
+ ]}

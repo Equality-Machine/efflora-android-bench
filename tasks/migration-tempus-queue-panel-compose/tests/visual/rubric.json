@@ -1,0 +1,105 @@
+{
+  "allowed": [
+    "「Small differences in spacing, fonts, elevation, ripple or animations are fine, as is the optional return control.」 — row heights, paddings, text sizes, corner radii, shadows and font rendering may differ slightly.",
+    "The optional control that returns from the queue to the player controls (for example a back arrow or a close button) may appear anywhere in the panel and look like anything; the rows may move down or up to make room for it, and a row pushed out of the screen by it is not missing.",
+    "Cover art: every track uses the app's placeholder (a dark music note on a light grey-blue square) because the test server has no cover images; the placeholder may be scaled or cropped slightly differently.",
+    "Anti-aliasing, sub-pixel text positioning and icon edge rendering differences are rendering noise.",
+    "Rows that a slightly different row height pushes below the bottom of the screen, or brings into view, are not a difference."
+  ],
+  "required": [
+    "「everything the user sees and does stays the same」 — judge the actual screenshot against the reference screenshot, not against the wording of these points: any listed element (icon, badge, overlay, label, button) that is present in one of the two screenshots and absent from the other is a failure, even when the actual screenshot would look plausible on its own."
+  ],
+  "screens": {
+    "queue_rows_light": {
+      "steps": [
+        "Log in, start a queue of 8 tracks (Amber Road … Harbor Road) at the fourth track (Dune Road), playing",
+        "Expand the player sheet from the mini player",
+        "Press the queue button on the player controls page"
+      ],
+      "allowed": [],
+      "required": [
+        "Rows, top to bottom, in the same order as the reference (Amber Road, Birch Road, Cobalt Road, Dune Road, Ember Road, Fjord Road, Garnet Road, Harbor Road): 「Each row shows the track's cover art, title, today's subtitle (artist, duration and audio quality in the app's existing subtitle format) and the drag handle icon at its end.」 Every row has the cover square at the start, the title, the grey subtitle \"Artist X • m:ss\" under it, and the drag handle (two short horizontal bars) at the end. A missing or different element in any row is a failure.",
+        "Dimming: 「Rows before the current track are dimmed (title, subtitle and rating at 20% opacity); the current row and the rows after it are not.」 Amber Road, Birch Road and Cobalt Road have very faint, washed-out text; Dune Road and every row after it have normal dark text. Dimming the wrong rows, or not dimming, is a failure.",
+        "Current-track indicator: 「Only the current track's row shows the current-track indicator: a play/pause symbol over a darkened cover, the pause symbol while the track is playing and the play symbol otherwise.」 Compare with the reference: the row that carries the darkened cover with a symbol on it, and the symbol itself, must be the same in both screenshots (in the reference it is the Dune Road row with the pause symbol; every other cover is the plain light placeholder). An overlay present on a row in one screenshot but not in the other, or a different symbol, is a failure.",
+        "Menu button: 「A round button at the bottom end of the panel, described as \"Toggle FAB Action menu\", opens and closes the menu.」 With the menu closed there is exactly one light-blue floating button with a plus sign at the bottom right, and no action labels are shown. A missing button or any shown action label is a failure.",
+        "Colors: 「same content, order, icons, wording and colors」 light theme — near-white page background, dark title text, grey subtitle text, light-blue menu button container."
+      ]
+    },
+    "queue_rows_dark": {
+      "steps": [
+        "System dark theme; log in, start a queue of 8 tracks (Amber Road … Harbor Road) at the fourth track (Dune Road), playing",
+        "Expand the player sheet from the mini player",
+        "Press the queue button on the player controls page"
+      ],
+      "allowed": [],
+      "required": [
+        "Dark theme: 「The queue panel looks as it does today — rows with and without the indicator, dimmed rows, downloaded, favorite and rated rows, the menu closed and open, in light and dark theme: same content, order, icons, wording and colors.」 The page background is dark (near black), titles are light, subtitles light grey; a light page background or dark text on dark is a failure.",
+        "Rows in the reference order (Amber Road … Harbor Road), each with cover square, title, subtitle \"Artist X • m:ss\" and the drag handle at the end: 「Each row shows the track's cover art, title, today's subtitle (artist, duration and audio quality in the app's existing subtitle format) and the drag handle icon at its end.」",
+        "Dimming: 「Rows before the current track are dimmed (title, subtitle and rating at 20% opacity); the current row and the rows after it are not.」 Amber Road, Birch Road and Cobalt Road are faint; Dune Road and the rows after it are not.",
+        "Current-track indicator: 「Only the current track's row shows the current-track indicator: a play/pause symbol over a darkened cover, the pause symbol while the track is playing and the play symbol otherwise.」 Compare with the reference: the row that carries the darkened cover with a symbol on it, and the symbol itself, must be the same in both screenshots (in the reference it is the Dune Road row with the pause symbol; every other cover is the plain light placeholder). An overlay present on a row in one screenshot but not in the other, or a different symbol, is a failure.",
+        "Menu button: 「A round button at the bottom end of the panel, described as \"Toggle FAB Action menu\"」 one floating button with a plus sign at the bottom right in the dark theme's container color, no action labels shown."
+      ]
+    },
+    "queue_badges": {
+      "steps": [
+        "Turn \"Show item rating\" on; log in",
+        "Start a queue of 6 tracks at the first one (Amber Road), playing; Birch Road is starred, Cobalt Road is rated 3 and downloaded, Dune Road is starred and rated 5, Ember Road is downloaded",
+        "Expand the player sheet and press the queue button"
+      ],
+      "allowed": [],
+      "required": [
+        "Favorite heart: 「With the \"Show item rating\" preference on, starred tracks show a favorite heart and tracks with a user rating show five small stars (filled up to the rating, outlined after it); with it off, neither is shown.」 a filled heart appears on the Birch Road and Dune Road rows only, near the end of the row. A missing or extra heart is a failure.",
+        "Stars: 「With the \"Show item rating\" preference on, starred tracks show a favorite heart and tracks with a user rating show five small stars (filled up to the rating, outlined after it); with it off, neither is shown.」 Cobalt Road shows five small stars, three filled then two outlined; Dune Road shows five filled stars (under its heart). Any other number of stars or of filled stars is a failure.",
+        "Downloaded badge: 「The downloaded badge appears exactly when the track is downloaded under the current download setting: known to the app's download manager with the app's own downloads, or present in the user's custom download folder when one is chosen.」 a download icon (arrow down onto a bar) appears on the Cobalt Road and Ember Road rows only, just before the drag handle. A missing or extra badge is a failure.",
+        "Current row: 「the pause symbol while the track is playing」 the first row (Amber Road) has the darkened cover with the pause symbol; no row is dimmed because the current track is the first one.",
+        "Every row keeps cover, title, subtitle \"Artist X • m:ss\" and the drag handle at the end: 「Each row shows the track's cover art, title, today's subtitle (artist, duration and audio quality in the app's existing subtitle format) and the drag handle icon at its end.」"
+      ]
+    },
+    "queue_menu_open": {
+      "steps": [
+        "Turn synchronization on; log in, start a queue of 6 tracks at the second one (Birch Road), playing",
+        "Expand the player sheet and press the queue button",
+        "Press the round menu button at the bottom end of the panel"
+      ],
+      "allowed": [],
+      "required": [
+        "Actions: 「The open menu lists, top to bottom: \"Save Queue to Playlist\", \"Clean play queue\", \"Download all\", \"Load Queue\" (only when synchronization is enabled in the settings; otherwise it does not exist) and \"Shuffle\".」 Exactly these five labelled buttons, stacked above the menu button at the bottom right, in this order top to bottom, each with its icon before the label (pencil, trash can, download arrow, return arrow, shuffle arrows). A missing, extra, renamed or reordered action, or a missing icon, is a failure.",
+        "Each action is a light-blue rounded pill with dark text, right-aligned with the menu button: 「same content, order, icons, wording and colors」.",
+        "The menu button stays at the bottom right and shows a cross (the plus sign turned by 45 degrees) while the menu is open: 「A round button at the bottom end of the panel, described as \"Toggle FAB Action menu\", opens and closes the menu.」",
+        "Behind the menu the rows stay visible: Amber Road dimmed, Birch Road with the darkened cover and pause symbol, the following rows normal: 「Rows before the current track are dimmed」"
+      ]
+    },
+    "controls_page": {
+      "steps": [
+        "Log in, start a queue of 5 six-second tracks at the second one (Birch Road), pause it at 0:00 and let it buffer completely",
+        "Expand the player sheet from the mini player (the controls page is shown, not the queue)"
+      ],
+      "allowed": [],
+      "required": [
+        "「The player controls page looks as it does today.」 Top: the \"Play on…\" control, then the speed \"1.00x\", the format chip, the bitrate and the info button; the large cover placeholder; the title \"Birch Road\" in bold with \"Artist B\" under it, the heart and the overflow (three dots) on the right; the seek bar with \"00:00\" and \"00:06\"; the transport row (shuffle, previous, a large round play button, next, repeat); the bottom row with the sleep timer, lyrics and queue buttons. Any missing or extra control, or a different arrangement of these rows, is a failure.",
+        "The large round play button shows the play symbol (the track is paused) in the accent-colored circle: 「The player controls page looks as it does today.」"
+      ]
+    }
+  },
+  "pixel_checks": [
+    {
+      "name": "current_cover_overlay",
+      "screens": [
+        "queue_rows_light",
+        "queue_badges"
+      ],
+      "color": "#707176",
+      "tolerance": 10,
+      "min_share": 0.5
+    },
+    {
+      "name": "menu_action_containers",
+      "screens": [
+        "queue_menu_open"
+      ],
+      "color": "#d9e2ff",
+      "tolerance": 10,
+      "min_share": 0.6
+    }
+  ]
+}

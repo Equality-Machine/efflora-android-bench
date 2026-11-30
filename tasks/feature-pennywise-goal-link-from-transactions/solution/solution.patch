@@ -1,0 +1,1332 @@
+diff --git a/app/src/main/java/com/pennywiseai/tracker/data/database/dao/GoalDao.kt b/app/src/main/java/com/pennywiseai/tracker/data/database/dao/GoalDao.kt
+index 28474c6ce3b0dd885389dd01dc81be0cb21ac25c..37c8dcbdfd59145624c1d1a90b4ce47fd8bd16e0 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/data/database/dao/GoalDao.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/data/database/dao/GoalDao.kt
+@@ -19,6 +19,9 @@ private const val EFFECTIVE_CONTRIBUTIONS = """
+     WHERE (c.transaction_id IS NULL OR t.is_deleted = 0)
+ """
+ 
++/** A linked transaction's id and current merchant name. */
++data class LinkedTransactionTitle(val transactionId: Long, val merchantName: String)
++
+ @Dao
+ interface GoalDao {
+ 
+@@ -72,6 +75,21 @@ interface GoalDao {
+     @Query("SELECT COUNT(*) FROM goal_contributions WHERE goal_id = :goalId")
+     suspend fun countContributions(goalId: Long): Int
+ 
++    @Query("SELECT COUNT(*) FROM goal_contributions WHERE transaction_id = :transactionId")
++    suspend fun countContributionsForTransaction(transactionId: Long): Int
++
++    /**
++     * The current merchant name of every transaction linked to [goalId]'s
++     * contributions, so the goal's history titles them and follows renames.
++     */
++    @Query(
++        """
++        SELECT t.id AS transactionId, t.merchant_name AS merchantName FROM transactions t
++        WHERE t.id IN (SELECT transaction_id FROM goal_contributions WHERE goal_id = :goalId AND transaction_id IS NOT NULL)
++        """
++    )
++    fun observeLinkedTransactionTitles(goalId: Long): Flow<List<LinkedTransactionTitle>>
++
+     @Insert
+     suspend fun insertContribution(contribution: GoalContributionEntity): Long
+ 
+diff --git a/app/src/main/java/com/pennywiseai/tracker/data/database/dao/TransactionDao.kt b/app/src/main/java/com/pennywiseai/tracker/data/database/dao/TransactionDao.kt
+index 163ad1edfff1fd30a028b1aecedf6ac152b9389e..b64aa7b2181ab0c21829f3bfeae88ae914528d10 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/data/database/dao/TransactionDao.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/data/database/dao/TransactionDao.kt
+@@ -131,6 +131,9 @@ interface TransactionDao {
+     
+     @Update
+     suspend fun updateTransaction(transaction: TransactionEntity)
++
++    @Query("SELECT * FROM transactions WHERE id = :id")
++    fun observeTransactionById(id: Long): Flow<TransactionEntity?>
+     
+     @Delete
+     suspend fun deleteTransaction(transaction: TransactionEntity)
+@@ -286,6 +289,8 @@ interface TransactionDao {
+      *  - it has no splits (they were sized to the old amount)
+      *  - it isn't linked to a loan, unless the currency stays the same (loan
+      *    totals sum their linked rows as one currency)
++     *  - it isn't put toward a goal, unless the currency stays the same (its
++     *    goal shares are counted in the transaction's currency)
+      * @return rows changed: 0 when any of these no longer holds.
+      */
+     @Query(
+@@ -295,6 +300,7 @@ interface TransactionDao {
+         WHERE id = :id AND amount = :expectedAmount AND currency = :expectedCurrency
+           AND NOT EXISTS (SELECT 1 FROM transaction_splits WHERE transaction_id = :id)
+           AND (loan_id IS NULL OR currency = :currency)
++          AND (currency = :currency OR NOT EXISTS (SELECT 1 FROM goal_contributions WHERE transaction_id = :id))
+         """
+     )
+     suspend fun repairParsedAmount(
+diff --git a/app/src/main/java/com/pennywiseai/tracker/data/manager/TransactionDeduplication.kt b/app/src/main/java/com/pennywiseai/tracker/data/manager/TransactionDeduplication.kt
+index 0e8523c91c0e2a03559e2dccdb464ede083f74e2..11be2da03da086ab7e20bbc65d7aea1fe48dd3f6 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/data/manager/TransactionDeduplication.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/data/manager/TransactionDeduplication.kt
+@@ -110,7 +110,11 @@ object TransactionDeduplication {
+         return existing.balanceAfter == null && incoming.balanceAfter != null
+     }
+ 
+-    fun duplicateIdsToDelete(transactions: List<TransactionEntity>): List<Long> {
++    fun duplicateIdsToDelete(transactions: List<TransactionEntity>): List<Long> =
++        duplicatesToDelete(transactions).map { it.first }
++
++    /** Like [duplicateIdsToDelete], each duplicate paired with the id of the row kept in its place. */
++    fun duplicatesToDelete(transactions: List<TransactionEntity>): List<Pair<Long, Long>> {
+         return transactions
+             .filter { !it.isDeleted && hasUpiReference(it) }
+             .groupBy {
+@@ -127,7 +131,7 @@ object TransactionDeduplication {
+             .flatten()
+     }
+ 
+-    private fun duplicateIdsFromGroup(group: List<TransactionEntity>): List<Long> {
++    private fun duplicateIdsFromGroup(group: List<TransactionEntity>): List<Pair<Long, Long>> {
+         val duplicateClusters = mutableListOf<MutableList<TransactionEntity>>()
+ 
+         group.sortedWith(compareBy<TransactionEntity> { it.dateTime }.thenBy { it.id })
+@@ -148,7 +152,7 @@ object TransactionDeduplication {
+             cluster
+                 .filter { it.id != keeper.id }
+                 .sortedWith(compareBy<TransactionEntity> { it.dateTime }.thenBy { it.id })
+-                .map { it.id }
++                .map { it.id to keeper.id }
+         }.flatten()
+     }
+ 
+diff --git a/app/src/main/java/com/pennywiseai/tracker/data/repository/GoalProgress.kt b/app/src/main/java/com/pennywiseai/tracker/data/repository/GoalProgress.kt
+index a904fff88e2eb805e6d9cefa4cbeae49450d2e41..b770328d6bea269c4996e4639a27baf5830f65b9 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/data/repository/GoalProgress.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/data/repository/GoalProgress.kt
+@@ -126,7 +126,9 @@ object GoalRules {
+     fun capContributions(linked: List<GoalContributionEntity>, cap: BigDecimal, now: LocalDateTime): List<GoalContributionEntity> {
+         if (linked.isEmpty()) return emptyList()
+         val shares = linked.map { allocation(it) }
+-        val capped = capAmounts(shares, cap.abs())
++        // Trailing zeros don't make an amount finer: ₹1,000.00 is whole rupees,
++        // so its shares stay whole rupees too.
++        val capped = capAmounts(shares.map { it.stripTrailingZeros() }, cap.abs().stripTrailingZeros())
+         return linked.indices.mapNotNull { i ->
+             val c = linked[i]
+             val old = shares[i]
+diff --git a/app/src/main/java/com/pennywiseai/tracker/data/repository/GoalRepository.kt b/app/src/main/java/com/pennywiseai/tracker/data/repository/GoalRepository.kt
+index 92854bd7935a45c4bfc4adeb61e9d6aebf71c9db..5a46cbe1b7085f6b57fa696612825ec94075b2ac 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/data/repository/GoalRepository.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/data/repository/GoalRepository.kt
+@@ -57,6 +57,20 @@ class GoalRepository @Inject constructor(
+     fun observeContributionsForTransaction(transactionId: Long): Flow<List<GoalContributionEntity>> =
+         goalDao.observeContributionsForTransaction(transactionId)
+ 
++    /** Whether any goal (archived included) holds a contribution linked to [transactionId]. */
++    suspend fun hasContributionsForTransaction(transactionId: Long): Boolean =
++        goalDao.countContributionsForTransaction(transactionId) > 0
++
++    /**
++     * Whether [goalId] holds any contribution at all, including ones from
++     * soft-deleted transactions that don't count toward Saved right now.
++     */
++    suspend fun holdsContributions(goalId: Long): Boolean = goalDao.countContributions(goalId) > 0
++
++    /** Linked transaction id → its current merchant name, for [goalId]'s history. */
++    fun observeLinkedTransactionTitles(goalId: Long): Flow<Map<Long, String>> =
++        goalDao.observeLinkedTransactionTitles(goalId).map { rows -> rows.associate { it.transactionId to it.merchantName } }
++
+     /** Whether a new goal may be created: Pro, or fewer active goals than the free limit. */
+     suspend fun canCreateGoal(isPro: Boolean, today: LocalDate = LocalDate.now()): Boolean =
+         GoalRules.canCreateGoal(isPro, observeGoals(today).first().count { it.isActive })
+@@ -192,7 +206,7 @@ class GoalRepository @Inject constructor(
+     /**
+      * When a linked transaction's amount drops to [newAmount], scales its
+      * contributions down so their shares sum to it (no-op if they fit).
+-     * Phase 3 calls this from the transaction edit paths.
++     * [TransactionRepository] does the same on every save of a transaction.
+      */
+     suspend fun capContributionsToTransaction(transactionId: Long, newAmount: BigDecimal) = database.withTransaction {
+         val changed = GoalRules.capContributions(
+diff --git a/app/src/main/java/com/pennywiseai/tracker/data/repository/TransactionRepository.kt b/app/src/main/java/com/pennywiseai/tracker/data/repository/TransactionRepository.kt
+index efcc19d355a62efae1f7be7bb75c2b5162004b12..0fc4b553f5d071989824df063cf59b9b09e45e68 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/data/repository/TransactionRepository.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/data/repository/TransactionRepository.kt
+@@ -1,6 +1,9 @@
+ package com.pennywiseai.tracker.data.repository
+ 
++import androidx.room.withTransaction
++import com.pennywiseai.tracker.data.database.PennyWiseDatabase
+ import com.pennywiseai.tracker.data.database.entity.currentNameFor
++import com.pennywiseai.tracker.data.database.dao.GoalDao
+ import com.pennywiseai.tracker.data.database.dao.TransactionDao
+ import com.pennywiseai.tracker.data.database.dao.TransactionSplitDao
+ import com.pennywiseai.tracker.data.database.entity.TransactionEntity
+@@ -29,7 +32,9 @@ open class TransactionRepository @Inject constructor(
+     private val transactionDao: TransactionDao,
+     private val transactionSplitDao: TransactionSplitDao,
+     private val userPreferencesRepository: UserPreferencesRepository,
+-    private val categoryDao: com.pennywiseai.tracker.data.database.dao.CategoryDao
++    private val categoryDao: com.pennywiseai.tracker.data.database.dao.CategoryDao,
++    private val goalDao: GoalDao,
++    private val database: PennyWiseDatabase,
+ ) {
+     suspend fun getWebhookChanges(start: LocalDateTime, end: LocalDateTime, currency: String, profileId: String) =
+         transactionDao.getWebhookChanges(start, end, currency, profileId)
+@@ -45,6 +50,10 @@ open class TransactionRepository @Inject constructor(
+     
+     open suspend fun getTransactionById(id: Long): TransactionEntity? = 
+         transactionDao.getTransactionById(id)
++
++    /** The transaction as stored, following every change (null once it's gone). */
++    fun observeTransactionById(id: Long): Flow<TransactionEntity?> =
++        transactionDao.observeTransactionById(id)
+     
+     fun getTransactionsBetweenDates(
+         startDate: LocalDateTime,
+@@ -142,8 +151,29 @@ open class TransactionRepository @Inject constructor(
+         }
+     }
+     
+-    suspend fun updateTransaction(transaction: TransactionEntity) = 
+-        transactionDao.updateTransaction(transaction.copy(updatedAt = LocalDateTime.now()))
++    /**
++     * Saves [transaction]. When its amount drops below what it has put toward
++     * goals, those shares are scaled down to fit in the same database
++     * transaction, so the new amount is never stored without them (#914).
++     */
++    suspend fun updateTransaction(transaction: TransactionEntity) {
++        database.withTransaction {
++            transactionDao.updateTransaction(transaction.copy(updatedAt = LocalDateTime.now()))
++            capGoalShares(transaction.id, transaction.amount)
++        }
++    }
++
++    /**
++     * Scales the goal shares of [transactionId] down in proportion so they add
++     * up to [amount] when they exceed it; no-op when they fit. The caller is
++     * inside a database transaction.
++     */
++    private suspend fun capGoalShares(transactionId: Long, amount: BigDecimal) {
++        val linked = goalDao.getContributionsForTransaction(transactionId)
++        if (linked.isEmpty()) return
++        val changed = GoalRules.capContributions(linked, amount, LocalDateTime.now())
++        if (changed.isNotEmpty()) goalDao.updateContributions(changed)
++    }
+     
+     open suspend fun deleteTransaction(transaction: TransactionEntity, hardDelete: Boolean = false) {
+         if (hardDelete) {
+@@ -223,8 +253,16 @@ open class TransactionRepository @Inject constructor(
+      * @return whether the row was repaired.
+      */
+     suspend fun correctParsedAmount(stored: TransactionEntity, fresh: TransactionEntity): Boolean =
+-        // The split and loan guards live in the UPDATE itself, so they see the row
+-        // as it is at write time, not as it was when [stored] was read.
++        database.withTransaction {
++            val repaired = repairParsedAmount(stored, fresh)
++            // A lowered amount takes its goal shares down with it (#914).
++            if (repaired) capGoalShares(stored.id, fresh.amount)
++            repaired
++        }
++
++    // The split, loan and goal guards live in the UPDATE itself, so they see the
++    // row as it is at write time, not as it was when [stored] was read.
++    private suspend fun repairParsedAmount(stored: TransactionEntity, fresh: TransactionEntity): Boolean =
+         transactionDao.repairParsedAmount(
+             id = stored.id,
+             amount = fresh.amount,
+@@ -234,6 +272,41 @@ open class TransactionRepository @Inject constructor(
+             expectedCurrency = stored.currency
+         ) > 0
+ 
++    /**
++     * End-of-scan duplicate cleanup, all in one database transaction: repairs
++     * [kept] from [repairFrom] when given (same rules as [correctParsedAmount]),
++     * moves each duplicate's goal contributions to [kept] and soft-deletes the
++     * duplicates. Contributions whose share is in the kept row's currency are
++     * linked to it; others stay in their goals, unlinked. The kept row's shares
++     * (its own and the moved ones) are then scaled to fit its amount.
++     */
++    suspend fun mergeDuplicatesInto(
++        kept: TransactionEntity,
++        duplicateIds: List<Long>,
++        repairFrom: TransactionEntity? = null
++    ) {
++        database.withTransaction {
++            if (repairFrom != null) repairParsedAmount(kept, repairFrom)
++            val keptNow = transactionDao.getTransactionById(kept.id) ?: kept
++            val now = LocalDateTime.now()
++            duplicateIds.filter { it != keptNow.id }.forEach { duplicateId ->
++                val duplicate = transactionDao.getTransactionById(duplicateId)
++                val linked = goalDao.getContributionsForTransaction(duplicateId)
++                if (duplicate != null && linked.isNotEmpty()) {
++                    val sameCurrency = duplicate.currency.equals(keptNow.currency, ignoreCase = true)
++                    goalDao.updateContributions(
++                        linked.map { c ->
++                            if (sameCurrency) c.copy(transactionId = keptNow.id, updatedAt = now)
++                            else c.copy(transactionId = null, updatedAt = now)
++                        }
++                    )
++                }
++                transactionDao.softDeleteTransaction(duplicateId)
++            }
++            capGoalShares(keptNow.id, keptNow.amount)
++        }
++    }
++
+     /**
+      * The subset of [hashes] already present. Chunked under SQLite's 999
+      * bind-variable limit (Room does not auto-chunk `IN (:list)`), so a large
+@@ -291,6 +364,12 @@ open class TransactionRepository @Inject constructor(
+         return TransactionDeduplication.duplicateIdsToDelete(candidates)
+     }
+ 
++    /** Like [findGPayDuplicateIdsForCleanup], each duplicate's id paired with the kept row's id. */
++    suspend fun findGPayDuplicatesForCleanup(): List<Pair<Long, Long>> {
++        val candidates = transactionDao.findPotentialDuplicatesByReference()
++        return TransactionDeduplication.duplicatesToDelete(candidates)
++    }
++
+     open suspend fun undoDeleteTransaction(transaction: TransactionEntity) {
+         transactionDao.updateTransaction(transaction.copy(isDeleted = false, updatedAt = LocalDateTime.now()))
+     }
+diff --git a/app/src/main/java/com/pennywiseai/tracker/navigation/PennyWiseNavHost.kt b/app/src/main/java/com/pennywiseai/tracker/navigation/PennyWiseNavHost.kt
+index b55dc6cfb5809e845fbbfb1d368f30ee81da865e..fe7530dbc03cfecfc102cd6005eec8c641d7905a 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/navigation/PennyWiseNavHost.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/navigation/PennyWiseNavHost.kt
+@@ -183,6 +183,12 @@ fun PennyWiseNavHost(
+                         navController.navigate(AddTransaction(sourceTransactionId = sourceId)) {
+                             launchSingleTop = true
+                         }
++                    },
++                    onNavigateToGoal = { goalId ->
++                        navController.navigate(GoalDetail(goalId)) { launchSingleTop = true }
++                    },
++                    onCreateGoal = {
++                        navController.navigate(GoalEdit()) { launchSingleTop = true }
+                     }
+                 )
+             }
+@@ -366,6 +372,9 @@ fun PennyWiseNavHost(
+             com.pennywiseai.tracker.presentation.goals.GoalDetailScreen(
+                 onNavigateBack = { navController.safePopBackStack() },
+                 onEdit = { goalId -> navController.navigate(GoalEdit(goalId)) { launchSingleTop = true } },
++                onOpenTransaction = { transactionId ->
++                    navController.navigate(TransactionDetail(transactionId)) { launchSingleTop = true }
++                },
+                 // Repeat for next year opens the new copy in place of this one.
+                 onOpenGoal = { goalId ->
+                     navController.navigate(GoalDetail(goalId)) {
+diff --git a/app/src/main/java/com/pennywiseai/tracker/presentation/goals/AddToGoalSheet.kt b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/AddToGoalSheet.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..cec25b5271b14ac38c0d4268ed7c9ce8bef69859
+--- /dev/null
++++ b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/AddToGoalSheet.kt
+@@ -0,0 +1,250 @@
++package com.pennywiseai.tracker.presentation.goals
++
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.imePadding
++import androidx.compose.foundation.layout.navigationBarsPadding
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.selection.selectable
++import androidx.compose.foundation.selection.selectableGroup
++import androidx.compose.foundation.text.KeyboardOptions
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.Add
++import androidx.compose.material.icons.filled.Close
++import androidx.compose.material.icons.filled.Savings
++import androidx.compose.material3.Button
++import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.Icon
++import androidx.compose.material3.IconButton
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.ModalBottomSheet
++import androidx.compose.material3.OutlinedTextField
++import androidx.compose.material3.RadioButton
++import androidx.compose.material3.Text
++import androidx.compose.material3.rememberModalBottomSheetState
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.Role
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.text.input.KeyboardType
++import com.pennywiseai.tracker.R
++import com.pennywiseai.tracker.ui.components.cards.GroupedList
++import com.pennywiseai.tracker.ui.components.cards.GroupedRow
++import com.pennywiseai.tracker.ui.components.cards.ListItemPosition
++import com.pennywiseai.tracker.ui.components.cards.RowLabels
++import com.pennywiseai.tracker.ui.theme.Dimensions
++import com.pennywiseai.tracker.ui.theme.PennyWiseText
++import com.pennywiseai.tracker.ui.theme.Spacing
++import com.pennywiseai.tracker.ui.theme.success
++import com.pennywiseai.tracker.utils.CurrencyFormatter
++
++/** Digits with at most one decimal point; the amount's own scale is kept. */
++private val panelAmountInput = Regex("^\\d*\\.?\\d*$")
++
++/**
++ * The "Add to goal" panel on Transaction details (#914): pick a goal that
++ * isn't archived, then the share of the transaction (filled in with what's
++ * left of it) and, for a goal in another currency, the amount added to the goal.
++ */
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++fun AddToGoalSheet(
++    state: AddToGoalPanelState,
++    onDismiss: () -> Unit,
++    onPickGoal: (Long) -> Unit,
++    onShareChange: (String) -> Unit,
++    onGoalAmountChange: (String) -> Unit,
++    onSave: () -> Unit,
++    onCreateGoal: () -> Unit,
++) {
++    ModalBottomSheet(
++        onDismissRequest = onDismiss,
++        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
++    ) {
++        Column(
++            Modifier
++                .fillMaxWidth()
++                .verticalScroll(rememberScrollState())
++                .padding(horizontal = Dimensions.Padding.content)
++                .padding(bottom = Spacing.lg)
++                .navigationBarsPadding()
++                .imePadding(),
++            verticalArrangement = Arrangement.spacedBy(Spacing.md),
++        ) {
++            Text(
++                stringResource(R.string.goal_link_add_to_goal),
++                style = MaterialTheme.typography.titleMedium,
++                fontWeight = FontWeight.SemiBold,
++            )
++            when {
++                !state.goalsLoaded -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
++                    CircularProgressIndicator()
++                }
++                state.goals.isEmpty() -> {
++                    Text(
++                        stringResource(R.string.goal_link_no_goals),
++                        style = MaterialTheme.typography.bodyMedium,
++                        color = MaterialTheme.colorScheme.onSurfaceVariant,
++                    )
++                    Button(onClick = onCreateGoal) {
++                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.padding(end = Spacing.xs))
++                        Text(stringResource(R.string.goal_link_create_goal))
++                    }
++                }
++                else -> {
++                    GoalChoices(state, onPickGoal)
++                    if (state.picked != null) AmountFields(state, onShareChange, onGoalAmountChange)
++                    if (state.failed) {
++                        Text(
++                            stringResource(R.string.goal_money_error_failed),
++                            color = MaterialTheme.colorScheme.error,
++                            style = MaterialTheme.typography.bodyMedium,
++                        )
++                    }
++                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
++                        Button(onClick = onSave, enabled = state.canSave) {
++                            Text(stringResource(R.string.goal_link_save))
++                        }
++                    }
++                }
++            }
++        }
++    }
++}
++
++@Composable
++private fun GoalChoices(state: AddToGoalPanelState, onPickGoal: (Long) -> Unit) {
++    Column(Modifier.fillMaxWidth().selectableGroup()) {
++        Text(
++            stringResource(R.string.goal_link_pick_goal),
++            style = MaterialTheme.typography.labelMedium,
++            color = MaterialTheme.colorScheme.onSurfaceVariant,
++            modifier = Modifier.padding(bottom = Spacing.xs),
++        )
++        state.goals.forEach { goal ->
++            val selected = goal.id == state.picked?.id
++            Row(
++                Modifier
++                    .fillMaxWidth()
++                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onPickGoal(goal.id) })
++                    .padding(vertical = Spacing.xs),
++                verticalAlignment = Alignment.CenterVertically,
++                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
++            ) {
++                RadioButton(selected = selected, onClick = null)
++                Text(goal.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
++                Text(
++                    goal.currency,
++                    style = MaterialTheme.typography.bodySmall,
++                    color = MaterialTheme.colorScheme.onSurfaceVariant,
++                )
++            }
++        }
++    }
++}
++
++@Composable
++private fun AmountFields(
++    state: AddToGoalPanelState,
++    onShareChange: (String) -> Unit,
++    onGoalAmountChange: (String) -> Unit,
++) {
++    val picked = state.picked ?: return
++    val leftMessage = state.left?.takeIf { state.overLeft }?.let {
++        stringResource(R.string.goal_link_left_only, CurrencyFormatter.formatCurrency(it, state.transactionCurrency))
++    }
++    OutlinedTextField(
++        value = state.share,
++        onValueChange = { if (it.matches(panelAmountInput)) onShareChange(it) },
++        label = {
++            Text(
++                if (state.crossCurrency) stringResource(R.string.goal_link_share, state.transactionCurrency)
++                else stringResource(R.string.goal_link_amount)
++            )
++        },
++        singleLine = true,
++        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
++        isError = leftMessage != null,
++        supportingText = leftMessage?.let { { Text(it) } },
++        modifier = Modifier.fillMaxWidth(),
++    )
++    if (state.crossCurrency) {
++        if (state.rate == PanelRate.None) {
++            Text(
++                stringResource(R.string.goal_money_no_rate, state.transactionCurrency, picked.currency),
++                style = MaterialTheme.typography.bodyMedium,
++                color = MaterialTheme.colorScheme.onSurfaceVariant,
++            )
++        }
++        OutlinedTextField(
++            value = state.goalAmount,
++            onValueChange = { if (it.matches(panelAmountInput)) onGoalAmountChange(it) },
++            label = { Text(stringResource(R.string.goal_link_goal_amount, picked.currency)) },
++            singleLine = true,
++            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
++            modifier = Modifier.fillMaxWidth(),
++        )
++    }
++}
++
++/**
++ * Transaction details' "Toward goals" section: one row per contribution, the
++ * goal's name and the amount added to it. Tapping a row opens the goal; the
++ * trailing button removes that contribution.
++ */
++@Composable
++fun TowardGoalsSection(
++    rows: List<TowardGoalRow>,
++    onOpenGoal: (Long) -> Unit,
++    onRemove: (TowardGoalRow) -> Unit,
++    modifier: Modifier = Modifier,
++) {
++    if (rows.isEmpty()) return
++    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
++        Text(
++            stringResource(R.string.goal_link_toward_goals),
++            style = MaterialTheme.typography.titleSmall,
++            fontWeight = FontWeight.SemiBold,
++        )
++        GroupedList {
++            rows.forEachIndexed { i, row ->
++                GroupedRow(position = ListItemPosition.from(i, rows.size), onClick = { onOpenGoal(row.goalId) }) {
++                    Icon(
++                        Icons.Default.Savings,
++                        contentDescription = null,
++                        modifier = Modifier.size(Dimensions.Icon.medium),
++                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
++                    )
++                    RowLabels(
++                        title = row.goalName,
++                        subtitle = row.share?.let {
++                            stringResource(R.string.goal_converted_from, CurrencyFormatter.formatCurrency(it, row.shareCurrency))
++                        },
++                    )
++                    Text(
++                        CurrencyFormatter.formatCurrency(row.amount, row.goalCurrency),
++                        style = PennyWiseText.amountRow,
++                        color = MaterialTheme.colorScheme.success,
++                    )
++                    IconButton(onClick = { onRemove(row) }) {
++                        Icon(
++                            Icons.Default.Close,
++                            contentDescription = stringResource(R.string.goal_link_remove, row.goalName),
++                            modifier = Modifier.size(Dimensions.Icon.small),
++                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
++                        )
++                    }
++                }
++            }
++        }
++    }
++}
+diff --git a/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalDetailScreen.kt b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalDetailScreen.kt
+index 76441e50c762d45434282011f18a7b210d267939..0f2e02d5296c2a4f7d436b9235c2503c758bba6b 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalDetailScreen.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalDetailScreen.kt
+@@ -91,6 +91,7 @@ fun GoalDetailScreen(
+     onNavigateBack: () -> Unit,
+     onEdit: (Long) -> Unit,
+     onOpenGoal: (Long) -> Unit,
++    onOpenTransaction: (Long) -> Unit = {},
+     viewModel: GoalDetailViewModel = hiltViewModel(),
+ ) {
+     val state by viewModel.state.collectAsStateWithLifecycle()
+@@ -103,6 +104,7 @@ fun GoalDetailScreen(
+     LaunchedEffect(sheet.done) { if (sheet.done) { mode = null; viewModel.resetSheet() } }
+ 
+     val detail = (state as? GoalDetailState.Loaded)?.detail
++    val transactionTitles = (state as? GoalDetailState.Loaded)?.transactionTitles.orEmpty()
+     val progress = detail?.progress
+     fun open(m: MoneySheetMode) { viewModel.resetSheet(); mode = m }
+ 
+@@ -131,10 +133,12 @@ fun GoalDetailScreen(
+         }
+         GoalDetailContent(
+             detail = detail,
++            transactionTitles = transactionTitles,
+             padding = padding,
+             onAdd = { open(MoneySheetMode.Add) },
+             onTakeOut = { open(MoneySheetMode.TakeOut) },
+-            onContribution = { open(MoneySheetMode.Edit(it)) },
++            // An entry from a transaction opens that transaction; typed ones the edit sheet.
++            onContribution = { c -> c.transactionId?.let(onOpenTransaction) ?: open(MoneySheetMode.Edit(c)) },
+         )
+     }
+ 
+@@ -220,6 +224,7 @@ private fun GoalOverflowMenu(
+ @Composable
+ private fun GoalDetailContent(
+     detail: GoalDetail,
++    transactionTitles: Map<Long, String>,
+     padding: PaddingValues,
+     onAdd: () -> Unit,
+     onTakeOut: () -> Unit,
+@@ -324,7 +329,10 @@ private fun GoalDetailContent(
+             item {
+                 val total = rows.size + if (hasAlreadySaved) 1 else 0
+                 GroupedList {
+-                    rows.forEachIndexed { i, c -> ContributionRow(c, currency, ListItemPosition.from(i, total)) { onContribution(c) } }
++                    rows.forEachIndexed { i, c ->
++                        val title = c.transactionId?.let { transactionTitles[it] }
++                        ContributionRow(c, currency, title, ListItemPosition.from(i, total)) { onContribution(c) }
++                    }
+                     if (hasAlreadySaved) {
+                         GroupedRow(position = ListItemPosition.from(total - 1, total)) {
+                             RowLabels(
+@@ -352,7 +360,13 @@ private fun StatTile(label: String, value: String, modifier: Modifier = Modifier
+ }
+ 
+ @Composable
+-private fun ContributionRow(c: GoalContributionEntity, currency: String, position: ListItemPosition, onClick: () -> Unit) {
++private fun ContributionRow(
++    c: GoalContributionEntity,
++    currency: String,
++    transactionTitle: String?,
++    position: ListItemPosition,
++    onClick: () -> Unit,
++) {
+     val withdrawal = c.amount.signum() < 0
+     val subtitle = buildList {
+         add(c.date.format(goalDateFormat))
+@@ -363,7 +377,8 @@ private fun ContributionRow(c: GoalContributionEntity, currency: String, positio
+     }.joinToString(" · ")
+     GroupedRow(position = position, onClick = onClick) {
+         RowLabels(
+-            title = stringResource(if (withdrawal) R.string.goal_withdrawal else R.string.goal_contribution),
++            // An entry from a transaction is titled with its current merchant name.
++            title = transactionTitle ?: stringResource(if (withdrawal) R.string.goal_withdrawal else R.string.goal_contribution),
+             subtitle = subtitle,
+         )
+         Text(
+diff --git a/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalDetailViewModel.kt b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalDetailViewModel.kt
+index 97817fc24ac07069e09a7862c146d511330f29e5..831f9478d6cfd04dce9d41463474958901b2a737 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalDetailViewModel.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalDetailViewModel.kt
+@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.SharingStarted
+ import kotlinx.coroutines.flow.StateFlow
+ import kotlinx.coroutines.flow.asStateFlow
+-import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.stateIn
+ import kotlinx.coroutines.launch
+ import java.math.BigDecimal
+@@ -23,7 +23,8 @@ import javax.inject.Inject
+ /** Loading → Loaded(detail) or Gone (deleted, or a stale id). */
+ sealed interface GoalDetailState {
+     data object Loading : GoalDetailState
+-    data class Loaded(val detail: GoalDetail) : GoalDetailState
++    /** [transactionTitles]: linked transaction id → its current merchant name. */
++    data class Loaded(val detail: GoalDetail, val transactionTitles: Map<Long, String> = emptyMap()) : GoalDetailState
+     data object Gone : GoalDetailState
+ }
+ 
+@@ -40,8 +41,10 @@ class GoalDetailViewModel @Inject constructor(
+ 
+     private val goalId: Long = savedStateHandle.get<Long>("goalId") ?: -1L
+ 
+-    val state: StateFlow<GoalDetailState> = goalRepository.observeGoalDetail(goalId)
+-        .map { detail -> detail?.let { GoalDetailState.Loaded(it) } ?: GoalDetailState.Gone }
++    val state: StateFlow<GoalDetailState> = combine(
++        goalRepository.observeGoalDetail(goalId),
++        goalRepository.observeLinkedTransactionTitles(goalId),
++    ) { detail, titles -> detail?.let { GoalDetailState.Loaded(it, titles) } ?: GoalDetailState.Gone }
+         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GoalDetailState.Loading)
+ 
+     private val _sheet = MutableStateFlow(MoneySheetState())
+diff --git a/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalEditViewModel.kt b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalEditViewModel.kt
+index 95fe3daaecc0511150d189bf9c5c62461bb6c19e..e94f707eea21ef19c7d865227e0043acef1738e0 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalEditViewModel.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/GoalEditViewModel.kt
+@@ -24,6 +24,12 @@ data class GoalEditUiState(
+     /** The stored goal when editing; null when creating. */
+     val original: GoalEntity? = null,
+     val contributions: List<GoalContributionEntity> = emptyList(),
++    /**
++     * Whether the goal holds any contribution, counted or not: one from a
++     * deleted transaction doesn't count toward Saved but comes back with Undo,
++     * in the goal's currency.
++     */
++    val holdsContributions: Boolean = false,
+     /** Errors only show after the first save attempt, so an empty form isn't red. */
+     val showErrors: Boolean = false,
+     val isSaving: Boolean = false,
+@@ -32,11 +38,12 @@ data class GoalEditUiState(
+ ) {
+     val isEditing: Boolean get() = original != null
+     /**
+-     * Currency is locked once the goal holds any money — contributions or an
+-     * Already saved amount — or ₹5,000 would silently become $5,000. The
++     * Currency is locked once the goal holds any money — contributions (also
++     * ones not counted right now) or an Already saved amount — or ₹5,000 would silently become $5,000. The
+      * repository enforces it too.
+      */
+-    val currencyLocked: Boolean get() = contributions.isNotEmpty() || (original?.alreadySaved?.signum() ?: 0) > 0
++    val currencyLocked: Boolean get() =
++        contributions.isNotEmpty() || holdsContributions || (original?.alreadySaved?.signum() ?: 0) > 0
+ }
+ 
+ @HiltViewModel
+@@ -61,6 +68,7 @@ class GoalEditViewModel @Inject constructor(
+                     form = GoalForm.from(detail.progress.goal),
+                     original = detail.progress.goal,
+                     contributions = detail.contributions,
++                    holdsContributions = goalRepository.holdsContributions(goalId),
+                 )
+             } else {
+                 GoalEditUiState(
+diff --git a/app/src/main/java/com/pennywiseai/tracker/presentation/goals/TransactionGoalsViewModel.kt b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/TransactionGoalsViewModel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3a76e00845383701653c4b62e489b40cbb937db4
+--- /dev/null
++++ b/app/src/main/java/com/pennywiseai/tracker/presentation/goals/TransactionGoalsViewModel.kt
+@@ -0,0 +1,338 @@
++package com.pennywiseai.tracker.presentation.goals
++
++import androidx.lifecycle.SavedStateHandle
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.viewModelScope
++import com.pennywiseai.tracker.billing.EntitlementGate
++import com.pennywiseai.tracker.data.currency.CurrencyConversionService
++import com.pennywiseai.tracker.data.database.entity.GoalContributionEntity
++import com.pennywiseai.tracker.data.database.entity.GoalEntity
++import com.pennywiseai.tracker.data.database.entity.TransactionEntity
++import com.pennywiseai.tracker.data.repository.GoalProgress
++import com.pennywiseai.tracker.data.repository.GoalRepository
++import com.pennywiseai.tracker.data.repository.GoalRules
++import com.pennywiseai.tracker.data.repository.TransactionRepository
++import dagger.hilt.android.lifecycle.HiltViewModel
++import kotlinx.coroutines.ExperimentalCoroutinesApi
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.flow.flatMapLatest
++import kotlinx.coroutines.flow.flowOf
++import kotlinx.coroutines.flow.stateIn
++import kotlinx.coroutines.launch
++import java.math.BigDecimal
++import java.math.RoundingMode
++import javax.inject.Inject
++
++/** One contribution of the transaction, shown in its "Toward goals" section. */
++data class TowardGoalRow(
++    val contributionId: Long,
++    val goalId: Long,
++    val goalName: String,
++    val goalCurrency: String,
++    /** Added to the goal, in [goalCurrency]. */
++    val amount: BigDecimal,
++    /** The share of the transaction, in its currency; only when that differs from [goalCurrency]. */
++    val share: BigDecimal?,
++    val shareCurrency: String,
++)
++
++/** A goal the transaction can be put toward. */
++data class GoalOption(val id: Long, val name: String, val currency: String)
++
++/** Exchange rate from the transaction's currency to the picked goal's. */
++sealed interface PanelRate {
++    data object NotNeeded : PanelRate
++    data object Loading : PanelRate
++    data object None : PanelRate
++    data class Known(val rate: BigDecimal) : PanelRate
++}
++
++/** The "Add to goal" panel as shown. Amounts are the typed text. */
++data class AddToGoalPanelState(
++    val open: Boolean = false,
++    val goalsLoaded: Boolean = false,
++    /** Every goal that isn't archived. */
++    val goals: List<GoalOption> = emptyList(),
++    val picked: GoalOption? = null,
++    val transactionCurrency: String = "",
++    /** The share of the transaction, in its currency. */
++    val share: String = "",
++    /** The amount added to the goal, in its currency (only asked when the currencies differ). */
++    val goalAmount: String = "",
++    /** What's left of the transaction for goals, from the data as it is now; null while loading. */
++    val left: BigDecimal? = null,
++    val rate: PanelRate = PanelRate.NotNeeded,
++    val saving: Boolean = false,
++    val failed: Boolean = false,
++) {
++    val crossCurrency: Boolean get() = picked != null && !picked.currency.equals(transactionCurrency, ignoreCase = true)
++    val shareAmount: BigDecimal? get() = share.toBigDecimalOrNull()
++    val goalAmountValue: BigDecimal? get() = goalAmount.toBigDecimalOrNull()
++
++    /** The share is more than what's left: "Only X of this transaction is left for goals". */
++    val overLeft: Boolean get() {
++        val s = shareAmount ?: return false
++        val l = left ?: return false
++        return picked != null && s.signum() > 0 && s > l
++    }
++
++    val canSave: Boolean get() {
++        if (picked == null || saving) return false
++        val l = left ?: return false
++        val s = shareAmount ?: return false
++        if (l.signum() <= 0 || s.signum() <= 0 || s > l) return false
++        if (crossCurrency) {
++            val g = goalAmountValue ?: return false
++            if (g.signum() <= 0) return false
++        }
++        return true
++    }
++}
++
++/**
++ * Transaction details' goal links (#914): its "Toward goals" rows and the
++ * "Add to goal" panel. The panel's state (open, picked goal, typed amounts)
++ * lives in [SavedStateHandle] so it survives recreation and process death;
++ * what's left of the transaction is always worked out from the data as it is.
++ */
++@OptIn(ExperimentalCoroutinesApi::class)
++@HiltViewModel
++class TransactionGoalsViewModel @Inject constructor(
++    private val goalRepository: GoalRepository,
++    private val transactionRepository: TransactionRepository,
++    private val conversionService: CurrencyConversionService,
++    private val entitlementGate: EntitlementGate,
++    private val savedStateHandle: SavedStateHandle,
++) : ViewModel() {
++
++    private val transactionId = MutableStateFlow(
++        savedStateHandle.get<Long>(KEY_TRANSACTION) ?: savedStateHandle.get<Long>("transactionId")
++    )
++
++    private val open = savedStateHandle.getStateFlow(KEY_OPEN, false)
++    private val pickedGoalId = savedStateHandle.getStateFlow(KEY_GOAL, NO_GOAL)
++    private val share = savedStateHandle.getStateFlow(KEY_SHARE, "")
++    private val goalAmount = savedStateHandle.getStateFlow(KEY_GOAL_AMOUNT, "")
++    private val rate = MutableStateFlow<PanelRate>(PanelRate.NotNeeded)
++    private val saving = MutableStateFlow(false)
++    private val failed = MutableStateFlow(false)
++
++    private val transaction = transactionId.flatMapLatest { id ->
++        if (id == null) flowOf(null) else transactionRepository.observeTransactionById(id)
++    }
++
++    private val linked = transactionId.flatMapLatest { id ->
++        if (id == null) flowOf(emptyList()) else goalRepository.observeContributionsForTransaction(id)
++    }
++
++    private val goals: StateFlow<List<GoalProgress>?> =
++        goalRepository.observeGoals().stateIn(viewModelScope, SharingStarted.Eagerly, null)
++
++    /** One row per contribution of this transaction, in any goal (archived included). */
++    val towardGoals: StateFlow<List<TowardGoalRow>> = combine(transaction, linked, goals) { tx, contributions, all ->
++        if (tx == null || all == null) return@combine emptyList()
++        val byId = all.associateBy { it.goal.id }
++        contributions.sortedBy { it.id }.mapNotNull { c ->
++            val goal = byId[c.goalId]?.goal ?: return@mapNotNull null
++            c.toRow(goal, tx)
++        }
++    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
++
++    private data class PanelInputs(
++        val open: Boolean,
++        val pickedId: Long,
++        val share: String,
++        val goalAmount: String,
++        val rate: PanelRate,
++    )
++
++    private val inputs = combine(open, pickedGoalId, share, goalAmount, rate) { o, p, s, g, r -> PanelInputs(o, p, s, g, r) }
++    private val progress = combine(saving, failed) { s, f -> s to f }
++
++    val panel: StateFlow<AddToGoalPanelState> =
++        combine(inputs, transaction, linked, goals, progress) { input, tx, contributions, all, (isSaving, hasFailed) ->
++            val options = all.orEmpty()
++                .let(GoalRules::orderForDisplay)
++                .map { GoalOption(it.goal.id, it.goal.name, it.goal.currency) }
++            val picked = all?.firstOrNull { it.goal.id == input.pickedId }?.goal
++                ?.let { GoalOption(it.id, it.name, it.currency) }
++            AddToGoalPanelState(
++                open = input.open,
++                goalsLoaded = all != null,
++                goals = options,
++                picked = picked,
++                transactionCurrency = tx?.currency.orEmpty(),
++                share = input.share,
++                goalAmount = input.goalAmount,
++                left = tx?.let { GoalRules.unallocated(it.amount, contributions) },
++                rate = input.rate,
++                saving = isSaving,
++                failed = hasFailed,
++            )
++        }.stateIn(viewModelScope, SharingStarted.Eagerly, AddToGoalPanelState())
++
++    init {
++        // After recreation with a goal in another currency picked, look the
++        // rate up again; the typed amounts are kept as they are.
++        if (open.value && pickedGoalId.value != NO_GOAL) {
++            viewModelScope.launch { loadRate(pickedGoalId.value, prefill = false) }
++        }
++    }
++
++    fun bind(id: Long) {
++        if (transactionId.value == id) return
++        if (transactionId.value != null) closePanel()
++        transactionId.value = id
++        savedStateHandle[KEY_TRANSACTION] = id
++    }
++
++    fun openPanel() {
++        resetPanel()
++        savedStateHandle[KEY_OPEN] = true
++    }
++
++    fun closePanel() {
++        resetPanel()
++        savedStateHandle[KEY_OPEN] = false
++    }
++
++    private fun resetPanel() {
++        savedStateHandle[KEY_GOAL] = NO_GOAL
++        savedStateHandle[KEY_SHARE] = ""
++        savedStateHandle[KEY_GOAL_AMOUNT] = ""
++        savedStateHandle[KEY_GOAL_AMOUNT_TYPED] = false
++        rate.value = PanelRate.NotNeeded
++        failed.value = false
++    }
++
++    /** Picks [goalId] and fills in what's left of the transaction (converted for a goal in another currency). */
++    fun pickGoal(goalId: Long) {
++        val id = transactionId.value ?: return
++        savedStateHandle[KEY_GOAL] = goalId
++        savedStateHandle[KEY_GOAL_AMOUNT] = ""
++        savedStateHandle[KEY_GOAL_AMOUNT_TYPED] = false
++        failed.value = false
++        viewModelScope.launch {
++            val left = runCatching { goalRepository.unallocatedAmount(id) }.getOrNull() ?: return@launch
++            if (pickedGoalId.value != goalId) return@launch
++            savedStateHandle[KEY_SHARE] = left.plain()
++            loadRate(goalId, prefill = true)
++        }
++    }
++
++    private suspend fun loadRate(goalId: Long, prefill: Boolean) {
++        val tx = transactionId.value?.let { transactionRepository.getTransactionById(it) } ?: return
++        val goal = goalEntity(goalId) ?: return
++        if (goal.currency.equals(tx.currency, ignoreCase = true)) {
++            rate.value = PanelRate.NotNeeded
++            return
++        }
++        rate.value = PanelRate.Loading
++        val found = runCatching { conversionService.getExchangeRate(tx.currency, goal.currency) }.getOrNull()
++        if (pickedGoalId.value != goalId) return
++        rate.value = found?.let { PanelRate.Known(it) } ?: PanelRate.None
++        if (prefill && found != null && savedStateHandle.get<Boolean>(KEY_GOAL_AMOUNT_TYPED) != true) {
++            savedStateHandle[KEY_GOAL_AMOUNT] = share.value.toBigDecimalOrNull()?.let { convert(it, found) }.orEmpty()
++        }
++    }
++
++    fun updateShare(text: String) {
++        savedStateHandle[KEY_SHARE] = text
++        failed.value = false
++        // Until the goal amount is typed by hand it follows the share at the rate.
++        val known = rate.value as? PanelRate.Known ?: return
++        if (savedStateHandle.get<Boolean>(KEY_GOAL_AMOUNT_TYPED) == true) return
++        savedStateHandle[KEY_GOAL_AMOUNT] = text.toBigDecimalOrNull()?.let { convert(it, known.rate) }.orEmpty()
++    }
++
++    fun updateGoalAmount(text: String) {
++        savedStateHandle[KEY_GOAL_AMOUNT] = text
++        savedStateHandle[KEY_GOAL_AMOUNT_TYPED] = true
++        failed.value = false
++    }
++
++    /** Adds the contribution, linked to the transaction and dated on its date, then closes the panel. */
++    fun save() {
++        // Judged from the typed values and the data as they are now, not from
++        // the last [panel] snapshot, which may lag a keystroke behind.
++        if (saving.value) return
++        val goalId = pickedGoalId.value.takeIf { it != NO_GOAL } ?: return
++        val txId = transactionId.value ?: return
++        val typedShare = share.value.toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return
++        val typedGoalAmount = goalAmount.value.toBigDecimalOrNull()
++        saving.value = true
++        viewModelScope.launch {
++            val result = runCatching {
++                val tx = checkNotNull(transactionRepository.getTransactionById(txId))
++                val goal = checkNotNull(goalEntity(goalId))
++                val left = goalRepository.unallocatedAmount(txId)
++                val amount = if (goal.currency.equals(tx.currency, ignoreCase = true)) typedShare
++                else typedGoalAmount?.takeIf { it.signum() > 0 }
++                // Not saveable (more than is left, or no goal amount): nothing to add.
++                if (amount == null || left.signum() <= 0 || typedShare > left) return@runCatching false
++                goalRepository.addContribution(
++                    goalId = goal.id,
++                    amount = amount,
++                    date = tx.dateTime.toLocalDate(),
++                    originalAmount = typedShare,
++                    originalCurrency = tx.currency,
++                    transactionId = tx.id,
++                )
++                true
++            }
++            saving.value = false
++            when (result.getOrNull()) {
++                true -> closePanel()
++                false -> Unit
++                null -> failed.value = true
++            }
++        }
++    }
++
++    fun removeContribution(contributionId: Long) {
++        viewModelScope.launch { goalRepository.deleteContribution(contributionId) }
++    }
++
++    /** "Create goal": runs [onAllowed] when a new goal may be created (as "New goal" does), else [onBlocked]. */
++    fun requestCreateGoal(onAllowed: () -> Unit, onBlocked: () -> Unit) {
++        viewModelScope.launch {
++            if (goalRepository.canCreateGoal(entitlementGate.isProEntitled.value)) onAllowed() else onBlocked()
++        }
++    }
++
++    private suspend fun goalEntity(goalId: Long): GoalEntity? =
++        (goals.value ?: goalRepository.observeGoals().first()).firstOrNull { it.goal.id == goalId }?.goal
++
++    private fun convert(amount: BigDecimal, rate: BigDecimal): String =
++        amount.multiply(rate).setScale(2, RoundingMode.HALF_UP).toPlainString()
++
++    private fun BigDecimal.plain(): String =
++        if (signum() == 0) "0" else stripTrailingZeros().toPlainString()
++
++    private fun GoalContributionEntity.toRow(goal: GoalEntity, tx: TransactionEntity): TowardGoalRow {
++        val foreign = !goal.currency.equals(tx.currency, ignoreCase = true)
++        return TowardGoalRow(
++            contributionId = id,
++            goalId = goal.id,
++            goalName = goal.name,
++            goalCurrency = goal.currency,
++            amount = amount.abs(),
++            share = if (foreign) GoalRules.allocation(this) else null,
++            shareCurrency = originalCurrency ?: tx.currency,
++        )
++    }
++
++    private companion object {
++        const val NO_GOAL = -1L
++        const val KEY_TRANSACTION = "goalLink.transactionId"
++        const val KEY_OPEN = "goalLink.open"
++        const val KEY_GOAL = "goalLink.goalId"
++        const val KEY_SHARE = "goalLink.share"
++        const val KEY_GOAL_AMOUNT = "goalLink.goalAmount"
++        const val KEY_GOAL_AMOUNT_TYPED = "goalLink.goalAmountTyped"
++    }
++}
+diff --git a/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionDetailScreen.kt b/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionDetailScreen.kt
+index 74f927c29d4447d24f468b7030509fb97019cfc1..7ed029453a3379cec6542bf6e88eb8b2d8afa738 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionDetailScreen.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionDetailScreen.kt
+@@ -41,6 +41,12 @@ import androidx.compose.material.icons.filled.*
+ import androidx.compose.material.icons.outlined.FolderOpen
+ import androidx.compose.material3.*
+ import androidx.compose.runtime.*
++import androidx.compose.runtime.saveable.rememberSaveable
++import com.pennywiseai.tracker.presentation.goals.AddToGoalSheet
++import com.pennywiseai.tracker.presentation.goals.TowardGoalRow
++import com.pennywiseai.tracker.presentation.goals.TowardGoalsSection
++import com.pennywiseai.tracker.presentation.goals.TransactionGoalsViewModel
++import com.pennywiseai.tracker.presentation.paywall.UpgradeSheet
+ import androidx.compose.ui.Alignment
+ import androidx.compose.ui.Modifier
+ import androidx.compose.ui.graphics.Color
+@@ -120,7 +126,10 @@ fun TransactionDetailScreen(
+     onNavigateBack: () -> Unit,
+     onNavigateToLoanDetail: (Long) -> Unit = {},
+     onDuplicateTransaction: (Long) -> Unit = {},
+-    viewModel: TransactionDetailViewModel = hiltViewModel()
++    onNavigateToGoal: (Long) -> Unit = {},
++    onCreateGoal: () -> Unit = {},
++    viewModel: TransactionDetailViewModel = hiltViewModel(),
++    goalsViewModel: TransactionGoalsViewModel = hiltViewModel()
+ ) {
+     val transaction by viewModel.transaction.collectAsStateWithLifecycle()
+     val isEditMode by viewModel.isEditMode.collectAsStateWithLifecycle()
+@@ -160,6 +169,12 @@ fun TransactionDetailScreen(
+     val availableGroups by viewModel.availableGroups.collectAsStateWithLifecycle()
+     val showGroupSheet by viewModel.showGroupSheet.collectAsStateWithLifecycle()
+ 
++    // Goal links (#914): the "Toward goals" rows and the "Add to goal" panel
++    LaunchedEffect(transactionId) { goalsViewModel.bind(transactionId) }
++    val towardGoals by goalsViewModel.towardGoals.collectAsStateWithLifecycle()
++    val goalPanel by goalsViewModel.panel.collectAsStateWithLifecycle()
++    var showGoalUpgrade by rememberSaveable { mutableStateOf(false) }
++
+     val snackbarHostState = remember { SnackbarHostState() }
+     val scope = rememberCoroutineScope()
+     
+@@ -261,6 +276,16 @@ fun TransactionDetailScreen(
+                                         viewModel.showGroupSheet()
+                                     }
+                                 )
++                                DropdownMenuItem(
++                                    text = { Text(stringResource(R.string.goal_link_add_to_goal)) },
++                                    leadingIcon = {
++                                        Icon(Icons.Default.Savings, contentDescription = null)
++                                    },
++                                    onClick = {
++                                        showActionsMenu = false
++                                        goalsViewModel.openPanel()
++                                    }
++                                )
+                                 DropdownMenuItem(
+                                     text = { Text(stringResource(R.string.txn_detail_menu_duplicate)) },
+                                     leadingIcon = {
+@@ -344,6 +369,9 @@ fun TransactionDetailScreen(
+                 onNavigateToLoanDetail = onNavigateToLoanDetail,
+                 onUnmarkLoanClick = { showUnmarkLoanConfirm = true },
+                 accountProfileId = accountProfileId,
++                towardGoals = towardGoals,
++                onOpenGoal = onNavigateToGoal,
++                onRemoveFromGoal = { row -> goalsViewModel.removeContribution(row.contributionId) },
+                 hazeState = hazeState,
+                 modifier = Modifier.padding(paddingValues)
+             )
+@@ -397,6 +425,25 @@ fun TransactionDetailScreen(
+         )
+     }
+ 
++    // Add to goal panel (#914)
++    if (goalPanel.open) {
++        AddToGoalSheet(
++            state = goalPanel,
++            onDismiss = { goalsViewModel.closePanel() },
++            onPickGoal = goalsViewModel::pickGoal,
++            onShareChange = goalsViewModel::updateShare,
++            onGoalAmountChange = goalsViewModel::updateGoalAmount,
++            onSave = goalsViewModel::save,
++            onCreateGoal = {
++                goalsViewModel.requestCreateGoal(
++                    onAllowed = { goalsViewModel.closePanel(); onCreateGoal() },
++                    onBlocked = { goalsViewModel.closePanel(); showGoalUpgrade = true }
++                )
++            }
++        )
++    }
++    if (showGoalUpgrade) UpgradeSheet(onDismiss = { showGoalUpgrade = false })
++
+     // Mark as Loan Bottom Sheet
+     if (showMarkAsLoanSheet) {
+         val txType = transaction?.transactionType
+@@ -487,6 +534,9 @@ private fun TransactionDetailContent(
+     onNavigateToLoanDetail: (Long) -> Unit,
+     onUnmarkLoanClick: () -> Unit,
+     accountProfileId: Long?,
++    towardGoals: List<TowardGoalRow>,
++    onOpenGoal: (Long) -> Unit,
++    onRemoveFromGoal: (TowardGoalRow) -> Unit,
+     hazeState: HazeState,
+     modifier: Modifier = Modifier
+ ) {
+@@ -535,6 +585,15 @@ private fun TransactionDetailContent(
+                 onUnmarkLoanClick = onUnmarkLoanClick,
+                 accountProfileId = accountProfileId
+             )
++
++            if (towardGoals.isNotEmpty()) {
++                Spacer(modifier = Modifier.height(Spacing.md))
++                TowardGoalsSection(
++                    rows = towardGoals,
++                    onOpenGoal = onOpenGoal,
++                    onRemove = onRemoveFromGoal
++                )
++            }
+         }
+     }
+ }
+diff --git a/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionDetailViewModel.kt b/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionDetailViewModel.kt
+index 4147aa0848a4093cce716fec33cef27392b7b612..e8dbf05b537d374c03d77a8d0ee00855915b88c9 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionDetailViewModel.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionDetailViewModel.kt
+@@ -58,6 +58,7 @@ class TransactionDetailViewModel @Inject constructor(
+     private val categoryRepository: CategoryRepository,
+     private val accountBalanceRepository: AccountBalanceRepository,
+     private val loanRepository: LoanRepository,
++    private val goalRepository: com.pennywiseai.tracker.data.repository.GoalRepository,
+     private val budgetGroupRepository: BudgetGroupRepository,
+     private val transactionGroupRepository: TransactionGroupRepository,
+     private val tagRepository: TagRepository,
+@@ -872,6 +873,18 @@ class TransactionDetailViewModel @Inject constructor(
+         }
+ 
+         viewModelScope.launch {
++            // A goal share is counted in the transaction's currency, so a
++            // transaction put toward any goal (archived ones too) keeps its
++            // currency until it's removed from its goals (#914).
++            if (original != null) {
++                val storedCurrency = transactionRepository.getTransactionById(original.id)?.currency ?: original.currency
++                if (!toSave.currency.equals(storedCurrency, ignoreCase = true) &&
++                    goalRepository.hasContributionsForTransaction(original.id)
++                ) {
++                    _errorMessage.value = UiText.Res(R.string.txn_detail_error_goal_currency_locked)
++                    return@launch
++                }
++            }
+             _isSaving.value = true
+             try {
+                 // Handle receipt changes
+diff --git a/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionsViewModel.kt b/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionsViewModel.kt
+index 9f8257fd7cb79efb622bfa1137dd2a13d8fd8efb..dcaf17ec91b297772c8ce75d3d5c3097c13cb991 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionsViewModel.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/presentation/transactions/TransactionsViewModel.kt
+@@ -530,7 +530,9 @@ class TransactionsViewModel @Inject constructor(
+                 message = UiText.Plural(R.plurals.txn_list_bulk_deleted, snapshot.size),
+                 undo = {
+                     viewModelScope.launch {
+-                        restoreTransactionUseCase(snapshot)
++                        // The snapshot was taken before the delete; the restore
++                        // only acts on rows marked deleted, and re-reads each.
++                        restoreTransactionUseCase(snapshot.map { it.copy(isDeleted = true) })
+                         refreshWidgets()
+                     }
+                 }
+diff --git a/app/src/main/java/com/pennywiseai/tracker/worker/OptimizedSmsReaderWorker.kt b/app/src/main/java/com/pennywiseai/tracker/worker/OptimizedSmsReaderWorker.kt
+index d320ee020b8e6f329ed11f8c27cafb52fde9ba51..eaad8c60d31f9ad324608f9a5ad5189263df6568 100644
+--- a/app/src/main/java/com/pennywiseai/tracker/worker/OptimizedSmsReaderWorker.kt
++++ b/app/src/main/java/com/pennywiseai/tracker/worker/OptimizedSmsReaderWorker.kt
+@@ -1081,11 +1081,15 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
+                 // duplicate soft-deleted with its balance rows or rule
+                 // applications behind — once deleted it no longer shows up here.
+                 database.withTransaction {
+-                    if (TransactionDeduplication.isParseArtifact(keep, newest)) {
+-                        transactionRepository.correctParsedAmount(keep, newest)
+-                    }
+-                    group.filter { it.id != keep.id }.forEach { dup ->
+-                        transactionRepository.deleteTransactionById(dup.id)
++                    val duplicates = group.filter { it.id != keep.id }
++                    // Repairs the kept row, moves the duplicates' goal money to it
++                    // and soft-deletes them (#914).
++                    transactionRepository.mergeDuplicatesInto(
++                        kept = keep,
++                        duplicateIds = duplicates.map { it.id },
++                        repairFrom = newest.takeIf { TransactionDeduplication.isParseArtifact(keep, newest) }
++                    )
++                    duplicates.forEach { dup ->
+                         accountBalanceRepository.deleteBalancesForTransaction(dup.id)
+                         ruleRepository.deleteRuleApplicationsForTransaction(dup.id.toString())
+                         removed++
+@@ -1096,15 +1100,23 @@ class OptimizedSmsReaderWorker @AssistedInject constructor(
+     }
+ 
+     private suspend fun cleanupExistingGPayDuplicates(): Int {
+-        val duplicateIds = transactionRepository.findGPayDuplicateIdsForCleanup()
+-        duplicateIds.forEach { id ->
+-            transactionRepository.deleteTransactionById(id)
+-            accountBalanceRepository.deleteBalancesForTransaction(id)
+-            ruleRepository.deleteRuleApplicationsForTransaction(id.toString())
++        val duplicates = transactionRepository.findGPayDuplicatesForCleanup()
++        duplicates.forEach { (id, keptId) ->
++            database.withTransaction {
++                // The duplicate's goal money moves to the kept row before it goes (#914).
++                val kept = transactionRepository.getTransactionById(keptId)
++                if (kept != null) {
++                    transactionRepository.mergeDuplicatesInto(kept, listOf(id))
++                } else {
++                    transactionRepository.deleteTransactionById(id)
++                }
++                accountBalanceRepository.deleteBalancesForTransaction(id)
++                ruleRepository.deleteRuleApplicationsForTransaction(id.toString())
++            }
+         }
+ 
+         prunePhantomGPayAccounts()
+-        return duplicateIds.size
++        return duplicates.size
+     }
+ 
+     /**
+diff --git a/app/src/main/res/values/strings_goals.xml b/app/src/main/res/values/strings_goals.xml
+index e6e1257641c667160736df4a18287abe16ea017f..9f86886f08e42d86f55018d29332c00bbfbdf4a1 100644
+--- a/app/src/main/res/values/strings_goals.xml
++++ b/app/src/main/res/values/strings_goals.xml
+@@ -83,4 +83,17 @@
+     <string name="goal_edit_contribution">Edit contribution</string>
+     <string name="goal_edit_withdrawal">Edit withdrawal</string>
+     <string name="goal_contribution_delete">Delete</string>
++
++    <!-- Transactions toward goals: Add to goal panel, Toward goals section -->
++    <string name="goal_link_add_to_goal">Add to goal</string>
++    <string name="goal_link_pick_goal">Pick a goal</string>
++    <string name="goal_link_no_goals">You don\'t have a goal to add this to yet.</string>
++    <string name="goal_link_create_goal">Create goal</string>
++    <string name="goal_link_amount">Amount</string>
++    <string name="goal_link_share">From this transaction (%1$s)</string>
++    <string name="goal_link_goal_amount">Added to the goal (%1$s)</string>
++    <string name="goal_link_left_only">Only %1$s of this transaction is left for goals</string>
++    <string name="goal_link_save">Save</string>
++    <string name="goal_link_toward_goals">Toward goals</string>
++    <string name="goal_link_remove">Remove from %1$s</string>
+ </resources>
+diff --git a/app/src/main/res/values/strings_transactions.xml b/app/src/main/res/values/strings_transactions.xml
+index 1554bfdcb84610229e21755a1e3a0dec6791238c..ba1682e1f5ffef78f85d2ea01575fc69794c28be 100644
+--- a/app/src/main/res/values/strings_transactions.xml
++++ b/app/src/main/res/values/strings_transactions.xml
+@@ -44,6 +44,7 @@
+     <string name="txn_detail_error_amount_positive">Amount must be positive</string>
+     <string name="txn_detail_error_same_accounts">Source and destination accounts must be different</string>
+     <string name="txn_detail_error_loan_currency_locked">This transaction is part of a loan. Remove it from the loan before changing its currency.</string>
++    <string name="txn_detail_error_goal_currency_locked">This transaction is part of a goal. Remove it from its goals before changing its currency.</string>
+     <string name="txn_detail_error_tag_rule">Saved, but couldn\'t create the tag rule: %1$s</string>
+     <string name="txn_detail_error_save">Failed to save changes: %1$s</string>
+     <string name="txn_detail_error_delete">Failed to delete transaction</string>

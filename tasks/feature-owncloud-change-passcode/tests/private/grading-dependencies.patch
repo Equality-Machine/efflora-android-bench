@@ -1,0 +1,21 @@
+--- a/owncloudApp/build.gradle
++++ b/owncloudApp/build.gradle
+@@ -64,6 +64,10 @@
+     testImplementation "androidx.arch.core:core-testing:$archLifecycleVersion"
+     testImplementation "io.mockk:mockk:$mockkVersion"
+     testImplementation "org.jetbrains.kotlinx:kotlinx-coroutines-test:$coroutinesVersion"
++    // JVM (Robolectric) UI tests; versions match the androidTest stack of this commit (compileSdk 31)
++    testImplementation "org.robolectric:robolectric:4.8.2"
++    testImplementation "androidx.test:core-ktx:1.4.0"
++    testImplementation "androidx.test.ext:junit-ktx:1.1.3"
+ 
+     // Instrumented tests
+     androidTestImplementation project(':owncloudTestUtil')
+@@ -163,6 +167,7 @@
+ 
+     testOptions {
+         unitTests.returnDefaultValues = true
++        unitTests.includeAndroidResources = true
+         animationsDisabled = true
+     }
+ 

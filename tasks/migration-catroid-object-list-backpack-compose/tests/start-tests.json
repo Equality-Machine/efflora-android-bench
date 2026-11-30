@@ -1,0 +1,253 @@
+{
+  "format": "intentgen.start-tests",
+  "format_version": 1,
+  "version": 1,
+  "run": "l008-0706b9",
+  "commands": {
+    "unit_test": [
+      "./gradlew benchStartUnitTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=CatroidDebug --continue --offline --console=plain"
+    ],
+    "android_test": [
+      "./gradlew benchStartAndroidTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=CatroidDebug --continue --offline --console=plain -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000"
+    ],
+    "variants": [
+      "CatroidDebug"
+    ]
+  },
+  "passed": 3517,
+  "failed": [],
+  "removed": [
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/app/PhiroColorBrickNumberTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testPhiroLightRGBPickColorCancel[negativeParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.PhiroColorBrickNumberTest)",
+        "connectedCatroidDebugAndroidTest#Test testPhiroLightRGBPickColorCancel[positiveParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.PhiroColorBrickNumberTest)",
+        "connectedCatroidDebugAndroidTest#Test testPhiroLightRGBValuesWithColorPicker[allZeroParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.PhiroColorBrickNumberTest)",
+        "connectedCatroidDebugAndroidTest#Test testPhiroLightRGBValuesWithColorPicker[negativeParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.PhiroColorBrickNumberTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testPhiroLightRGBPickColorCancel[negativeParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.PhiroColorBrickNumberTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/app/SetPenColorBrickNumberTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testPickColorCancel[allZeroParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.SetPenColorBrickNumberTest)",
+        "connectedCatroidDebugAndroidTest#Test testPickColorCancel[negativeParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.SetPenColorBrickNumberTest)",
+        "connectedCatroidDebugAndroidTest#Test testPickColorCancel[positiveParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.SetPenColorBrickNumberTest)",
+        "connectedCatroidDebugAndroidTest#Test testPickColor[allZeroParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.SetPenColorBrickNumberTest)",
+        "connectedCatroidDebugAndroidTest#Test testPickColor[negativeParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.SetPenColorBrickNumberTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testPickColorCancel[allZeroParametersTest](org.catrobat.catroid.uiespresso.content.brick.app.SetPenColorBrickNumberTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/app/ShowTextColorSizeAlignmentBrickTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testPickColorCancel(org.catrobat.catroid.uiespresso.content.brick.app.ShowTextColorSizeAlignmentBrickTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testPickColorCancel(org.catrobat.catroid.uiespresso.content.brick.app.ShowTextColorSizeAlignmentBrickTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/app/WhenBackgroundChangesToBrickTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testCreateNewBackground(org.catrobat.catroid.uiespresso.content.brick.app.WhenBackgroundChangesToBrickTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testCreateNewBackground(org.catrobat.catroid.uiespresso.content.brick.app.WhenBackgroundChangesToBrickTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/FadeParticleEffectTest.kt"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test fadeParticleEffectOnCloneTest(org.catrobat.catroid.uiespresso.content.brick.stage.FadeParticleEffectTest)",
+        "connectedCatroidDebugAndroidTest#Test fadeParticleEffectTest(org.catrobat.catroid.uiespresso.content.brick.stage.FadeParticleEffectTest)",
+        "connectedCatroidDebugAndroidTest#Test particleEffectGravityTest(org.catrobat.catroid.uiespresso.content.brick.stage.FadeParticleEffectTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test fadeParticleEffectOnCloneTest(org.catrobat.catroid.uiespresso.content.brick.stage.FadeParticleEffectTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/InsertItemToUserListStageTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testUserListHasItems(org.catrobat.catroid.uiespresso.content.brick.stage.InsertItemToUserListStageTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testUserListHasItems(org.catrobat.catroid.uiespresso.content.brick.stage.InsertItemToUserListStageTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/OpenUrlBrickTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testOpenUrlIntent(org.catrobat.catroid.uiespresso.content.brick.stage.OpenUrlBrickTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testOpenUrlIntent(org.catrobat.catroid.uiespresso.content.brick.stage.OpenUrlBrickTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/ParticleAdditivityTest.kt"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test disableParticleEffectAdditivityTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleAdditivityTest)",
+        "connectedCatroidDebugAndroidTest#Test enableParticleEffectAdditivityTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleAdditivityTest)",
+        "connectedCatroidDebugAndroidTest#Test particleAdditiveEffectDisabledOnCloneTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleAdditivityTest)",
+        "connectedCatroidDebugAndroidTest#Test particleAdditiveEffectEnabledOnCloneTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleAdditivityTest)",
+        "connectedCatroidDebugAndroidTest#Test particleEffectAdditivityAfterWaitTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleAdditivityTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test disableParticleEffectAdditivityTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleAdditivityTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/ParticleEffectsTest.kt"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test particleEffectAfterSceneContinuesTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleEffectsTest)",
+        "connectedCatroidDebugAndroidTest#Test particleEffectAfterSceneRestartsTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleEffectsTest)",
+        "connectedCatroidDebugAndroidTest#Test particleEffectPauseTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleEffectsTest)",
+        "connectedCatroidDebugAndroidTest#Test particleEffectResumeTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleEffectsTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test particleEffectAfterSceneContinuesTest(org.catrobat.catroid.uiespresso.content.brick.stage.ParticleEffectsTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/PlaySoundAndWaitStageTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testPlayAndWaitInLoop(org.catrobat.catroid.uiespresso.content.brick.stage.PlaySoundAndWaitStageTest)",
+        "connectedCatroidDebugAndroidTest#Test testPlayAndWaitStopSameSoundDifferentScript(org.catrobat.catroid.uiespresso.content.brick.stage.PlaySoundAndWaitStageTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testPlayAndWaitInLoop(org.catrobat.catroid.uiespresso.content.brick.stage.PlaySoundAndWaitStageTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/SayBubbleBrickStageTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test sayBubbleBrickStageTest(org.catrobat.catroid.uiespresso.content.brick.stage.SayBubbleBrickStageTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test sayBubbleBrickStageTest(org.catrobat.catroid.uiespresso.content.brick.stage.SayBubbleBrickStageTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/SayForBubbleBrickStageTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test sayForBubbleBrickStageTest(org.catrobat.catroid.uiespresso.content.brick.stage.SayForBubbleBrickStageTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test sayForBubbleBrickStageTest(org.catrobat.catroid.uiespresso.content.brick.stage.SayForBubbleBrickStageTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/app/DeleteLookBrickTest.kt"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testPaintAndDeleteLook(org.catrobat.catroid.uiespresso.content.brick.app.DeleteLookBrickTest)",
+        "connectedCatroidDebugAndroidTest#Test testPaintLookWithoutDelete(org.catrobat.catroid.uiespresso.content.brick.app.DeleteLookBrickTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testPaintAndDeleteLook(org.catrobat.catroid.uiespresso.content.brick.app.DeleteLookBrickTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/app/SceneBricksTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testAllSceneBricksSpinnersShowTheNewAddedScene(org.catrobat.catroid.uiespresso.content.brick.app.SceneBricksTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testAllSceneBricksSpinnersShowTheNewAddedScene(org.catrobat.catroid.uiespresso.content.brick.app.SceneBricksTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/SceneTransitionBrickStageTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testContinueScene(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionBrickStageTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testContinueScene(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionBrickStageTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/SceneTransitionTouchEventRegressionTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testContinueScene(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionTouchEventRegressionTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testContinueScene(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionTouchEventRegressionTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/SceneTransitionWithSoundBrickStageTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testContinueSoundAfterSceneTransition(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionWithSoundBrickStageTest)",
+        "connectedCatroidDebugAndroidTest#Test testContinueSoundDoesNotStartFromBeginning(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionWithSoundBrickStageTest)",
+        "connectedCatroidDebugAndroidTest#Test testStopSoundOnSceneTransition(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionWithSoundBrickStageTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testContinueSoundAfterSceneTransition(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionWithSoundBrickStageTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/SceneTransitionWithVibrationBrickStageTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test testVibrationContinueOnSceneTransition(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionWithVibrationBrickStageTest)",
+        "connectedCatroidDebugAndroidTest#Test testVibrationStoppedOnSceneTransition(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionWithVibrationBrickStageTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test testVibrationContinueOnSceneTransition(org.catrobat.catroid.uiespresso.content.brick.stage.SceneTransitionWithVibrationBrickStageTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/SetParticleColorTest.kt"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test setParticleColorBeforeFadeTest(org.catrobat.catroid.uiespresso.content.brick.stage.SetParticleColorTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test setParticleColorBeforeFadeTest(org.catrobat.catroid.uiespresso.content.brick.stage.SetParticleColorTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/ThinkBubbleBrickStageTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test thinkBubbleBrickStageTest(org.catrobat.catroid.uiespresso.content.brick.stage.ThinkBubbleBrickStageTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test thinkBubbleBrickStageTest(org.catrobat.catroid.uiespresso.content.brick.stage.ThinkBubbleBrickStageTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "catroid/src/androidTest/java/org/catrobat/catroid/uiespresso/content/brick/stage/ThinkForBubbleBrickStageTest.java"
+      ],
+      "tests": [
+        "connectedCatroidDebugAndroidTest#Test thinkForBubbleBrickStageTest(org.catrobat.catroid.uiespresso.content.brick.stage.ThinkForBubbleBrickStageTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedCatroidDebugAndroidTest#Test thinkForBubbleBrickStageTest(org.catrobat.catroid.uiespresso.content.brick.stage.ThinkForBubbleBrickStageTest) failed",
+      "by": "program"
+    }
+  ],
+  "at": "2026-11-26T07:11:10Z"
+}

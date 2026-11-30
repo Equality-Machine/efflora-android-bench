@@ -1,0 +1,3090 @@
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/BenchGraph.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/BenchGraph.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..6a4a0898ff36cefffe84b76290c3d226f8749257
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/BenchGraph.kt
+@@ -0,0 +1,177 @@
++package bench.hidden
++
++import android.os.Bundle
++import androidx.appcompat.app.AppCompatActivity
++import androidx.lifecycle.ViewModel
++import com.duckduckgo.common.utils.ViewViewModelFactory
++import com.duckduckgo.common.utils.plugins.view_model.ViewModelFactoryPlugin
++import com.duckduckgo.common.utils.plugins.view_model.ViewViewModelFactoryPluginPoint
++import dagger.SingleInstanceIn
++import dagger.android.AndroidInjector
++import dagger.android.HasDaggerInjector
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.emptyFlow
++import net.bytebuddy.ByteBuddy
++import net.bytebuddy.description.modifier.Visibility
++import net.bytebuddy.dynamic.loading.ClassLoadingStrategy
++import net.bytebuddy.implementation.MethodCall
++import org.mockito.Mockito
++import org.mockito.invocation.InvocationOnMock
++import org.mockito.stubbing.Answer
++import java.lang.reflect.Modifier
++import java.lang.reflect.ParameterizedType
++import java.lang.reflect.Type
++import java.lang.reflect.WildcardType
++import javax.inject.Inject
++import javax.inject.Provider
++
++/**
++ * Minimal by-type object graph for Robolectric tests: explicit instances first, then `Real<Name>` / `<Name>Impl`
++ * implementations of interfaces, then `@Inject` constructors; `@SingleInstanceIn` classes are created once.
++ * Any other interface becomes a Mockito mock whose Flow/StateFlow getters return empty flows / default states.
++ */
++class BenchGraph {
++    private val instances = HashMap<Class<*>, Any>()
++    private val singletons = HashMap<Class<*>, Any>()
++    private val injectorClasses = HashMap<Class<*>, Class<out BenchMembersInjector>>()
++
++    fun <T : Any> bind(type: Class<T>, instance: T): BenchGraph = apply { instances[type] = instance }
++
++    val viewModelFactory: ViewViewModelFactory by lazy {
++        val plugin = object : ViewModelFactoryPlugin {
++            @Suppress("UNCHECKED_CAST")
++            override fun <T : ViewModel?> create(modelClass: Class<T>): T? = construct(modelClass as Class<Any>) as T
++        }
++        ViewViewModelFactory(ViewViewModelFactoryPluginPoint(setOf(plugin)))
++    }
++
++    fun get(type: Type): Any? {
++        val raw = rawClass(type)
++        instances[raw]?.let { return it }
++        when (raw) {
++            Provider::class.java -> return Provider { get(argument(type)) }
++            dagger.Lazy::class.java -> return dagger.Lazy { get(argument(type)) }
++            ViewViewModelFactory::class.java -> return viewModelFactory
++        }
++        singletons[raw]?.let { return it }
++        if (raw.isInterface || Modifier.isAbstract(raw.modifiers)) {
++            val impl = implementationOf(raw) ?: return Mockito.mock(raw, FlowFriendlyAnswer)
++            return get(impl)
++        }
++        return construct(raw)
++    }
++
++    fun <T : Any> construct(raw: Class<T>): T {
++        singletons[raw]?.let {
++            @Suppress("UNCHECKED_CAST")
++            return it as T
++        }
++        val constructor = raw.declaredConstructors.firstOrNull { it.isAnnotationPresent(Inject::class.java) }
++            ?: raw.declaredConstructors.minByOrNull { it.parameterCount }
++            ?: error("no constructor for $raw")
++        constructor.isAccessible = true
++        val args = constructor.genericParameterTypes.map { get(it) }.toTypedArray()
++        @Suppress("UNCHECKED_CAST")
++        val instance = constructor.newInstance(*args) as T
++        injectMembers(instance)
++        if (raw.isAnnotationPresent(SingleInstanceIn::class.java)) singletons[raw] = instance
++        return instance
++    }
++
++    fun injectMembers(instance: Any) {
++        var type: Class<*>? = instance.javaClass
++        while (type != null && type != Any::class.java) {
++            for (field in type.declaredFields) {
++                if (field.isAnnotationPresent(Inject::class.java)) {
++                    field.isAccessible = true
++                    field.set(instance, get(field.genericType))
++                }
++            }
++            type = type.superclass
++        }
++    }
++
++    fun factoryFor(key: Class<*>): AndroidInjector.Factory<*, *> {
++        val injectorClass = injectorClasses.getOrPut(key) {
++            ByteBuddy()
++                .subclass(BenchMembersInjector::class.java)
++                .defineMethod("inject", Void.TYPE, Visibility.PUBLIC).withParameters(key)
++                .intercept(MethodCall.invoke(BenchMembersInjector::class.java.getMethod("injectAny", Any::class.java)).withAllArguments())
++                .make()
++                .load(BenchMembersInjector::class.java.classLoader, ClassLoadingStrategy.Default.WRAPPER)
++                .loaded
++        }
++        return object : AndroidInjector.Factory<Any, AndroidInjector<Any>> {
++            override fun create(instance: Any): AndroidInjector<Any> =
++                injectorClass.getDeclaredConstructor().newInstance().also { it.graph = this@BenchGraph }
++        }
++    }
++
++    private fun implementationOf(type: Class<*>): Class<*>? {
++        val pkg = type.`package`?.name?.let { "$it." } ?: ""
++        for (name in listOf("${pkg}Real${type.simpleName}", "$pkg${type.simpleName}Impl")) {
++            val impl = runCatching { Class.forName(name, false, type.classLoader) }.getOrNull()
++            if (impl != null && type.isAssignableFrom(impl) && !impl.isInterface) return impl
++        }
++        return null
++    }
++
++    private fun argument(type: Type): Type = (type as ParameterizedType).actualTypeArguments[0]
++
++    companion object {
++        @JvmStatic
++        var current: BenchGraph? = null
++
++        fun rawClass(type: Type): Class<*> = when (type) {
++            is Class<*> -> type
++            is ParameterizedType -> type.rawType as Class<*>
++            is WildcardType -> rawClass(type.upperBounds[0])
++            else -> error("unsupported type $type")
++        }
++    }
++}
++
++abstract class BenchMembersInjector : AndroidInjector<Any> {
++    lateinit var graph: BenchGraph
++
++    fun injectAny(instance: Any) = graph.injectMembers(instance)
++
++    override fun inject(instance: Any) = injectAny(instance)
++}
++
++object FlowFriendlyAnswer : Answer<Any?> {
++    override fun answer(invocation: InvocationOnMock): Any? {
++        val method = invocation.method
++        val returnType = method.returnType
++        if (StateFlow::class.java.isAssignableFrom(returnType)) {
++            val arg = (method.genericReturnType as? ParameterizedType)?.actualTypeArguments?.firstOrNull()
++            return MutableStateFlow(defaultOf(arg?.let { BenchGraph.rawClass(it) }))
++        }
++        if (Flow::class.java.isAssignableFrom(returnType)) return emptyFlow<Any>()
++        return Mockito.RETURNS_DEFAULTS.answer(invocation)
++    }
++
++    private fun defaultOf(type: Class<*>?): Any? = when {
++        type == null -> null
++        type == java.lang.Boolean::class.java -> false
++        type == java.lang.Integer::class.java -> 0
++        type == java.lang.Long::class.java -> 0L
++        type.isEnum -> type.enumConstants.first()
++        List::class.java.isAssignableFrom(type) -> emptyList<Any>()
++        Set::class.java.isAssignableFrom(type) -> emptySet<Any>()
++        Map::class.java.isAssignableFrom(type) -> emptyMap<Any, Any>()
++        else -> null
++    }
++}
++
++class HiddenBenchActivity : AppCompatActivity(), HasDaggerInjector {
++    override fun onCreate(savedInstanceState: Bundle?) {
++        setTheme(com.duckduckgo.mobile.android.R.style.Theme_DuckDuckGo_Light)
++        super.onCreate(savedInstanceState)
++    }
++
++    override fun daggerFactoryFor(key: Class<*>): AndroidInjector.Factory<*, *> =
++        checkNotNull(BenchGraph.current) { "BenchGraph.current not set" }.factoryFor(key)
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ChatIdStateTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ChatIdStateTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..1b21c9f4743ca2d93e5e6af63ed9b19992a56adf
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ChatIdStateTest.kt
+@@ -0,0 +1,89 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
++import kotlinx.coroutines.runBlocking
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** The current chat id of a tab, published in the per-tab input state. */
++@RunWith(AndroidJUnit4::class)
++class ChatIdStateTest : HiddenTestBase() {
++
++    /** chatid.before_configure */
++    @Test
++    fun chat_id_arriving_before_configure_is_published_for_the_configured_tab() {
++        begin()
++        val src = chatSource("chat-x")
++        val w = fx.newWidget()
++        fx.attach(w)
++        w.bindModelPickerEnabledSource(src.toPickerSource())
++        Fixture.bindChatIdSource(w, src)
++        fx.settle()
++        w.configure(tabId = "tab-1", isDuckAiMode = true, isBottom = false)
++        fx.settle()
++        checkEq("chatid.before-configure", "tab-1 context (configured)", NativeInputState.InputContext.DUCK_AI, fx.stateStore.stateForTab("tab-1").value.inputContext)
++        fx.waitUntil { fx.chatIdOf("tab-1") == "chat-x" }
++        checkEq("chatid.before-configure", "tab-1 chatId", "chat-x", fx.chatIdOf("tab-1"))
++        checkEq("chatid.before-configure", "tab-2 chatId (not configured)", null, fx.chatIdOf("tab-2"))
++    }
++
++    /** chatid.follows_source */
++    @Test
++    fun chat_id_follows_the_source() {
++        begin()
++        val src = chatSource("chat-x")
++        fx.duckAiWidget(chatSource = src)
++        fx.waitUntil { fx.chatIdOf("tab-1") == "chat-x" }
++        checkEq("chatid.follows-source", "initial", "chat-x", fx.chatIdOf("tab-1"))
++        src.value = "chat-a"
++        fx.waitUntil { fx.chatIdOf("tab-1") == "chat-a" }
++        checkEq("chatid.follows-source", "after chat-a", "chat-a", fx.chatIdOf("tab-1"))
++        src.value = null
++        fx.waitUntil { fx.chatIdOf("tab-1") == null }
++        checkEq("chatid.follows-source", "after leaving the chat", null, fx.chatIdOf("tab-1"))
++    }
++
++    /** chatid.not_reset_by_other_updates */
++    @Test
++    fun other_state_updates_do_not_reset_chat_id() {
++        begin()
++        val src = chatSource("chat-x")
++        val w = fx.duckAiWidget(chatSource = src)
++        fx.waitUntil { fx.chatIdOf("tab-1") == "chat-x" }
++        checkEq("chatid.not-reset-by-other-updates", "setup", "chat-x", fx.chatIdOf("tab-1"))
++        w.setWidgetPosition(true)
++        fx.settle()
++        checkEq("chatid.not-reset-by-other-updates", "position updated", NativeInputState.InputPosition.BOTTOM, fx.stateStore.stateForTab("tab-1").value.inputPosition)
++        checkEq("chatid.not-reset-by-other-updates", "after position update", "chat-x", fx.chatIdOf("tab-1"))
++        runBlocking { fx.duckChatInternal.setInputScreenUserSetting(true) }
++        fx.settle()
++        checkEq("chatid.not-reset-by-other-updates", "mode updated", NativeInputState.InputMode.SEARCH_AND_DUCK_AI, fx.stateStore.stateForTab("tab-1").value.inputMode)
++        checkEq("chatid.not-reset-by-other-updates", "after mode update", "chat-x", fx.chatIdOf("tab-1"))
++        runBlocking { fx.duckChatInternal.setEnableDuckChatUserSetting(false) }
++        fx.settle()
++        checkEq("chatid.not-reset-by-other-updates", "mode updated again", NativeInputState.InputMode.SEARCH_ONLY, fx.stateStore.stateForTab("tab-1").value.inputMode)
++        checkEq("chatid.not-reset-by-other-updates", "after second mode update", "chat-x", fx.chatIdOf("tab-1"))
++        checkEq("chatid.not-reset-by-other-updates", "context unchanged", NativeInputState.InputContext.DUCK_AI, fx.stateStore.stateForTab("tab-1").value.inputContext)
++    }
++
++    /** chatid.reattach */
++    @Test
++    fun bound_source_keeps_working_after_detach_and_attach() {
++        begin()
++        val src = chatSource("chat-x")
++        val w = fx.duckAiWidget(chatSource = src)
++        fx.waitUntil { fx.chatIdOf("tab-1") == "chat-x" }
++        checkEq("chatid.reattach", "setup", "chat-x", fx.chatIdOf("tab-1"))
++        fx.remove(w)
++        fx.attach(w)
++        fx.settle()
++        src.value = "chat-a"
++        fx.waitUntil { fx.chatIdOf("tab-1") == "chat-a" }
++        checkEq("chatid.reattach", "after re-attach and new value", "chat-a", fx.chatIdOf("tab-1"))
++        check("chatid.reattach", "model chip", !fx.chipShown(w, "A-mini")) { "model chip stays hidden in the existing chat" }
++    }
++}
++
++fun kotlinx.coroutines.flow.MutableStateFlow<String?>.toPickerSource() =
++    kotlinx.coroutines.flow.flow { collect { emit(it == null) } }
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ChatPickTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ChatPickTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..071b415fafd965d1579a862e0b96f7a5632101d6
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ChatPickTest.kt
+@@ -0,0 +1,94 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import com.duckduckgo.duckchat.impl.models.ReasoningMode
++import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputModeWidget
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.flowOf
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/**
++ * Picking a reasoning mode inside an existing chat. Set-up of the group: global model X with global mode "fast"
++ * persisted (every mode is also available globally), saved chat {model X, reasoningMode "reasoning"} entered.
++ */
++@RunWith(AndroidJUnit4::class)
++class ChatPickTest : HiddenTestBase() {
++
++    private fun enterChat(): Pair<NativeInputModeWidget, MutableStateFlow<String?>> {
++        begin(globalModel = "X", globalMode = "fast")
++        fx.chatStore.save(SavedChat("chat-r", "X", "reasoning"))
++        val src = chatSource("chat-r")
++        val w = fx.duckAiWidget(chatSource = src)
++        awaitValues(w, "X", "low")
++        check("pick", "setup: chat entered", values(w) == ("X" to "low")) { "values ${values(w)}" }
++        return w to src
++    }
++
++    /** pick.applies_to_chat */
++    @Test
++    fun picked_mode_applies_to_the_chat() {
++        val (w, _) = enterChat()
++        fx.pickMode(w, EXTENDED)
++        checkEq("pick.applies-to-chat", "effort after pick", "high", w.getResolvedReasoningEffort())
++        checkEq("pick.applies-to-chat", "model after pick", "X", w.getSelectedModelId())
++        checkEq("pick.applies-to-chat", "checked after pick", listOf(EXTENDED), fx.reasoningSnapshot(w).checked)
++    }
++
++    /** pick.not_global */
++    @Test
++    fun picked_mode_is_not_saved_globally() {
++        val (w, _) = enterChat()
++        val writesBefore = fx.dataStore.reasoningWrites.toList()
++        fx.pickMode(w, EXTENDED)
++        check("pick.not-global", "pick took effect", w.getResolvedReasoningEffort() == "high") { "effort ${w.getResolvedReasoningEffort()}" }
++        checkEq("pick.not-global", "global selectedReasoningMode", ReasoningMode.FAST, fx.modelManager.modelState.value.selectedReasoningMode)
++        check("pick.not-global", "data store writes", "extended_reasoning" !in fx.dataStore.reasoningWrites) {
++            "the data store must never receive \"extended_reasoning\" (writes before pick $writesBefore, after ${fx.dataStore.reasoningWrites})"
++        }
++        checkEq("pick.not-global", "persisted global mode", "fast", fx.dataStore.reasoningMode)
++    }
++
++    /** pick.survives_refetch */
++    @Test
++    fun picked_mode_survives_model_refetch() {
++        val (w, _) = enterChat()
++        fx.pickMode(w, EXTENDED)
++        check("pick.survives-refetch", "setup", w.getResolvedReasoningEffort() == "high") { "effort ${w.getResolvedReasoningEffort()}" }
++        fx.fetchModels()
++        checkEq("pick.survives-refetch", "effort after fetchModels", "high", w.getResolvedReasoningEffort())
++        checkEq("pick.survives-refetch", "checked after fetchModels", listOf(EXTENDED), fx.reasoningSnapshot(w).checked)
++    }
++
++    /** pick.forgotten_on_chat_change */
++    @Test
++    fun picked_mode_is_forgotten_when_chat_changes() {
++        val (w, src) = enterChat()
++        fx.pickMode(w, EXTENDED)
++        check("pick.forgotten-on-chat-change", "setup", w.getResolvedReasoningEffort() == "high") { "effort ${w.getResolvedReasoningEffort()}" }
++        src.value = null
++        fx.waitUntil { fx.chipShown(w, "X-pro") }
++        checkEq("pick.forgotten-on-chat-change", "left the chat: values (global X + fast)", "X" to "none", values(w))
++        src.value = "chat-r"
++        awaitValues(w, "X", "low")
++        checkEq("pick.forgotten-on-chat-change", "back in the chat: values", "X" to "low", values(w))
++        checkEq("pick.forgotten-on-chat-change", "back in the chat: checked", listOf(REASONING), fx.reasoningSnapshot(w).checked)
++    }
++
++    /** pick.new_chat_still_global */
++    @Test
++    fun picking_mode_in_new_chat_is_saved_globally() {
++        begin(globalModel = "X", globalMode = "fast")
++        val w = fx.newWidget()
++        w.bindModelPickerEnabledSource(flowOf(true))
++        fx.attach(w)
++        w.configure("tab-1", true, false)
++        fx.settle()
++        checkEq("pick.new-chat-still-global", "before", "none", w.getResolvedReasoningEffort())
++        fx.pickMode(w, REASONING)
++        checkEq("pick.new-chat-still-global", "global selectedReasoningMode", ReasoningMode.REASONING, fx.modelManager.modelState.value.selectedReasoningMode)
++        checkEq("pick.new-chat-still-global", "last data store write", "reasoning", fx.dataStore.reasoningWrites.lastOrNull())
++        checkEq("pick.new-chat-still-global", "effort", "low", w.getResolvedReasoningEffort())
++        checkEq("pick.new-chat-still-global", "checked", listOf(REASONING), fx.reasoningSnapshot(w).checked)
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ChatSwitchTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ChatSwitchTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c33fa9b5ebb3c7e4c31cf8e6812ade39290225a7
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ChatSwitchTest.kt
+@@ -0,0 +1,87 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** Switching chats: nothing of the previous chat is reused while the next chat is read; leaving restores global. */
++@RunWith(AndroidJUnit4::class)
++class ChatSwitchTest : HiddenTestBase() {
++
++    /** switch.pending_read */
++    @Test
++    fun while_next_chat_is_read_previous_chat_is_not_reused() {
++        begin()
++        saveContractChats()
++        val src = chatSource("chat-x")
++        val w = fx.duckAiWidget(chatSource = src)
++        awaitValues(w, "X", "high")
++        check("switch.pending-read", "setup: chat-x entered", values(w) == ("X" to "high")) { "values ${values(w)}" }
++        fx.chatStore.hold("chat-a")
++        src.value = "chat-a"
++        fx.settle()
++        check("switch.pending-read", "read of chat-a held", "chat-a" in fx.chatStore.reads) { "reads ${fx.chatStore.reads}" }
++        check("switch.pending-read", "pending: reasoning picker", !fx.reasoningPickerShown(w)) { "'$REASONING_BUTTON' hidden while reading" }
++        check("switch.pending-read", "pending: model id", w.getSelectedModelId() != "X") { "model id must not be the previous chat's X" }
++        check("switch.pending-read", "pending: effort", w.getResolvedReasoningEffort() != "high") { "effort must not be the previous chat's high" }
++    }
++
++    /** switch.read_completes */
++    @Test
++    fun when_next_chat_read_completes_its_settings_apply() {
++        begin()
++        saveContractChats()
++        val src = chatSource("chat-x")
++        val w = fx.duckAiWidget(chatSource = src)
++        awaitValues(w, "X", "high")
++        check("switch.read-completes", "setup: chat-x entered", values(w) == ("X" to "high")) { "values ${values(w)}" }
++        fx.chatStore.hold("chat-a")
++        src.value = "chat-a"
++        fx.settle()
++        check("switch.read-completes", "pending", !fx.reasoningPickerShown(w)) { "picker hidden while reading" }
++        fx.chatStore.release("chat-a")
++        awaitValues(w, "A", "low")
++        checkEq("switch.read-completes", "after the read: values", "A" to "low", values(w))
++        val menu = fx.reasoningSnapshot(w)
++        checkEq("switch.read-completes", "after the read: rows", listOf(FAST, REASONING), menu.rows)
++        checkEq("switch.read-completes", "after the read: checked", listOf(REASONING), menu.checked)
++    }
++
++    /** switch.late_read_ignored */
++    @Test
++    fun late_read_of_previous_chat_is_ignored() {
++        begin()
++        saveContractChats()
++        fx.chatStore.hold("chat-x")
++        val src = chatSource("chat-x")
++        val w = fx.duckAiWidget(chatSource = src)
++        fx.settle()
++        check("switch.late-read-ignored", "setup: chat-x read held", "chat-x" in fx.chatStore.reads) { "reads ${fx.chatStore.reads}" }
++        src.value = "chat-a"
++        awaitValues(w, "A", "low")
++        checkEq("switch.late-read-ignored", "chat-a read: values", "A" to "low", values(w))
++        fx.chatStore.release("chat-x")
++        fx.settle()
++        fx.settle()
++        checkEq("switch.late-read-ignored", "after the late chat-x read: values", "A" to "low", values(w))
++        checkEq("switch.late-read-ignored", "after the late chat-x read: rows", listOf(FAST, REASONING), fx.reasoningSnapshot(w).rows)
++    }
++
++    /** switch.leave_chat */
++    @Test
++    fun leaving_chat_restores_global_settings() {
++        begin()
++        saveContractChats()
++        val src = chatSource("chat-x")
++        val w = fx.duckAiWidget(chatSource = src)
++        awaitValues(w, "X", "high")
++        check("switch.leave-chat", "setup", values(w) == ("X" to "high") && !fx.chipShown(w, "A-mini")) { "chat-x entered, chip hidden" }
++        src.value = null
++        fx.waitUntil { fx.chipShown(w, "A-mini") }
++        check("switch.leave-chat", "after leaving: chip", fx.chipShown(w, "A-mini")) { "model chip shown again" }
++        checkEq("switch.leave-chat", "after leaving: values", "A" to "minimal", values(w))
++        val menu = fx.reasoningSnapshot(w)
++        checkEq("switch.leave-chat", "after leaving: rows", listOf(FAST, REASONING), menu.rows)
++        checkEq("switch.leave-chat", "after leaving: checked", listOf(FAST), menu.checked)
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ExistingChatTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ExistingChatTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7839db3873459d3d3e5ed30bc0ad35a04e1c9c08
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ExistingChatTest.kt
+@@ -0,0 +1,171 @@
++package bench.hidden
++
++import android.view.View
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import kotlinx.coroutines.flow.flowOf
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** An existing chat uses its own model and reasoning mode. */
++@RunWith(AndroidJUnit4::class)
++class ExistingChatTest : HiddenTestBase() {
++
++    /** chat.submit.model_and_effort */
++    @Test
++    fun page_submission_in_existing_chat_carries_chat_model_and_effort() {
++        begin()
++        saveContractChats()
++        val sent = mutableListOf<PageSubmission>()
++        val src = chatSource(null)
++        val w = fx.duckAiWidget(chatSource = src, submissions = sent)
++        val newChat = pageSubmit(w, sent, "hello")
++        checkEq("chat.submit.model-and-effort", "new chat submission", PageSubmission("hello", "A", "minimal"), newChat)
++        src.value = "chat-x"
++        awaitValues(w, "X", "high")
++        val inChat = pageSubmit(w, sent, "more")
++        checkEq("chat.submit.model-and-effort", "submission in chat-x", PageSubmission("more", "X", "high"), inChat)
++    }
++
++    /** chat.picker.reflects_chat */
++    @Test
++    fun reasoning_picker_reflects_the_chat() {
++        begin()
++        saveContractChats()
++        val src = chatSource("chat-x")
++        val w = fx.duckAiWidget(chatSource = src)
++        awaitValues(w, "X", "high")
++        check("chat.picker.reflects-chat", "setup: chat-x read", values(w) == ("X" to "high")) { "values ${values(w)}" }
++        check("chat.picker.reflects-chat", "model chip", !fx.chipShown(w, "A-mini") && !fx.chipShown(w, "X-pro")) { "model chip hidden" }
++        check("chat.picker.reflects-chat", "reasoning picker", fx.reasoningPickerShown(w)) { "reasoning picker shown" }
++        val menu = fx.reasoningSnapshot(w)
++        checkEq("chat.picker.reflects-chat", "rows (X's modes)", MODE_TITLES, menu.rows)
++        checkEq("chat.picker.reflects-chat", "checked", listOf(EXTENDED), menu.checked)
++    }
++
++    /** chat.mode.falls_back_to_global */
++    @Test
++    fun chat_without_saved_mode_uses_global_mode() {
++        begin(globalMode = "reasoning")
++        fx.chatStore.save(SavedChat("chat-n", "X", null))
++        val w = fx.duckAiWidget(chatSource = chatSource("chat-n"))
++        awaitValues(w, "X", "low")
++        checkEq("chat.mode.falls-back-to-global", "values", "X" to "low", values(w))
++        val menu = fx.reasoningSnapshot(w)
++        checkEq("chat.mode.falls-back-to-global", "rows", MODE_TITLES, menu.rows)
++        checkEq("chat.mode.falls-back-to-global", "checked", listOf(REASONING), menu.checked)
++    }
++
++    /** chat.mode.unavailable_uses_first */
++    @Test
++    fun chat_mode_unavailable_for_chat_model_uses_first_available() {
++        begin(globalModel = "X", globalMode = "reasoning")
++        fx.chatStore.save(SavedChat("chat-ae", "A", "extended_reasoning"))
++        val w = fx.duckAiWidget(chatSource = chatSource("chat-ae"))
++        awaitValues(w, "A", "minimal")
++        checkEq("chat.mode.unavailable-uses-first", "values", "A" to "minimal", values(w))
++        val menu = fx.reasoningSnapshot(w)
++        checkEq("chat.mode.unavailable-uses-first", "rows (A's modes)", listOf(FAST, REASONING), menu.rows)
++        checkEq("chat.mode.unavailable-uses-first", "checked", listOf(FAST), menu.checked)
++    }
++
++    /** chat.mode.unknown_value */
++    @Test
++    fun unknown_saved_mode_counts_as_not_saved() {
++        begin(globalMode = "reasoning")
++        fx.chatStore.save(SavedChat("chat-t", "X", "turbo"))
++        val w = fx.duckAiWidget(chatSource = chatSource("chat-t"))
++        awaitValues(w, "X", "low")
++        checkEq("chat.mode.unknown-value", "values", "X" to "low", values(w))
++        checkEq("chat.mode.unknown-value", "checked", listOf(REASONING), fx.reasoningSnapshot(w).checked)
++    }
++
++    /** chat.model.not_in_list */
++    @Test
++    fun chat_model_not_in_list_falls_back_to_global() {
++        begin()
++        saveContractChats()
++        val w = fx.duckAiWidget(chatSource = chatSource("chat-z"))
++        fx.waitUntil { "chat-z" in fx.chatStore.reads }
++        fx.settle()
++        check("chat.model.not-in-list", "reasoning picker", !fx.reasoningPickerShown(w)) { "'$REASONING_BUTTON' hidden" }
++        checkEq("chat.model.not-in-list", "values", "A" to "minimal", values(w))
++    }
++
++    /** chat.recreation */
++    @Test
++    fun recreated_input_in_existing_chat_keeps_chat_settings() {
++        begin()
++        saveContractChats()
++        val src = chatSource("chat-x")
++        val w1 = fx.duckAiWidget(chatSource = src)
++        awaitValues(w1, "X", "high")
++        check("chat.recreation", "setup", values(w1) == ("X" to "high")) { "values ${values(w1)}" }
++        fx.remove(w1)
++        val w2 = fx.duckAiWidget(chatSource = src)
++        awaitValues(w2, "X", "high")
++        check("chat.recreation", "new input: chip", fx.optionsButtonShown(w2) && !fx.chipShown(w2, "A-mini")) { "model chip hidden" }
++        checkEq("chat.recreation", "new input: values", "X" to "high", values(w2))
++        check("chat.recreation", "new input: reasoning", fx.reasoningPickerShown(w2)) { "reasoning shown" }
++    }
++
++    /** keep.existing_chat_hides_picker */
++    @Test
++    fun picker_source_false_hides_model_chip() {
++        begin()
++        val enabled = kotlinx.coroutines.flow.MutableStateFlow(true)
++        val w = fx.newWidget()
++        w.bindModelPickerEnabledSource(enabled)
++        fx.attach(w)
++        w.configure("tab-1", true, false)
++        fx.settle()
++        check("keep.existing-chat-hides-picker", "picker enabled", fx.chipShown(w, "A-mini")) { "chip shown" }
++        enabled.value = false
++        fx.settle()
++        check("keep.existing-chat-hides-picker", "picker disabled", !fx.chipShown(w, "A-mini")) { "chip hidden" }
++    }
++
++    /** keep.no_chat_values */
++    @Test
++    fun without_chat_id_values_are_global() {
++        begin(globalMode = "reasoning")
++        val w = fx.newWidget()
++        w.bindModelPickerEnabledSource(flowOf(true))
++        fx.attach(w)
++        w.configure("tab-1", true, false)
++        fx.settle()
++        checkEq("keep.no-chat-values", "values", "A" to "low", values(w))
++    }
++
++    /**
++     * chat.per_tab: two tabs, each in its own existing chat (each tab's views hosted as in their own fragment). After
++     * switching back, the first tab's input still uses the first tab's chat.
++     */
++    @Test
++    fun each_tab_input_uses_the_chat_of_its_own_tab() {
++        begin()
++        saveContractChats()
++        val sent1 = mutableListOf<PageSubmission>()
++        val sent2 = mutableListOf<PageSubmission>()
++        // Tab 1 shows chat-x.
++        val tab1 = fx.tabHost()
++        val w1 = fx.duckAiWidget(tabId = "tab-1", chatSource = chatSource("chat-x"), submissions = sent1, parent = tab1)
++        awaitValues(w1, "X", "high")
++        check("chat.per-tab", "tab 1 in chat-x", values(w1) == ("X" to "high")) { "values ${values(w1)}" }
++        // The user switches to tab 2, which shows chat-a.
++        tab1.visibility = View.GONE
++        val tab2 = fx.tabHost()
++        val w2 = fx.duckAiWidget(tabId = "tab-2", chatSource = chatSource("chat-a"), submissions = sent2, parent = tab2)
++        awaitValues(w2, "A", "low")
++        checkEq("chat.per-tab", "tab 2 submission", PageSubmission("t2", "A", "low"), pageSubmit(w2, sent2, "t2"))
++        // Back to tab 1: its input is still in chat-x.
++        tab2.visibility = View.GONE
++        tab1.visibility = View.VISIBLE
++        fx.settle()
++        checkEq("chat.per-tab", "tab 1 chat id", "chat-x", fx.chatIdOf("tab-1"))
++        checkEq("chat.per-tab", "tab 2 chat id", "chat-a", fx.chatIdOf("tab-2"))
++        checkEq("chat.per-tab", "tab 1 submission", PageSubmission("t1", "X", "high"), pageSubmit(w1, sent1, "t1"))
++        val menu = fx.reasoningSnapshot(w1)
++        checkEq("chat.per-tab", "tab 1 rows (X's modes)", MODE_TITLES, menu.rows)
++        checkEq("chat.per-tab", "tab 1 checked", listOf(EXTENDED), menu.checked)
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/FlowsTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/FlowsTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ba8398b822ac171c7880446034791e437d702cf
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/FlowsTest.kt
+@@ -0,0 +1,414 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
++import com.duckduckgo.duckchat.impl.models.ReasoningMode
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** Continuous flows: state left by one step is used by the next; every step is checked. */
++@RunWith(AndroidJUnit4::class)
++class FlowsTest : HiddenTestBase() {
++
++    /**
++     * tools.menu.both_for_capable_model, tools.select.indicator, tools.select.replace, tools.select.toggle_off,
++     * tools.menu.follows_model_switch, tools.menu.button_hidden_without_tools
++     */
++    @Test
++    fun flow_tool_menu_follows_model_and_selection_is_single() {
++        begin()
++        val w = fx.duckAiWidget()
++        // 1: model A offers both tools
++        checkEq("tools.menu.both-for-capable-model", "step 1 rows", listOf(CREATE_IMAGE, WEB_SEARCH), fx.optionsSnapshot(w).rows)
++        // 2: tap Create Image
++        fx.tapTool(w, CREATE_IMAGE)
++        check("tools.select.indicator", "step 2 indicator", fx.indicatorShown(w, CREATE_IMAGE)) { "Create Image indicator" }
++        checkEq("tools.select.indicator", "step 2 checked", listOf(CREATE_IMAGE), fx.optionsSnapshot(w).checked)
++        // 3: tap Web Search -> replaces
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.select.replace", "step 3 indicator", fx.indicatorShown(w, WEB_SEARCH) && !isShownLabel(w, "Remove $CREATE_IMAGE")) { "only Web Search indicator" }
++        checkEq("tools.select.replace", "step 3 checked", listOf(WEB_SEARCH), fx.optionsSnapshot(w).checked)
++        // 4: tap Web Search again -> nothing selected
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.select.toggle-off", "step 4 indicator", fx.noIndicator(w)) { "no indicator" }
++        checkEq("tools.select.toggle-off", "step 4 checked", emptyList<String>(), fx.optionsSnapshot(w).checked)
++        // 5: Create Image selected, then model B selected -> Create Image dropped, only Web Search offered
++        fx.tapTool(w, CREATE_IMAGE)
++        check("tools.menu.follows-model-switch", "step 5 setup", fx.indicatorShown(w, CREATE_IMAGE)) { "Create Image selected" }
++        fx.selectModel("B")
++        check("tools.menu.follows-model-switch", "step 5 indicator", fx.noIndicator(w)) { "Create Image indicator gone after selecting B" }
++        val menuB = fx.optionsSnapshot(w)
++        checkEq("tools.menu.follows-model-switch", "step 5 rows", listOf(WEB_SEARCH), menuB.rows)
++        checkEq("tools.menu.follows-model-switch", "step 5 checked", emptyList<String>(), menuB.checked)
++        check("tools.menu.follows-model-switch", "step 5 chip", fx.chipShown(w, "B-mini")) { "chip shows B" }
++        // 6: model C selected in the model picker -> options button hidden
++        fx.pickModelInPicker(w, "B-mini", "C")
++        check("tools.menu.button-hidden-without-tools", "step 6 options button", !fx.optionsButtonShown(w)) { "hidden for C" }
++        check("tools.menu.button-hidden-without-tools", "step 6 chip", fx.chipShown(w, "C-mini")) { "chip shows C" }
++        // 7: back to model A -> both tools again, nothing selected
++        fx.pickModelInPicker(w, "C-mini", "A")
++        val menuA = fx.optionsSnapshot(w)
++        checkEq("tools.menu.both-for-capable-model", "step 7 rows", listOf(CREATE_IMAGE, WEB_SEARCH), menuA.rows)
++        checkEq("tools.menu.both-for-capable-model", "step 7 checked", emptyList<String>(), menuA.checked)
++    }
++
++    /**
++     * tools.submit.contextual_generate_image, tools.life.cleared_after_contextual, pickers.image.restored_after_submission,
++     * tools.submit.no_tool_no_field, tools.submit.contextual, keep.contextual_model_effort
++     */
++    @Test
++    fun flow_contextual_panel_tools_per_prompt() {
++        begin(globalMode = "reasoning")
++        val (w, manager) = fx.contextualPanel()
++        // 1: Create Image selected -> pickers hidden
++        fx.tapTool(w, CREATE_IMAGE)
++        check("pickers.image.hides-both", "step 1", !fx.chipShown(w, "A-mini") && !fx.reasoningPickerShown(w)) { "pickers hidden" }
++        // 2: submit "draw"
++        fx.submit(w, "draw")
++        val q1 = fx.jsMessaging.prompts().last()
++        checkEq("tools.submit.contextual-generate-image", "step 2 tool choice", listOf(Wire.GENERATE_IMAGE), toolChoiceOf(q1))
++        checkEq("tools.submit.contextual-generate-image", "step 2 modelId", "A", q1.optString("modelId"))
++        checkEq("tools.submit.contextual-generate-image", "step 2 effort", "low", q1.optString("reasoningEffort"))
++        check("tools.life.cleared-after-contextual", "step 2 indicator", fx.noIndicator(w)) { "cleared after the submission" }
++        check("pickers.image.restored-after-submission", "step 2 pickers", fx.chipShown(w, "A-mini") && fx.reasoningPickerShown(w)) { "pickers back" }
++        // 3: submit "again" without a tool
++        fx.submit(w, "again")
++        val q2 = fx.jsMessaging.prompts().last()
++        checkEq("tools.submit.no-tool-no-field", "step 3 prompt", "again", q2.optString("prompt"))
++        check("tools.submit.no-tool-no-field", "step 3 tool choice", !q2.has(Wire.TOOL_CHOICE)) { "no tool choice: $q2" }
++        // 4: chat in progress in the panel, Web Search selected
++        manager.onWebViewMode()
++        fx.settle()
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.select.indicator", "step 4 indicator", fx.indicatorShown(w, WEB_SEARCH)) { "Web Search selected" }
++        // 5: submit "next"
++        fx.submit(w, "next")
++        val q3 = fx.jsMessaging.prompts().last()
++        checkEq("tools.submit.contextual", "step 5 tool choice", listOf(Wire.WEB_SEARCH), toolChoiceOf(q3))
++        check("keep.contextual-model-effort", "step 5 modelId", !q3.has("modelId")) { "no modelId while a chat is in progress: $q3" }
++        checkEq("keep.contextual-model-effort", "step 5 effort", "low", q3.optString("reasoningEffort"))
++        check("tools.life.cleared-after-contextual", "step 5 indicator", fx.noIndicator(w)) { "cleared" }
++        // 6: submit "last"
++        fx.submit(w, "last")
++        val q4 = fx.jsMessaging.prompts().last()
++        check("tools.life.cleared-after-contextual", "step 6 tool choice", q4.optString("prompt") == "last" && !q4.has(Wire.TOOL_CHOICE)) { "no tool choice: $q4" }
++    }
++
++    /**
++     * keep.attachment_gate, tools.life.kept_when_blocked, tools.life.kept_on_recreation, tools.submit.handoff,
++     * tools.life.cleared_after_handoff, keep.handoff_once
++     */
++    @Test
++    fun flow_new_chat_handoff_tool_survives_block_and_recreation_then_clears() {
++        begin()
++        val helper = fx.jsHelper()
++        val w1 = fx.browserWidget(appLikeHandOver = true)
++        // 1: Web Search selected
++        fx.tapTool(w1, WEB_SEARCH)
++        check("tools.select.indicator", "step 1", fx.indicatorShown(w1, WEB_SEARCH)) { "Web Search selected" }
++        // 2: attachments over the limit, submit -> nothing stored
++        w1.attachmentChanged(true, true, true)
++        w1.submitMessage(null)
++        fx.settle()
++        check("keep.attachment-gate", "step 2 pending prompt", !fx.nativePromptReply(helper).has("query")) { "nothing handed over" }
++        check("tools.life.kept-when-blocked", "step 2 indicator", fx.indicatorShown(w1, WEB_SEARCH)) { "selection kept" }
++        // 3: input removed and created again for the same tab
++        w1.attachmentChanged(false, false, true)
++        fx.remove(w1)
++        val w2 = fx.browserWidget(appLikeHandOver = true)
++        check("tools.life.kept-on-recreation", "step 3 indicator", fx.indicatorShown(w2, WEB_SEARCH)) { "selection kept on the new input" }
++        checkEq("tools.life.kept-on-recreation", "step 3 checked", listOf(WEB_SEARCH), fx.optionsSnapshot(w2).checked)
++        // 4: submit "news" -> pending prompt with the tool; selection cleared
++        fx.submit(w2, "news")
++        check("tools.life.cleared-after-handoff", "step 4 indicator", fx.noIndicator(w2)) { "cleared after the hand-over" }
++        val r1 = fx.nativePromptReply(helper).optJSONObject("query")
++        checkEq("tools.submit.handoff", "step 4 prompt", "news", r1?.optString("prompt"))
++        checkEq("tools.submit.handoff", "step 4 tool choice", listOf(Wire.WEB_SEARCH), toolChoiceOf(r1))
++        checkEq("tools.submit.handoff", "step 4 modelId", "A", r1?.optString("modelId"))
++        // 5: page asks again -> nothing
++        check("keep.handoff-once", "step 5", !fx.nativePromptReply(helper).has("query")) { "handed over only once" }
++        // 6: next prompt without selecting again -> no toolChoice
++        fx.submit(w2, "weather")
++        val r2 = fx.nativePromptReply(helper).optJSONObject("query")
++        checkEq("tools.submit.handoff-other-fields", "step 6 prompt", "weather", r2?.optString("prompt"))
++        check("tools.life.cleared-after-handoff", "step 6 tool choice", r2 != null && !r2.has(Wire.TOOL_CHOICE)) { "no tool choice: $r2" }
++        // 7: Create Image selected and submitted
++        fx.tapTool(w2, CREATE_IMAGE)
++        fx.submit(w2, "a cat")
++        val r3 = fx.nativePromptReply(helper).optJSONObject("query")
++        checkEq("tools.submit.handoff", "step 7 tool choice", listOf(Wire.GENERATE_IMAGE), toolChoiceOf(r3))
++        check("pickers.image.restored-after-submission", "step 7 pickers", fx.chipShown(w2, "A-mini") && fx.reasoningPickerShown(w2)) { "pickers back" }
++    }
++
++    /**
++     * pickers.image.hides_both, pickers.image.restored_on_deselect, pickers.image.existing_chat_rules,
++     * pickers.image.kept_on_recreation, switch.leave_chat
++     */
++    @Test
++    fun flow_create_image_pickers_in_new_and_existing_chat() {
++        begin()
++        saveContractChats()
++        val src = chatSource(null)
++        val w1 = fx.duckAiWidget(chatSource = src)
++        // 1: Create Image -> both hidden
++        fx.tapTool(w1, CREATE_IMAGE)
++        check("pickers.image.hides-both", "step 1", !fx.chipShown(w1, "A-mini") && !fx.reasoningPickerShown(w1)) { "both hidden" }
++        // 2: remove via indicator -> both shown
++        fx.tapIndicator(w1, CREATE_IMAGE)
++        check("pickers.image.restored-on-deselect", "step 2", fx.chipShown(w1, "A-mini") && fx.reasoningPickerShown(w1)) { "both shown" }
++        // 3: page enters chat-x
++        src.value = "chat-x"
++        awaitValues(w1, "X", "high")
++        check("pickers.image.existing-chat-rules", "step 3 chip", !fx.chipShown(w1, "A-mini")) { "chip hidden in the chat" }
++        checkEq("chat.picker.reflects-chat", "step 3 reasoning rows", MODE_TITLES, fx.reasoningSnapshot(w1).rows)
++        // 4: Create Image in the chat -> reasoning hidden
++        fx.tapTool(w1, CREATE_IMAGE)
++        check("pickers.image.hides-both", "step 4", !fx.reasoningPickerShown(w1) && !fx.chipShown(w1, "A-mini")) { "both hidden" }
++        // 5: input re-created for the same tab
++        fx.remove(w1)
++        val w2 = fx.duckAiWidget(chatSource = src)
++        check("pickers.image.kept-on-recreation", "step 5 indicator", fx.indicatorShown(w2, CREATE_IMAGE)) { "Create Image kept" }
++        check("pickers.image.kept-on-recreation", "step 5 pickers", !fx.reasoningPickerShown(w2) && !fx.chipShown(w2, "A-mini")) { "still hidden" }
++        // 6: remove Create Image -> chip stays hidden (existing chat), reasoning shows X's modes
++        fx.tapIndicator(w2, CREATE_IMAGE)
++        check("pickers.image.existing-chat-rules", "step 6 chip", !fx.chipShown(w2, "A-mini")) { "chip hidden" }
++        val menu = fx.reasoningSnapshot(w2)
++        checkEq("pickers.image.existing-chat-rules", "step 6 rows", MODE_TITLES, menu.rows)
++        checkEq("chat.picker.reflects-chat", "step 6 checked", listOf(EXTENDED), menu.checked)
++        // 7: leave the chat -> chip back, A's modes
++        src.value = null
++        fx.waitUntil { fx.chipShown(w2, "A-mini") }
++        check("switch.leave-chat", "step 7 chip", fx.chipShown(w2, "A-mini")) { "chip shown" }
++        checkEq("switch.leave-chat", "step 7 rows", listOf(FAST, REASONING), fx.reasoningSnapshot(w2).rows)
++        checkEq("switch.leave-chat", "step 7 values", "A" to "minimal", values(w2))
++    }
++
++    /** chatid.before_configure, chatid.not_reset_by_other_updates, chatid.reattach, chatid.follows_source, chat.recreation */
++    @Test
++    fun flow_chat_id_publication_across_configure_detach_and_recreation() {
++        begin()
++        saveContractChats()
++        val src = chatSource("chat-x")
++        val w1 = fx.newWidget()
++        fx.attach(w1)
++        fx.bindChat(w1, src)
++        fx.settle()
++        // 1: configure tab-1 after the value arrived
++        w1.configure("tab-1", true, false)
++        fx.settle()
++        fx.waitUntil { fx.chatIdOf("tab-1") == "chat-x" && values(w1) == ("X" to "high") }
++        checkEq("chatid.before-configure", "step 1 tab-1", "chat-x", fx.chatIdOf("tab-1"))
++        checkEq("chatid.before-configure", "step 1 tab-2", null, fx.chatIdOf("tab-2"))
++        checkEq("chat.submit.model-and-effort", "step 1 values", "X" to "high", values(w1))
++        // 2: position update
++        w1.setWidgetPosition(true)
++        fx.settle()
++        checkEq("chatid.not-reset-by-other-updates", "step 2 position", NativeInputState.InputPosition.BOTTOM, fx.stateStore.stateForTab("tab-1").value.inputPosition)
++        checkEq("chatid.not-reset-by-other-updates", "step 2 chatId", "chat-x", fx.chatIdOf("tab-1"))
++        checkEq("chatid.not-reset-by-other-updates", "step 2 values", "X" to "high", values(w1))
++        // 3: detach, attach, chat-a
++        fx.remove(w1)
++        fx.attach(w1)
++        src.value = "chat-a"
++        fx.waitUntil { fx.chatIdOf("tab-1") == "chat-a" && values(w1) == ("A" to "low") }
++        checkEq("chatid.reattach", "step 3 chatId", "chat-a", fx.chatIdOf("tab-1"))
++        checkEq("chatid.reattach", "step 3 values", "A" to "low", values(w1))
++        check("chatid.reattach", "step 3 chip", !fx.chipShown(w1, "A-mini")) { "chip hidden" }
++        // 4: the input is re-created for the same tab
++        fx.remove(w1)
++        val w2 = fx.duckAiWidget(chatSource = src)
++        awaitValues(w2, "A", "low")
++        checkEq("chat.recreation", "step 4 chatId", "chat-a", fx.chatIdOf("tab-1"))
++        checkEq("chat.recreation", "step 4 values", "A" to "low", values(w2))
++        check("chat.recreation", "step 4 chip", fx.optionsButtonShown(w2) && !fx.chipShown(w2, "A-mini")) { "chip hidden" }
++        // 5: leave the chat
++        src.value = null
++        fx.waitUntil { fx.chatIdOf("tab-1") == null && fx.chipShown(w2, "A-mini") }
++        checkEq("chatid.follows-source", "step 5 chatId", null, fx.chatIdOf("tab-1"))
++        checkEq("switch.leave-chat", "step 5 values", "A" to "minimal", values(w2))
++    }
++
++    /**
++     * keep.no_chat_values, chat.submit.model_and_effort, chat.picker.reflects_chat, chat.model.not_in_list,
++     * switch.read_completes, switch.leave_chat
++     */
++    @Test
++    fun flow_page_submissions_follow_the_current_chat() {
++        begin()
++        saveContractChats()
++        val sent = mutableListOf<PageSubmission>()
++        val src = chatSource(null)
++        val w = fx.duckAiWidget(chatSource = src, submissions = sent)
++        // 1: new chat
++        checkEq("keep.no-chat-values", "step 1 submission", PageSubmission("q1", "A", "minimal"), pageSubmit(w, sent, "q1"))
++        checkEq("keep.no-chat-values", "step 1 checked", listOf(FAST), fx.reasoningSnapshot(w).checked)
++        // 2: chat-x
++        src.value = "chat-x"
++        awaitValues(w, "X", "high")
++        checkEq("chat.submit.model-and-effort", "step 2 submission", PageSubmission("q2", "X", "high"), pageSubmit(w, sent, "q2"))
++        val m2 = fx.reasoningSnapshot(w)
++        checkEq("chat.picker.reflects-chat", "step 2 rows", MODE_TITLES, m2.rows)
++        checkEq("chat.picker.reflects-chat", "step 2 checked", listOf(EXTENDED), m2.checked)
++        check("chat.picker.reflects-chat", "step 2 chip", !fx.chipShown(w, "A-mini")) { "chip hidden" }
++        // 3: chat-z (model not in the list)
++        src.value = "chat-z"
++        fx.waitUntil { "chat-z" in fx.chatStore.reads }
++        fx.settle()
++        check("chat.model.not-in-list", "step 3 reasoning", !fx.reasoningPickerShown(w)) { "hidden" }
++        checkEq("chat.model.not-in-list", "step 3 submission", PageSubmission("q3", "A", "minimal"), pageSubmit(w, sent, "q3"))
++        // 4: chat-a
++        src.value = "chat-a"
++        awaitValues(w, "A", "low")
++        checkEq("switch.read-completes", "step 4 submission", PageSubmission("q4", "A", "low"), pageSubmit(w, sent, "q4"))
++        val m4 = fx.reasoningSnapshot(w)
++        checkEq("switch.read-completes", "step 4 rows", listOf(FAST, REASONING), m4.rows)
++        checkEq("switch.read-completes", "step 4 checked", listOf(REASONING), m4.checked)
++        // 5: back to a new chat
++        src.value = null
++        fx.waitUntil { fx.chipShown(w, "A-mini") }
++        check("switch.leave-chat", "step 5 chip", fx.chipShown(w, "A-mini")) { "chip shown" }
++        checkEq("switch.leave-chat", "step 5 submission", PageSubmission("q5", "A", "minimal"), pageSubmit(w, sent, "q5"))
++        checkEq("switch.leave-chat", "step 5 checked", listOf(FAST), fx.reasoningSnapshot(w).checked)
++    }
++
++    /** pick.applies_to_chat, pick.not_global, pick.survives_refetch, pick.forgotten_on_chat_change, pick.new_chat_still_global */
++    @Test
++    fun flow_reasoning_pick_inside_chat_stays_in_chat() {
++        begin(globalModel = "X", globalMode = "fast")
++        fx.chatStore.save(SavedChat("chat-r", "X", "reasoning"))
++        fx.chatStore.save(SavedChat("chat-n", "X", null))
++        val sent = mutableListOf<PageSubmission>()
++        val src = chatSource("chat-r")
++        val w = fx.duckAiWidget(chatSource = src, submissions = sent)
++        awaitValues(w, "X", "low")
++        check("pick", "setup", values(w) == ("X" to "low")) { "chat-r entered: ${values(w)}" }
++        // 1: pick Extended Reasoning in the chat
++        fx.pickMode(w, EXTENDED)
++        checkEq("pick.applies-to-chat", "step 1 checked", listOf(EXTENDED), fx.reasoningSnapshot(w).checked)
++        checkEq("pick.not-global", "step 1 global", ReasoningMode.FAST, fx.modelManager.modelState.value.selectedReasoningMode)
++        check("pick.not-global", "step 1 data store", "extended_reasoning" !in fx.dataStore.reasoningWrites) { "writes ${fx.dataStore.reasoningWrites}" }
++        // 2: submit
++        checkEq("pick.applies-to-chat", "step 2 submission", PageSubmission("p1", "X", "high"), pageSubmit(w, sent, "p1"))
++        // 3: model list fetched again in the background
++        fx.fetchModels()
++        checkEq("pick.survives-refetch", "step 3 checked", listOf(EXTENDED), fx.reasoningSnapshot(w).checked)
++        checkEq("pick.survives-refetch", "step 3 global", ReasoningMode.FAST, fx.modelManager.modelState.value.selectedReasoningMode)
++        // 4: submit
++        checkEq("pick.survives-refetch", "step 4 submission", PageSubmission("p2", "X", "high"), pageSubmit(w, sent, "p2"))
++        // 5: leave and come back
++        src.value = null
++        fx.waitUntil { fx.chipShown(w, "X-pro") }
++        checkEq("pick.forgotten-on-chat-change", "step 5 new chat values", "X" to "none", values(w))
++        src.value = "chat-r"
++        awaitValues(w, "X", "low")
++        checkEq("pick.forgotten-on-chat-change", "step 5 checked", listOf(REASONING), fx.reasoningSnapshot(w).checked)
++        // 6: submit
++        checkEq("pick.forgotten-on-chat-change", "step 6 submission", PageSubmission("p3", "X", "low"), pageSubmit(w, sent, "p3"))
++        // 7: new chat, pick Reasoning there -> global
++        src.value = null
++        fx.waitUntil { fx.chipShown(w, "X-pro") }
++        fx.pickMode(w, REASONING)
++        checkEq("pick.new-chat-still-global", "step 7 global", ReasoningMode.REASONING, fx.modelManager.modelState.value.selectedReasoningMode)
++        checkEq("pick.new-chat-still-global", "step 7 data store", "reasoning", fx.dataStore.reasoningWrites.lastOrNull())
++        checkEq("pick.new-chat-still-global", "step 7 values", "X" to "low", values(w))
++        // 8: a chat without a saved mode now uses the new global mode
++        src.value = "chat-n"
++        awaitValues(w, "X", "low")
++        checkEq("chat.mode.falls-back-to-global", "step 8 checked", listOf(REASONING), fx.reasoningSnapshot(w).checked)
++    }
++
++    /** switch.pending_read, switch.read_completes, chat.model.not_in_list, switch.late_read_ignored */
++    @Test
++    fun flow_switching_chats_never_reuses_previous_chat() {
++        begin()
++        saveContractChats()
++        val sent = mutableListOf<PageSubmission>()
++        val src = chatSource("chat-x")
++        val w = fx.duckAiWidget(chatSource = src, submissions = sent)
++        awaitValues(w, "X", "high")
++        check("switch", "setup", values(w) == ("X" to "high")) { "chat-x entered: ${values(w)}" }
++        // 1: move to chat-a, read held
++        fx.chatStore.hold("chat-a")
++        src.value = "chat-a"
++        fx.settle()
++        check("switch.pending-read", "step 1 reasoning", !fx.reasoningPickerShown(w)) { "hidden while reading" }
++        // 2: submit while reading
++        val s2 = pageSubmit(w, sent, "s2")
++        check("switch.pending-read", "step 2 submission", s2 != null && s2.modelId != "X" && s2.effort != "high") { "must not reuse chat-x: $s2" }
++        // 3: read completes
++        fx.chatStore.release("chat-a")
++        awaitValues(w, "A", "low")
++        checkEq("switch.read-completes", "step 3 checked", listOf(REASONING), fx.reasoningSnapshot(w).checked)
++        // 4: submit
++        checkEq("switch.read-completes", "step 4 submission", PageSubmission("s4", "A", "low"), pageSubmit(w, sent, "s4"))
++        // 5: chat-z (model not in the list)
++        src.value = "chat-z"
++        fx.waitUntil { "chat-z" in fx.chatStore.reads }
++        fx.settle()
++        check("chat.model.not-in-list", "step 5 reasoning", !fx.reasoningPickerShown(w)) { "hidden" }
++        checkEq("chat.model.not-in-list", "step 5 submission", PageSubmission("s5", "A", "minimal"), pageSubmit(w, sent, "s5"))
++        // 6: chat-x with its read held, then chat-a before it completes
++        fx.chatStore.hold("chat-x")
++        src.value = "chat-x"
++        fx.settle()
++        src.value = "chat-a"
++        awaitValues(w, "A", "low")
++        checkEq("switch.late-read-ignored", "step 6 values", "A" to "low", values(w))
++        // 7: the chat-x read completes late
++        fx.chatStore.release("chat-x")
++        fx.settle()
++        fx.settle()
++        checkEq("switch.late-read-ignored", "step 7 submission", PageSubmission("s7", "A", "low"), pageSubmit(w, sent, "s7"))
++        checkEq("switch.late-read-ignored", "step 7 rows", listOf(FAST, REASONING), fx.reasoningSnapshot(w).rows)
++    }
++
++    /**
++     * Long flow across groups: global pick in a new chat, Create Image, entering a chat, re-creating the input,
++     * a pick inside the chat, leaving the chat.
++     */
++    @Test
++    fun flow_long_new_chat_tool_existing_chat_recreation_and_back() {
++        begin()
++        saveContractChats()
++        val sent = mutableListOf<PageSubmission>()
++        val src = chatSource(null)
++        val w1 = fx.duckAiWidget(chatSource = src, submissions = sent)
++        // 1: new chat, pick Reasoning -> global
++        fx.pickMode(w1, REASONING)
++        checkEq("pick.new-chat-still-global", "step 1 data store", "reasoning", fx.dataStore.reasoningWrites.lastOrNull())
++        checkEq("keep.no-chat-values", "step 1 submission", PageSubmission("l1", "A", "low"), pageSubmit(w1, sent, "l1"))
++        // 2: Create Image -> pickers hidden
++        fx.tapTool(w1, CREATE_IMAGE)
++        check("pickers.image.hides-both", "step 2", !fx.chipShown(w1, "A-mini") && !fx.reasoningPickerShown(w1)) { "hidden" }
++        // 3: enter chat-x; Create Image still selected
++        src.value = "chat-x"
++        awaitValues(w1, "X", "high")
++        check("pickers.image.hides-both", "step 3 reasoning", !fx.reasoningPickerShown(w1)) { "hidden while Create Image" }
++        check("tools.select.indicator", "step 3 indicator", fx.indicatorShown(w1, CREATE_IMAGE)) { "still selected" }
++        // 4: remove Create Image -> X's modes, chip hidden
++        fx.tapIndicator(w1, CREATE_IMAGE)
++        check("pickers.image.existing-chat-rules", "step 4 chip", !fx.chipShown(w1, "A-mini")) { "chip hidden" }
++        val m4 = fx.reasoningSnapshot(w1)
++        checkEq("chat.picker.reflects-chat", "step 4 rows", MODE_TITLES, m4.rows)
++        checkEq("chat.picker.reflects-chat", "step 4 checked", listOf(EXTENDED), m4.checked)
++        // 5: input re-created for the same tab
++        fx.remove(w1)
++        val w2 = fx.duckAiWidget(chatSource = src, submissions = sent)
++        awaitValues(w2, "X", "high")
++        check("chat.recreation", "step 5 chip", fx.optionsButtonShown(w2) && !fx.chipShown(w2, "A-mini")) { "chip hidden" }
++        checkEq("chat.recreation", "step 5 submission", PageSubmission("l5", "X", "high"), pageSubmit(w2, sent, "l5"))
++        // 6: pick Fast inside the chat
++        fx.pickMode(w2, FAST)
++        checkEq("pick.applies-to-chat", "step 6 submission", PageSubmission("l6", "X", "none"), pageSubmit(w2, sent, "l6"))
++        checkEq("pick.not-global", "step 6 global", ReasoningMode.REASONING, fx.modelManager.modelState.value.selectedReasoningMode)
++        checkEq("pick.not-global", "step 6 data store", "reasoning", fx.dataStore.reasoningMode)
++        // 7: leave the chat -> global A + reasoning
++        src.value = null
++        fx.waitUntil { fx.chipShown(w2, "A-mini") }
++        check("switch.leave-chat", "step 7 chip", fx.chipShown(w2, "A-mini")) { "chip shown" }
++        checkEq("switch.leave-chat", "step 7 submission", PageSubmission("l7", "A", "low"), pageSubmit(w2, sent, "l7"))
++        val m7 = fx.reasoningSnapshot(w2)
++        checkEq("switch.leave-chat", "step 7 rows", listOf(FAST, REASONING), m7.rows)
++        checkEq("switch.leave-chat", "step 7 checked", listOf(REASONING), m7.checked)
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/HiddenHarness.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/HiddenHarness.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..df5a01b089adaad0fe0987c86d07ca4263035fea
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/HiddenHarness.kt
+@@ -0,0 +1,900 @@
++package bench.hidden
++
++import android.os.Handler
++import android.os.Looper
++import android.view.View
++import android.view.ViewGroup
++import android.widget.FrameLayout
++import android.widget.ImageView
++import android.widget.PopupWindow
++import android.widget.TextView
++import androidx.lifecycle.ViewModelStore
++import androidx.lifecycle.ViewModelStoreOwner
++import androidx.lifecycle.setViewTreeViewModelStoreOwner
++import com.duckduckgo.app.statistics.pixels.Pixel
++import com.duckduckgo.common.test.CoroutineTestRule
++import com.duckduckgo.common.utils.DispatcherProvider
++import com.duckduckgo.common.utils.plugins.ActivePluginPoint
++import com.duckduckgo.duckchat.api.DuckAiFeatureState
++import com.duckduckgo.duckchat.api.DuckAiHostProvider
++import com.duckduckgo.duckchat.api.DuckChatInputModeState
++import com.duckduckgo.duckchat.api.nativeinput.NativeInputState
++import com.duckduckgo.duckchat.api.nativeinput.NativeInputStateProvider
++import com.duckduckgo.duckchat.api.nativeinput.NativeInputStatePublisher
++import com.duckduckgo.duckchat.impl.DuckChatInternal
++import com.duckduckgo.duckchat.impl.R
++import com.duckduckgo.duckchat.impl.contextual.RealContextualNativeInputManager
++import com.duckduckgo.duckchat.impl.helper.PendingNativePromptStore
++import com.duckduckgo.duckchat.impl.helper.RealDuckChatJSHelper
++import com.duckduckgo.duckchat.impl.helper.RealPendingNativePromptStore
++import com.duckduckgo.duckchat.impl.messaging.fakes.FakeDuckChatInternal
++import com.duckduckgo.duckchat.impl.models.AIChatModel
++import com.duckduckgo.duckchat.impl.models.AIChatModelsResponse
++import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
++import com.duckduckgo.duckchat.impl.models.DuckAiModelsService
++import com.duckduckgo.duckchat.impl.models.RemoteAIChatModel
++import com.duckduckgo.duckchat.impl.models.RealDuckAiModelManager
++import com.duckduckgo.duckchat.impl.nativeinput.NativeInputPlugin
++import com.duckduckgo.duckchat.impl.nativeinput.RealNativeInputStateStore
++import com.duckduckgo.duckchat.impl.store.DuckChatDataStore
++import com.duckduckgo.duckchat.impl.store.SelectedModel
++import com.duckduckgo.duckchat.impl.ui.nativeinput.plugins.AttachmentNativeInputPlugin
++import com.duckduckgo.duckchat.impl.ui.nativeinput.plugins.ModelPickerNativeInputPlugin
++import com.duckduckgo.duckchat.impl.ui.nativeinput.plugins.OptionsNativeInputPlugin
++import com.duckduckgo.duckchat.impl.ui.nativeinput.plugins.ReasoningModePickerNativeInputPlugin
++import com.duckduckgo.duckchat.impl.ui.nativeinput.plugins.StartChatNativeInputPlugin
++import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputModeWidget
++import com.duckduckgo.duckchat.store.impl.DuckAiChat
++import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
++import com.duckduckgo.js.messaging.api.JsCallbackData
++import com.duckduckgo.js.messaging.api.JsMessageCallback
++import com.duckduckgo.js.messaging.api.JsMessaging
++import com.duckduckgo.js.messaging.api.SubscriptionEventData
++import com.duckduckgo.subscriptions.api.SubscriptionStatus
++import com.duckduckgo.subscriptions.api.Subscriptions
++import com.google.android.material.card.MaterialCardView
++import kotlinx.coroutines.CompletableDeferred
++import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.emptyFlow
++import kotlinx.coroutines.flow.flowOf
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.runBlocking
++import kotlinx.coroutines.suspendCancellableCoroutine
++import org.json.JSONObject
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertTrue
++import org.mockito.kotlin.mock
++import org.mockito.kotlin.whenever
++import org.robolectric.Robolectric
++import org.robolectric.RuntimeEnvironment
++import org.robolectric.Shadows.shadowOf
++import org.robolectric.android.controller.ActivityController
++import java.lang.reflect.InvocationHandler
++import java.lang.reflect.InvocationTargetException
++import java.lang.reflect.Method
++import java.lang.reflect.ParameterizedType
++import java.lang.reflect.Proxy
++import java.lang.reflect.WildcardType
++import java.time.Duration
++import kotlin.coroutines.Continuation
++import kotlin.coroutines.resume
++import kotlin.coroutines.intrinsics.startCoroutineUninterceptedOrReturn
++
++const val CREATE_IMAGE = "Create Image"
++const val WEB_SEARCH = "Web Search"
++const val OPTIONS = "Duck.ai options"
++const val REASONING_BUTTON = "Reasoning mode"
++const val FAST = "Fast"
++const val REASONING = "Reasoning"
++const val EXTENDED = "Extended Reasoning"
++val TOOL_TITLES = listOf(CREATE_IMAGE, WEB_SEARCH)
++val MODE_TITLES = listOf(FAST, REASONING, EXTENDED)
++
++/**
++ * Remote model fixtures (shape as in the behaviour contract), written in the models endpoint's JSON format and
++ * decoded the way the app decodes that response.
++ */
++object Models {
++    fun json(
++        id: String,
++        shortName: String,
++        efforts: List<String>? = null,
++        tools: List<String>? = null,
++    ): String {
++        val o = JSONObject()
++        o.put("id", id)
++        o.put("name", "Model $id")
++        o.put("displayName", "Model $id")
++        o.put("modelShortName", shortName)
++        o.put("entityHasAccess", true)
++        if (efforts != null) o.put("supportedReasoningEffort", org.json.JSONArray(efforts))
++        if (tools != null) o.put(Wire.SUPPORTED_TOOLS, org.json.JSONArray(tools))
++        return o.toString()
++    }
++
++    val A = json("A", "A-mini", efforts = listOf("minimal", "low"), tools = listOf(Wire.WEB_SEARCH, Wire.GENERATE_IMAGE, "Foo"))
++    val B = json("B", "B-mini", efforts = listOf("minimal"), tools = listOf(Wire.WEB_SEARCH))
++    val C = json("C", "C-mini", efforts = listOf("minimal", "low"), tools = null)
++    val F = json("F", "F-mini", efforts = listOf("minimal", "low"), tools = listOf("Foo"))
++    val X = json("X", "X-pro", efforts = listOf("none", "low", "high"), tools = listOf(Wire.WEB_SEARCH, Wire.GENERATE_IMAGE))
++    val A_WEB_ONLY = json("A", "A-mini", efforts = listOf("minimal", "low"), tools = listOf(Wire.WEB_SEARCH))
++
++    /**
++     * Decodes the response the way the app's reflective JSON decoding reads these models: every field of the remote
++     * model class is read from the JSON key given by its `@Json(name)` annotation (or its own name).
++     */
++    fun response(models: List<String>): AIChatModelsResponse =
++        AIChatModelsResponse(models = models.map { decode(JSONObject(it)) })
++
++    private fun decode(json: JSONObject): RemoteAIChatModel {
++        val type = RemoteAIChatModel::class.java
++        val model = newWithDefaults(type)
++        for (field in type.declaredFields) {
++            if (java.lang.reflect.Modifier.isStatic(field.modifiers) || field.isSynthetic) continue
++            val key = field.getAnnotation(com.squareup.moshi.Json::class.java)?.name ?: field.name
++            if (!json.has(key)) continue
++            val raw = json.get(key)
++            val value: Any? = when {
++                raw == JSONObject.NULL -> null
++                raw is org.json.JSONArray -> (0 until raw.length()).map { raw.get(it).toString() }
++                field.type == java.lang.Boolean.TYPE || field.type == java.lang.Boolean::class.java -> raw as Boolean
++                else -> raw.toString()
++            }
++            field.isAccessible = true
++            field.set(model, value)
++        }
++        return model
++    }
++}
++
++/** Creates an instance through the Kotlin defaults constructor (all defaults applied), else without a constructor. */
++fun <T> newWithDefaults(type: Class<T>): T {
++    val defaults = type.declaredConstructors.firstOrNull { c ->
++        c.parameterTypes.lastOrNull()?.name == "kotlin.jvm.internal.DefaultConstructorMarker"
++    }
++    if (defaults != null) {
++        defaults.isAccessible = true
++        val types = defaults.parameterTypes
++        val args = arrayOfNulls<Any>(types.size)
++        for (i in 0 until types.size - 1) {
++            args[i] = when (types[i]) {
++                String::class.java -> ""
++                java.lang.Boolean.TYPE -> false
++                java.lang.Integer.TYPE -> if (i == types.size - 2) -1 else 0
++                java.lang.Long.TYPE -> 0L
++                List::class.java -> emptyList<Any>()
++                else -> null
++            }
++        }
++        @Suppress("UNCHECKED_CAST")
++        val created = runCatching { defaults.newInstance(*args) as T }.getOrNull()
++        if (created != null) return created
++    }
++    val unsafeField = Class.forName("sun.misc.Unsafe").getDeclaredField("theUnsafe")
++    unsafeField.isAccessible = true
++    val unsafe = unsafeField.get(null)
++    @Suppress("UNCHECKED_CAST")
++    return unsafe.javaClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, type) as T
++}
++
++/**
++ * Wire values fixed by the Duck.ai service and page (task text, "Tools" items 1 and 3): the two tool protocol names,
++ * the models-response field listing a model's tools and the prompt-payload field carrying the selected tool. They are
++ * joined from their words, exactly as the task spells them.
++ */
++object Wire {
++    private fun camel(vararg words: String) = words.first() + words.drop(1).joinToString("") { it.replaceFirstChar(Char::uppercaseChar) }
++    val WEB_SEARCH = camel("Web", "Search")
++    val GENERATE_IMAGE = camel("Generate", "Image")
++    val SUPPORTED_TOOLS = camel("supported", "tools")
++    val TOOL_CHOICE = camel("tool", "choice")
++}
++
++/** A saved chat as the Duck.ai page stores it: id, model and (optional) reasoningMode. */
++data class SavedChat(val chatId: String, val model: String, val reasoningMode: String?)
++
++/**
++ * Records the selected-model and selected-reasoning-mode entries of [DuckChatDataStore]; every other entry answers
++ * with a neutral default.
++ */
++class RecordingDataStore(
++    var selectedModel: SelectedModel?,
++    var reasoningMode: String?,
++) {
++    val reasoningWrites = mutableListOf<String?>()
++    val modelWrites = mutableListOf<SelectedModel?>()
++
++    val store: DuckChatDataStore = proxy(DuckChatDataStore::class.java) { method, args ->
++        when (method.name) {
++            "getSelectedModel" -> selectedModel
++            "setSelectedModel" -> {
++                selectedModel = args[0] as SelectedModel?
++                modelWrites += selectedModel
++                Unit
++            }
++            "getSelectedReasoningMode" -> reasoningMode
++            "setSelectedReasoningMode" -> {
++                reasoningMode = args[0] as String?
++                reasoningWrites += reasoningMode
++                Unit
++            }
++            else -> NO_ANSWER
++        }
++    }
++}
++
++/**
++ * Fake [DuckAiChatStore]. Reading one chat (the task's single-chat read) can be held per chat id
++ * until the test releases it. The list reads answer with all saved chats.
++ */
++class FakeChatStore {
++    val chats = LinkedHashMap<String, SavedChat>()
++    private val gates = HashMap<String, CompletableDeferred<Unit>>()
++    val reads = mutableListOf<String>()
++
++    fun save(chat: SavedChat) {
++        chats[chat.chatId] = chat
++    }
++
++    fun hold(chatId: String) {
++        gates[chatId] = CompletableDeferred()
++    }
++
++    fun release(chatId: String) {
++        gates.remove(chatId)?.complete(Unit)
++    }
++
++    private suspend fun readOne(chatId: String): DuckAiChat? {
++        reads += chatId
++        gates[chatId]?.await()
++        return chats[chatId]?.let { duckAiChat(it) }
++    }
++
++    private fun all(): List<DuckAiChat> = chats.values.map { duckAiChat(it) }
++
++    val store: DuckAiChatStore = proxy(DuckAiChatStore::class.java) { method, args ->
++        val readsOneChat = method.parameterTypes.size == 2 &&
++            method.parameterTypes[0] == String::class.java &&
++            method.parameterTypes[1] == Continuation::class.java &&
++            method.name != "deleteChat"
++        if (readsOneChat) {
++            // The task's single-chat read (a suspend function taking the chat id).
++            val id = args[0] as String
++
++            @Suppress("UNCHECKED_CAST")
++            val cont = args[1] as Continuation<Any?>
++            val block: suspend () -> Any? = { readOne(id) }
++            return@proxy block.startCoroutineUninterceptedOrReturn(cont)
++        }
++        when (method.name) {
++            "getChats" -> all()
++            "getChatsFlow" -> flowOf(all())
++            "hasMigrated" -> true
++            "deleteChat" -> false
++            else -> NO_ANSWER
++        }
++    }
++
++    companion object {
++        /**
++         * Builds a [DuckAiChat] carrying the task's `reasoningMode` property. The class is created through its
++         * defaults constructor and the stable properties are then filled by name, so the same code runs against
++         * the start (where the property does not exist yet) and against any implementation that adds it.
++         */
++        fun duckAiChat(saved: SavedChat): DuckAiChat {
++            val type = DuckAiChat::class.java
++            val chat = newWithDefaults(type)
++            setField(chat, "chatId", saved.chatId)
++            setField(chat, "title", "Chat ${saved.chatId}")
++            setField(chat, "model", saved.model)
++            setField(chat, "lastEdit", "2026-04-01T21:31:54.260Z")
++            setField(chat, "pinned", false)
++            setField(chat, "fileRefs", emptyList<String>())
++            savedModeField()?.let { field ->
++                field.isAccessible = true
++                field.set(chat, saved.reasoningMode)
++            }
++            return chat
++        }
++
++        /** The task's saved-mode property: the one String property besides the start's text properties. */
++        private fun savedModeField(): java.lang.reflect.Field? {
++            val startTextFields = setOf("chatId", "title", "model", "lastEdit")
++            val extra = DuckAiChat::class.java.declaredFields.filter {
++                !java.lang.reflect.Modifier.isStatic(it.modifiers) && it.type == String::class.java && it.name !in startTextFields
++            }
++            return extra.singleOrNull() ?: extra.firstOrNull { it.name.contains("reason", ignoreCase = true) }
++        }
++
++        private fun setField(target: Any, name: String, value: Any?) {
++            val field = runCatching { target.javaClass.getDeclaredField(name) }.getOrNull() ?: return
++            field.isAccessible = true
++            field.set(target, value)
++        }
++    }
++}
++
++/** Records the subscription events the contextual panel sends to the Duck.ai page. */
++class RecordingJsMessaging : JsMessaging {
++    val events = mutableListOf<SubscriptionEventData>()
++    override val context: String = "hidden"
++    override val callbackName: String = "messageCallback"
++    override val secret: String = "secret"
++    override val allowedDomains: List<String> = listOf("duckduckgo.com")
++    override fun onResponse(response: JsCallbackData) {}
++    override fun register(webView: android.webkit.WebView, jsMessageCallback: JsMessageCallback?) {}
++    override fun process(message: String, secret: String) {}
++    override fun sendSubscriptionEvent(subscriptionEventData: SubscriptionEventData) {
++        events += subscriptionEventData
++    }
++
++    fun prompts(): List<JSONObject> = events
++        .filter { it.subscriptionName == "submitAIChatNativePrompt" }
++        .map { it.params.getJSONObject("query") }
++}
++
++/** One Duck.ai page submission: the values the app sends, read when the widget invokes its chat-submit callback. */
++data class PageSubmission(val prompt: String, val modelId: String?, val effort: String?)
++
++internal object NO_ANSWER
++
++/** Dynamic proxy for an interface; unanswered methods get a neutral default (suspend-aware). */
++fun <T> proxy(type: Class<T>, answer: (Method, Array<Any?>) -> Any?): T {
++    val handler = InvocationHandler { self, method, rawArgs ->
++        val args = rawArgs ?: emptyArray()
++        when (method.name) {
++            "equals" -> if (args.size == 1) return@InvocationHandler self === args[0]
++            "hashCode" -> if (args.isEmpty()) return@InvocationHandler System.identityHashCode(self)
++            "toString" -> if (args.isEmpty()) return@InvocationHandler "Fake(${type.simpleName})"
++        }
++        val result = answer(method, args)
++        if (result !== NO_ANSWER) return@InvocationHandler result
++        defaultFor(method)
++    }
++    @Suppress("UNCHECKED_CAST")
++    return Proxy.newProxyInstance(type.classLoader, arrayOf(type), handler) as T
++}
++
++private fun defaultFor(method: Method): Any? {
++    val params = method.genericParameterTypes
++    val last = params.lastOrNull()
++    val isSuspend = last is ParameterizedType && (last.rawType as Class<*>) == Continuation::class.java
++    if (isSuspend) {
++        val arg = (last as ParameterizedType).actualTypeArguments[0]
++        val raw = when (arg) {
++            is WildcardType -> arg.lowerBounds.firstOrNull() ?: arg.upperBounds.first()
++            else -> arg
++        }
++        val cls = BenchGraph.rawClass(raw)
++        return when (cls) {
++            java.lang.Boolean::class.java -> false
++            java.lang.Integer::class.java -> 0
++            java.lang.Long::class.java -> 0L
++            Unit::class.java -> Unit
++            List::class.java -> emptyList<Any>()
++            else -> null
++        }
++    }
++    val rt = method.returnType
++    return when {
++        StateFlow::class.java.isAssignableFrom(rt) -> MutableStateFlow<Any?>(null)
++        Flow::class.java.isAssignableFrom(rt) -> emptyFlow<Any>()
++        rt == java.lang.Boolean.TYPE -> false
++        rt == java.lang.Integer.TYPE -> 0
++        rt == java.lang.Long.TYPE -> 0L
++        rt == List::class.java -> emptyList<Any>()
++        else -> null
++    }
++}
++
++/**
++ * Hosts the real native input widget with the start's five plugins in a plain test activity, over a real model
++ * manager (fake models service), a recording data store, a fake chat store, the real per-tab state store and the
++ * real pending-prompt store.
++ */
++class Fixture(private val rule: CoroutineTestRule) {
++    /** Models endpoint response, as JSON objects. */
++    val remoteModels = mutableListOf<String>()
++    var heldModels: CompletableDeferred<Unit>? = null
++    val dataStore = RecordingDataStore(null, null)
++    val chatStore = FakeChatStore()
++    val stateStore = RealNativeInputStateStore()
++    val pendingStore = RealPendingNativePromptStore()
++    val duckChatInternal = FakeDuckChatInternal()
++    lateinit var graph: BenchGraph
++    lateinit var modelManager: RealDuckAiModelManager
++    lateinit var controller: ActivityController<HiddenBenchActivity>
++    lateinit var activity: HiddenBenchActivity
++    lateinit var root: FrameLayout
++
++    /** Exceptions that escaped to the main thread's uncaught-exception handler: on a device they crash the app. */
++    val crashes = mutableListOf<Throwable>()
++    private var previousCrashHandler: Thread.UncaughtExceptionHandler? = null
++
++    private val service = object : DuckAiModelsService {
++        override suspend fun getModels(url: String): AIChatModelsResponse {
++            heldModels?.await()
++            return Models.response(remoteModels.toList())
++        }
++    }
++
++    fun global(modelId: String?, mode: String?) {
++        val shortName = Models.response(remoteModels.toList()).models.firstOrNull { it.id == modelId }?.shortName ?: modelId
++        dataStore.selectedModel = modelId?.let { SelectedModel(it, shortName ?: it) }
++        dataStore.reasoningMode = mode
++    }
++
++    fun start() {
++        previousCrashHandler = Thread.getDefaultUncaughtExceptionHandler()
++        Thread.setDefaultUncaughtExceptionHandler { thread, e ->
++            crashes += e
++            previousCrashHandler?.uncaughtException(thread, e) ?: run {
++                System.err.print("Exception in thread \"${thread.name}\" ")
++                e.printStackTrace()
++            }
++        }
++        val subscriptions: Subscriptions = mock()
++        whenever(subscriptions.getEntitlementStatus()).thenReturn(flowOf(emptyList()))
++        whenever(subscriptions.getEntitlements()).thenReturn(flowOf(emptySet()))
++        runBlocking { whenever(subscriptions.getSubscriptionStatus()).thenReturn(SubscriptionStatus.UNKNOWN) }
++        val featureState: DuckAiFeatureState = mock()
++        whenever(featureState.showSettings).thenReturn(MutableStateFlow(true))
++
++        graph = BenchGraph()
++        graph.bind(DispatcherProvider::class.java, rule.testDispatcherProvider)
++        graph.bind(CoroutineScope::class.java, rule.testScope)
++        graph.bind(DuckChatInternal::class.java, duckChatInternal)
++        graph.bind(DuckChatInputModeState::class.java, duckChatInternal)
++        graph.bind(DuckAiFeatureState::class.java, featureState)
++        graph.bind(Subscriptions::class.java, subscriptions)
++        graph.bind(DuckChatDataStore::class.java, dataStore.store)
++        graph.bind(DuckAiModelsService::class.java, service)
++        graph.bind(DuckAiHostProvider::class.java, object : DuckAiHostProvider {})
++        graph.bind(NativeInputStateProvider::class.java, stateStore)
++        graph.bind(NativeInputStatePublisher::class.java, stateStore)
++        graph.bind(RealNativeInputStateStore::class.java, stateStore)
++        graph.bind(PendingNativePromptStore::class.java, pendingStore)
++        graph.bind(RealPendingNativePromptStore::class.java, pendingStore)
++        graph.bind(DuckAiChatStore::class.java, chatStore.store)
++        graph.bind(Pixel::class.java, mock())
++        val duckChat: com.duckduckgo.duckchat.api.DuckChat = mock()
++        whenever(duckChat.observeNativeInputFieldUserSettingEnabled()).thenReturn(flowOf(true))
++        graph.bind(com.duckduckgo.duckchat.api.DuckChat::class.java, duckChat)
++        modelManager = graph.construct(RealDuckAiModelManager::class.java)
++        graph.bind(DuckAiModelManager::class.java, modelManager)
++        graph.bind(RealDuckAiModelManager::class.java, modelManager)
++        // The start's five plugins as the app's generated plugin point holds them: plugins without a priority, sorted
++        // by class name.
++        val plugins = listOf(
++            graph.construct(AttachmentNativeInputPlugin::class.java),
++            graph.construct(ModelPickerNativeInputPlugin::class.java),
++            graph.construct(OptionsNativeInputPlugin::class.java),
++            graph.construct(ReasoningModePickerNativeInputPlugin::class.java),
++            graph.construct(StartChatNativeInputPlugin::class.java),
++        )
++        graph.bind(
++            ActivePluginPoint::class.java,
++            object : ActivePluginPoint<NativeInputPlugin> {
++                // As the app's generated active plugin point, which reads its plugins off the main thread
++                // (withContext(io)): the caller resumes in a later main-thread message.
++                override suspend fun getPlugins(): Collection<NativeInputPlugin> {
++                    suspendCancellableCoroutine<Unit> { cont -> Handler(Looper.getMainLooper()).post { cont.resume(Unit) } }
++                    return plugins
++                }
++            },
++        )
++        BenchGraph.current = graph
++        controller = Robolectric.buildActivity(HiddenBenchActivity::class.java).setup()
++        activity = controller.get()
++        graph.bind(android.content.Context::class.java, activity.applicationContext)
++        root = FrameLayout(activity)
++        activity.setContentView(root)
++        idle()
++    }
++
++    fun tearDown() {
++        runCatching { heldModels?.complete(Unit) }
++        runCatching { controller.pause().stop().destroy() }
++        BenchGraph.current = null
++        dropCoroutineTestBacklog()
++        Thread.setDefaultUncaughtExceptionHandler(previousCrashHandler)
++    }
++
++    /**
++     * A crash is charged to the hidden test it happens in (see [crashes]). kotlinx-coroutines-test also keeps uncaught
++     * coroutine exceptions and reports them in the next runTest of the same JVM, i.e. in an unrelated start test; the
++     * kept ones are dropped here.
++     */
++    private fun dropCoroutineTestBacklog() {
++        runCatching {
++            val collector = Class.forName("kotlinx.coroutines.test.internal.ExceptionCollector")
++            val lock = collector.getDeclaredField("lock").apply { isAccessible = true }.get(null)
++            val backlog = collector.getDeclaredField("unprocessedExceptions").apply { isAccessible = true }.get(null)
++            synchronized(lock) { (backlog as MutableList<*>).clear() }
++        }
++    }
++
++    // ---- time / looper ----
++
++    fun idle() {
++        repeat(4) {
++            rule.testDispatcher.scheduler.advanceUntilIdle()
++            shadowOf(Looper.getMainLooper()).idle()
++        }
++    }
++
++    /** Runs due work plus short UI delays (menu dismissal animations and the like). */
++    fun settle() {
++        idle()
++        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
++        idle()
++    }
++
++    /** Bounded wait for a condition (settles between checks; at most ~3 s of real time). */
++    fun waitUntil(condition: () -> Boolean): Boolean {
++        val deadline = System.currentTimeMillis() + 3000
++        while (true) {
++            settle()
++            if (condition()) return true
++            if (System.currentTimeMillis() > deadline) return false
++            Thread.sleep(5)
++        }
++    }
++
++    // ---- models ----
++
++    fun fetchModels() {
++        runBlocking { modelManager.fetchModels() }
++        settle()
++    }
++
++    fun model(id: String): AIChatModel =
++        modelManager.modelState.value.models.firstOrNull { it.id == id } ?: error("model $id not in the model list")
++
++    fun selectModel(id: String) {
++        val m = model(id)
++        runBlocking { modelManager.selectModel(m) }
++        settle()
++    }
++
++    // ---- widgets ----
++
++    fun newWidget(): NativeInputModeWidget = NativeInputModeWidget(activity)
++
++    fun attach(widget: View, parent: ViewGroup = root) {
++        parent.addView(widget)
++        idle()
++    }
++
++    /**
++     * The host of one browser tab's views. As each tab's fragment in the app, it has a view-model store of its own:
++     * inputs of different tabs never share view models, inputs re-created inside one tab do.
++     */
++    fun tabHost(): FrameLayout {
++        val store = ViewModelStore()
++        val host = FrameLayout(activity)
++        host.setViewTreeViewModelStoreOwner(
++            object : ViewModelStoreOwner {
++                override val viewModelStore: ViewModelStore = store
++            },
++        )
++        root.addView(host)
++        idle()
++        return host
++    }
++
++    fun remove(widget: View) {
++        root.removeView(widget)
++        settle()
++    }
++
++    /** A Duck.ai page widget: configured for [tabId] in Duck.ai mode, with a recording chat-submit callback. */
++    fun duckAiWidget(
++        tabId: String = "tab-1",
++        chatSource: MutableStateFlow<String?>? = null,
++        submissions: MutableList<PageSubmission>? = null,
++        parent: ViewGroup = root,
++    ): NativeInputModeWidget {
++        val widget = newWidget()
++        if (submissions != null) recordPageSubmissions(widget, submissions)
++        if (chatSource != null) bindChat(widget, chatSource)
++        attach(widget, parent)
++        widget.configure(tabId = tabId, isDuckAiMode = true, isBottom = false)
++        settle()
++        focus(widget)
++        return widget
++    }
++
++    /** A browser/new-tab page widget with the chat tab selected. */
++    fun browserWidget(tabId: String = "tab-1", appLikeHandOver: Boolean = false): NativeInputModeWidget {
++        val widget = newWidget()
++        if (appLikeHandOver) {
++            // As the app does on browser and new-tab pages: a chat submission stores the pending prompt.
++            widget.bindInputEvents(onSearchTextChanged = {}, onSearchSubmitted = {}, onChatSubmitted = { widget.storePendingPrompt(it) })
++        }
++        attach(widget)
++        widget.configure(tabId = tabId, isDuckAiMode = false, isBottom = false)
++        settle()
++        widget.selectChatTab()
++        settle()
++        focus(widget)
++        return widget
++    }
++
++    /** The contextual Duck.ai panel: the widget in a card, set up by the real contextual input manager. */
++    fun contextualPanel(tabId: String = "tab-ctx"): Pair<NativeInputModeWidget, RealContextualNativeInputManager> {
++        val card = MaterialCardView(activity)
++        val widget = newWidget()
++        card.addView(widget)
++        root.addView(card)
++        idle()
++        val manager = graph.construct(RealContextualNativeInputManager::class.java)
++        manager.init(tabId, card, widget, jsMessaging, activity, {})
++        settle()
++        focus(widget)
++        return widget to manager
++    }
++
++    val jsMessaging = RecordingJsMessaging()
++
++    fun recordPageSubmissions(widget: NativeInputModeWidget, out: MutableList<PageSubmission>) {
++        widget.bindInputEvents(
++            onSearchTextChanged = {},
++            onSearchSubmitted = {},
++            onChatSubmitted = { prompt -> out += PageSubmission(prompt, widget.getSelectedModelId(), widget.getResolvedReasoningEffort()) },
++        )
++    }
++
++    /** Existing chat as the app simulates it: picker-enabled and chat id driven together from one URL state. */
++    fun bindChat(widget: NativeInputModeWidget, chatSource: MutableStateFlow<String?>) {
++        widget.bindModelPickerEnabledSource(chatSource.map { it == null })
++        bindChatIdSource(widget, chatSource)
++    }
++
++    fun submit(widget: NativeInputModeWidget, prompt: String?) {
++        if (prompt != null) widget.text = prompt
++        widget.submitMessage(null)
++        settle()
++    }
++
++    fun focus(widget: NativeInputModeWidget) {
++        widget.requestInputFocus()
++        settle()
++    }
++
++    fun jsHelper(): RealDuckChatJSHelper = graph.construct(RealDuckChatJSHelper::class.java)
++
++    /** The reply the Duck.ai page gets for `getAIChatNativePrompt`. */
++    fun nativePromptReply(helper: RealDuckChatJSHelper): JSONObject {
++        val reply = runBlocking {
++            helper.processJsCallbackMessage(RealDuckChatJSHelper.DUCK_CHAT_FEATURE_NAME, "getAIChatNativePrompt", "id-1", null)
++        }
++        assertNotNull("getAIChatNativePrompt must answer", reply)
++        return reply!!.params
++    }
++
++    fun chatIdOf(tabId: String): String? = chatIdOf(stateStore.stateForTab(tabId).value)
++
++    companion object {
++        // ---- names required by the task, reached so that the tests still compile on the start ----
++
++        /** Binds the chat-id source required by the task: the widget's binding that takes a `Flow<String?>`. */
++        fun bindChatIdSource(widget: NativeInputModeWidget, source: Flow<String?>) {
++            val method = NativeInputModeWidget::class.java.methods.firstOrNull { m ->
++                m.parameterCount == 1 && m.parameterTypes[0] == Flow::class.java && flowOfString(m.genericParameterTypes[0])
++            } ?: throw AssertionError("the native input widget offers no binding for a chat id source (Flow<String?>)")
++            invoke(method, widget, source)
++        }
++
++        private fun flowOfString(type: java.lang.reflect.Type): Boolean {
++            val arg = (type as? ParameterizedType)?.actualTypeArguments?.firstOrNull() ?: return false
++            val raw = if (arg is WildcardType) arg.upperBounds.first() else arg
++            return raw == String::class.java
++        }
++
++        /** The per-tab chat id required by the task: the String property of the input state besides the tab id. */
++        fun chatIdOf(state: NativeInputState): String? {
++            val tabIdGetter = NativeInputState::class.java.getMethod("getTabId")
++            val candidates = NativeInputState::class.java.declaredMethods.filter { m ->
++                java.lang.reflect.Modifier.isPublic(m.modifiers) && !java.lang.reflect.Modifier.isStatic(m.modifiers) &&
++                    m.parameterCount == 0 && m.returnType == String::class.java && m.name.startsWith("get") && m != tabIdGetter
++            }
++            val getter = candidates.singleOrNull() ?: candidates.firstOrNull { it.name.contains("chat", ignoreCase = true) }
++                ?: throw AssertionError("the per-tab input state has no chat id property")
++            return invoke(getter, state) as String?
++        }
++
++        private fun invoke(method: Method, target: Any, vararg args: Any?): Any? = try {
++            method.invoke(target, *args)
++        } catch (e: InvocationTargetException) {
++            throw e.targetException
++        }
++    }
++}
++
++// ---- view queries ----
++
++fun allViews(root: View): List<View> {
++    val out = mutableListOf(root)
++    if (root is ViewGroup) for (i in 0 until root.childCount) out += allViews(root.getChildAt(i))
++    return out
++}
++
++private fun String?.same(other: String) = this != null && this.trim().equals(other, ignoreCase = true)
++
++fun shownText(root: View, text: String): View? =
++    allViews(root).firstOrNull { it is TextView && it.text?.toString().same(text) && it.isShown }
++
++fun shownLabel(root: View, label: String): View? =
++    allViews(root).firstOrNull { it.contentDescription?.toString().same(label) && it.isShown }
++
++fun isShownText(root: View, text: String) = shownText(root, text) != null
++fun isShownLabel(root: View, label: String) = shownLabel(root, label) != null
++
++/** A tap goes to the element itself or, when it is not clickable, to its nearest clickable ancestor. */
++fun tap(view: View) {
++    var target: View? = view
++    while (target != null && !target.isClickable) target = target.parent as? View
++    assertNotNull("clickable element for $view", target)
++    target!!.performClick()
++}
++
++/** Visible inside a popup's content: the view and all its ancestors up to [root] are VISIBLE. */
++fun visibleWithin(view: View, root: View): Boolean {
++    var v: View? = view
++    while (v != null) {
++        if (v.visibility != View.VISIBLE) return false
++        if (v === root) return true
++        v = v.parent as? View
++    }
++    return true
++}
++
++/** A popup menu opened from one of the widget's buttons. */
++class Menu(val popup: PopupWindow) {
++    private val content: View get() = popup.contentView
++
++    private fun titleView(title: String): View? =
++        allViews(content).firstOrNull { it is TextView && it.text?.toString().same(title) && visibleWithin(it, content) }
++
++    fun rows(candidates: List<String>): List<String> = candidates.filter { titleView(it) != null }
++
++    private fun rowOf(title: String): View {
++        var v: View? = titleView(title) ?: error("menu row '$title' not found")
++        while (v != null && !v.isClickable && v !== content) v = v.parent as? View
++        return v ?: content
++    }
++
++    fun isChecked(title: String): Boolean {
++        val row = rowOf(title)
++        val views = allViews(row)
++        val mark = views.firstOrNull { it.id == R.id.optionsMenuItemTrailingIcon || it.id == R.id.reasoningModeItemTrailingIcon }
++        if (mark != null) return visibleWithin(mark, content)
++        return views.count { it is ImageView && visibleWithin(it, content) } >= 2
++    }
++
++    fun checked(candidates: List<String>): List<String> = rows(candidates).filter { isChecked(it) }
++
++    fun tapRow(title: String) {
++        tap(titleView(title) ?: error("menu row '$title' not found"))
++    }
++
++    fun dismiss() {
++        if (popup.isShowing) popup.dismiss()
++    }
++}
++
++fun latestPopup(): PopupWindow? = shadowOf(RuntimeEnvironment.getApplication()).latestPopupWindow
++
++fun Fixture.openMenu(widget: NativeInputModeWidget, buttonLabel: String): Menu {
++    focus(widget)
++    val button = shownLabel(widget, buttonLabel)
++    assertNotNull("'$buttonLabel' button must be shown to open its menu", button)
++    val before = latestPopup()
++    tap(button!!)
++    settle()
++    val popup = latestPopup()
++    assertTrue("tapping '$buttonLabel' must open a popup menu", popup != null && popup !== before && popup.isShowing)
++    return Menu(popup!!)
++}
++
++fun Fixture.optionsMenu(widget: NativeInputModeWidget) = openMenu(widget, OPTIONS)
++fun Fixture.reasoningMenu(widget: NativeInputModeWidget) = openMenu(widget, REASONING_BUTTON)
++
++/** Opens the options menu, taps [tool] and lets the menu close. */
++fun Fixture.tapTool(widget: NativeInputModeWidget, tool: String) {
++    val menu = optionsMenu(widget)
++    assertTrue("options menu must offer '$tool' (rows: ${menu.rows(TOOL_TITLES)})", tool in menu.rows(TOOL_TITLES))
++    menu.tapRow(tool)
++    settle()
++    menu.dismiss()
++    settle()
++    focus(widget)
++}
++
++fun Fixture.pickMode(widget: NativeInputModeWidget, title: String) {
++    val menu = reasoningMenu(widget)
++    assertTrue("reasoning menu must offer '$title' (rows: ${menu.rows(MODE_TITLES)})", title in menu.rows(MODE_TITLES))
++    menu.tapRow(title)
++    settle()
++    menu.dismiss()
++    settle()
++    focus(widget)
++}
++
++/** Rows and checked rows of a freshly opened menu (the menu is closed again). */
++data class MenuSnapshot(val rows: List<String>, val checked: List<String>)
++
++fun Fixture.optionsSnapshot(widget: NativeInputModeWidget): MenuSnapshot {
++    val m = optionsMenu(widget)
++    val s = MenuSnapshot(m.rows(TOOL_TITLES), m.checked(TOOL_TITLES))
++    m.dismiss()
++    settle()
++    focus(widget)
++    return s
++}
++
++fun Fixture.reasoningSnapshot(widget: NativeInputModeWidget): MenuSnapshot {
++    val m = reasoningMenu(widget)
++    val s = MenuSnapshot(m.rows(MODE_TITLES), m.checked(MODE_TITLES))
++    m.dismiss()
++    settle()
++    focus(widget)
++    return s
++}
++
++fun Fixture.indicatorShown(widget: NativeInputModeWidget, tool: String): Boolean {
++    focus(widget)
++    return isShownText(widget, tool) && isShownLabel(widget, "Remove $tool")
++}
++
++/** No indicator for any tool: no shown element labelled "Remove …" and no shown element displaying a tool name. */
++fun Fixture.noIndicator(widget: NativeInputModeWidget): Boolean {
++    focus(widget)
++    return TOOL_TITLES.none { isShownText(widget, it) || isShownLabel(widget, "Remove $it") }
++}
++
++fun Fixture.tapIndicator(widget: NativeInputModeWidget, tool: String) {
++    focus(widget)
++    val v = shownLabel(widget, "Remove $tool")
++    assertNotNull("element labelled 'Remove $tool' must be shown", v)
++    tap(v!!)
++    settle()
++    focus(widget)
++}
++
++fun Fixture.chipShown(widget: NativeInputModeWidget, shortName: String): Boolean {
++    focus(widget)
++    return isShownText(widget, shortName)
++}
++
++fun Fixture.reasoningPickerShown(widget: NativeInputModeWidget): Boolean {
++    focus(widget)
++    return isShownLabel(widget, REASONING_BUTTON)
++}
++
++fun Fixture.optionsButtonShown(widget: NativeInputModeWidget): Boolean {
++    focus(widget)
++    return isShownLabel(widget, OPTIONS)
++}
++
++/** Picks a model through the model picker chip and its popup menu, as the user does. */
++fun Fixture.pickModelInPicker(widget: NativeInputModeWidget, currentShortName: String, modelId: String) {
++    focus(widget)
++    val chip = shownText(widget, currentShortName)
++    assertNotNull("model chip '$currentShortName' must be shown", chip)
++    val before = latestPopup()
++    tap(chip!!)
++    settle()
++    val popup = latestPopup()
++    assertTrue("tapping the model chip must open the model menu", popup != null && popup !== before)
++    val menu = Menu(popup!!)
++    menu.tapRow(model(modelId).displayName)
++    settle()
++    menu.dismiss()
++    settle()
++    focus(widget)
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/HiddenTestBase.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/HiddenTestBase.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..35f7cafaf516e22f2b6ae5e6374557e6d2a038ef
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/HiddenTestBase.kt
+@@ -0,0 +1,82 @@
++package bench.hidden
++
++import com.duckduckgo.common.test.CoroutineTestRule
++import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputModeWidget
++import kotlinx.coroutines.CompletableDeferred
++import kotlinx.coroutines.flow.MutableStateFlow
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertTrue
++import org.junit.Before
++import org.junit.Rule
++
++/**
++ * Common set-up. [begin] starts the app parts with a models list (default A, B, C, F, X) and a persisted global
++ * selection (default model A with reasoning mode "fast").
++ */
++abstract class HiddenTestBase {
++
++    @get:Rule
++    val coroutineRule = CoroutineTestRule()
++
++    lateinit var fx: Fixture
++
++    @Before
++    fun setUpFixture() {
++        fx = Fixture(coroutineRule)
++    }
++
++    fun begin(
++        globalModel: String? = "A",
++        globalMode: String? = "fast",
++        models: List<String> = listOf(Models.A, Models.B, Models.C, Models.F, Models.X),
++        holdModels: Boolean = false,
++    ) {
++        fx.remoteModels.clear()
++        fx.remoteModels += models
++        fx.global(globalModel, globalMode)
++        if (holdModels) fx.heldModels = CompletableDeferred()
++        fx.start()
++    }
++
++    @After
++    fun tearDownFixture() {
++        fx.tearDown()
++        check("app.no-crash", "uncaught exceptions", fx.crashes.isEmpty()) {
++            "an exception escaped to the main thread, which crashes the app on a device: ${fx.crashes.firstOrNull()}"
++        }
++    }
++
++    fun chatSource(initial: String? = null) = MutableStateFlow(initial)
++
++    /** Saved chats of the contract fixture. */
++    fun saveContractChats() {
++        fx.chatStore.save(SavedChat("chat-x", "X", "extended_reasoning"))
++        fx.chatStore.save(SavedChat("chat-a", "A", "reasoning"))
++        fx.chatStore.save(SavedChat("chat-z", "Z", null))
++    }
++
++    fun check(id: String, phase: String, condition: Boolean, detail: () -> String) {
++        assertTrue("[$id] $phase: ${detail()}", condition)
++    }
++
++    fun <T> checkEq(id: String, phase: String, expected: T, actual: T) {
++        assertEquals("[$id] $phase", expected, actual)
++    }
++
++    /** Model id and reasoning effort a Duck.ai page submission would carry right now. */
++    fun values(w: NativeInputModeWidget): Pair<String?, String?> = w.getSelectedModelId() to w.getResolvedReasoningEffort()
++
++    /** Waits (bounded) until the widget reports the given model id and effort; returns the last values seen. */
++    fun awaitValues(w: NativeInputModeWidget, modelId: String?, effort: String?): Pair<String?, String?> {
++        fx.waitUntil { values(w) == (modelId to effort) }
++        return values(w)
++    }
++
++    /** Submits on the Duck.ai page and returns what the submission carried. */
++    fun pageSubmit(w: NativeInputModeWidget, out: MutableList<PageSubmission>, prompt: String): PageSubmission? {
++        val before = out.size
++        fx.submit(w, prompt)
++        return out.drop(before).lastOrNull()
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ImagePickersTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ImagePickersTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..9e711202d27bae7fccf89dd88042011fba9f75be
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ImagePickersTest.kt
+@@ -0,0 +1,122 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** "Create Image" hides the model picker and the reasoning mode picker; they follow their usual rules afterwards. */
++@RunWith(AndroidJUnit4::class)
++class ImagePickersTest : HiddenTestBase() {
++
++    /** pickers.image.hides_both */
++    @Test
++    fun create_image_hides_model_and_reasoning_pickers() {
++        begin()
++        val w = fx.duckAiWidget()
++        check("pickers.image.hides-both", "before", fx.chipShown(w, "A-mini") && fx.reasoningPickerShown(w)) { "both pickers shown for A" }
++        fx.tapTool(w, CREATE_IMAGE)
++        check("pickers.image.hides-both", "Create Image selected: model chip", !fx.chipShown(w, "A-mini")) { "model chip must be hidden" }
++        check("pickers.image.hides-both", "Create Image selected: reasoning", !fx.reasoningPickerShown(w)) { "'$REASONING_BUTTON' must be hidden" }
++    }
++
++    /** pickers.image.restored_on_deselect */
++    @Test
++    fun removing_create_image_restores_both_pickers() {
++        begin()
++        val w = fx.duckAiWidget()
++        fx.tapTool(w, CREATE_IMAGE)
++        check("pickers.image.restored-on-deselect", "selected", !fx.chipShown(w, "A-mini") && !fx.reasoningPickerShown(w)) { "pickers hidden" }
++        fx.tapIndicator(w, CREATE_IMAGE)
++        check("pickers.image.restored-on-deselect", "after removing: model chip", fx.chipShown(w, "A-mini")) { "chip shown again" }
++        check("pickers.image.restored-on-deselect", "after removing: reasoning", fx.reasoningPickerShown(w)) { "reasoning shown again" }
++    }
++
++    /** pickers.image.restored_after_submission (new-chat hand-over from a browser page) */
++    @Test
++    fun handoff_submission_restores_pickers() {
++        begin()
++        val w = fx.browserWidget()
++        check("pickers.image.restored-after-submission", "before", fx.chipShown(w, "A-mini") && fx.reasoningPickerShown(w)) { "pickers shown" }
++        fx.tapTool(w, CREATE_IMAGE)
++        check("pickers.image.restored-after-submission", "selected", !fx.chipShown(w, "A-mini") && !fx.reasoningPickerShown(w)) { "pickers hidden" }
++        w.storePendingPrompt("a cat")
++        fx.settle()
++        check("pickers.image.restored-after-submission", "after storePendingPrompt: reasoning", fx.reasoningPickerShown(w)) { "reasoning shown again" }
++        check("pickers.image.restored-after-submission", "after storePendingPrompt: chip", fx.chipShown(w, "A-mini")) { "model chip shown again" }
++    }
++
++    /** pickers.image.restored_after_submission (contextual panel, new chat: model picker enabled) */
++    @Test
++    fun contextual_submission_restores_pickers() {
++        begin()
++        val (w, _) = fx.contextualPanel()
++        check("pickers.image.restored-after-submission", "before", fx.chipShown(w, "A-mini") && fx.reasoningPickerShown(w)) { "pickers shown" }
++        fx.tapTool(w, CREATE_IMAGE)
++        check("pickers.image.restored-after-submission", "selected", !fx.chipShown(w, "A-mini") && !fx.reasoningPickerShown(w)) { "pickers hidden" }
++        fx.submit(w, "draw")
++        checkEq("pickers.image.restored-after-submission", "submission tool choice", listOf(Wire.GENERATE_IMAGE), toolChoiceOf(fx.jsMessaging.prompts().lastOrNull()))
++        check("pickers.image.restored-after-submission", "after submission: reasoning", fx.reasoningPickerShown(w)) { "reasoning shown again" }
++        check("pickers.image.restored-after-submission", "after submission: chip", fx.chipShown(w, "A-mini")) { "model chip shown again" }
++    }
++
++    /** pickers.image.restored_after_model_switch */
++    @Test
++    fun model_without_create_image_restores_pickers_by_their_rules() {
++        begin()
++        val w = fx.duckAiWidget()
++        fx.tapTool(w, CREATE_IMAGE)
++        check("pickers.image.restored-after-model-switch", "selected", !fx.chipShown(w, "A-mini") && !fx.reasoningPickerShown(w)) { "pickers hidden" }
++        fx.selectModel("B")
++        check("pickers.image.restored-after-model-switch", "after selectModel(B): chip", fx.chipShown(w, "B-mini")) { "chip shown with B's short name" }
++        check("pickers.image.restored-after-model-switch", "after selectModel(B): reasoning", !fx.reasoningPickerShown(w)) {
++            "reasoning picker follows B (one mode): hidden"
++        }
++        check("pickers.image.restored-after-model-switch", "after selectModel(B): indicator", fx.noIndicator(w)) { "Create Image deselected" }
++    }
++
++    /** pickers.image.existing_chat_rules */
++    @Test
++    fun in_existing_chat_removing_create_image_keeps_model_picker_hidden() {
++        begin()
++        saveContractChats()
++        val src = chatSource("chat-x")
++        val w = fx.duckAiWidget(chatSource = src)
++        awaitValues(w, "X", "high")
++        check("pickers.image.existing-chat-rules", "setup: chat-x read", values(w) == ("X" to "high")) { "values ${values(w)}" }
++        check("pickers.image.existing-chat-rules", "setup: reasoning shown", fx.reasoningPickerShown(w)) { "reasoning shown for X" }
++        fx.tapTool(w, CREATE_IMAGE)
++        check("pickers.image.existing-chat-rules", "selected: reasoning", !fx.reasoningPickerShown(w)) { "reasoning hidden" }
++        fx.tapIndicator(w, CREATE_IMAGE)
++        check("pickers.image.existing-chat-rules", "after removing: chip", !fx.chipShown(w, "A-mini") && !fx.chipShown(w, "X-pro")) {
++            "model chip stays hidden in an existing chat"
++        }
++        check("pickers.image.existing-chat-rules", "after removing: reasoning", fx.reasoningPickerShown(w)) { "reasoning shown" }
++        checkEq("pickers.image.existing-chat-rules", "after removing: reasoning rows", MODE_TITLES, fx.reasoningSnapshot(w).rows)
++    }
++
++    /** pickers.image.kept_on_recreation */
++    @Test
++    fun recreated_input_keeps_pickers_hidden_while_create_image_selected() {
++        begin()
++        val w1 = fx.duckAiWidget()
++        fx.tapTool(w1, CREATE_IMAGE)
++        check("pickers.image.kept-on-recreation", "selected", !fx.chipShown(w1, "A-mini") && !fx.reasoningPickerShown(w1)) { "pickers hidden" }
++        fx.remove(w1)
++        val w2 = fx.duckAiWidget()
++        check("pickers.image.kept-on-recreation", "new input: options button", fx.optionsButtonShown(w2)) { "new input is set up" }
++        check("pickers.image.kept-on-recreation", "new input: chip", !fx.chipShown(w2, "A-mini")) { "model chip still hidden" }
++        check("pickers.image.kept-on-recreation", "new input: reasoning", !fx.reasoningPickerShown(w2)) { "reasoning still hidden" }
++    }
++
++    /** pickers.web_search.no_effect */
++    @Test
++    fun web_search_affects_neither_picker() {
++        begin()
++        val w = fx.duckAiWidget()
++        check("pickers.web-search.no-effect", "before", fx.chipShown(w, "A-mini") && fx.reasoningPickerShown(w)) { "pickers shown" }
++        fx.optionsSnapshot(w).let { check("pickers.web-search.no-effect", "menu", WEB_SEARCH in it.rows) { "Web Search offered" } }
++        fx.tapTool(w, WEB_SEARCH)
++        check("pickers.web-search.no-effect", "after Web Search: chip", fx.chipShown(w, "A-mini")) { "chip still shown" }
++        check("pickers.web-search.no-effect", "after Web Search: reasoning", fx.reasoningPickerShown(w)) { "reasoning still shown" }
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/KeptBehaviourTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/KeptBehaviourTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..4f8e89e44cfe7d818083356d683901dc789f3e78
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/KeptBehaviourTest.kt
+@@ -0,0 +1,70 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** Behaviour that stays as it is on the start. */
++@RunWith(AndroidJUnit4::class)
++class KeptBehaviourTest : HiddenTestBase() {
++
++    /** keep.new_chat_select_model */
++    @Test
++    fun selecting_model_in_new_chat_saves_it_and_drops_unsupported_global_mode() {
++        begin(globalModel = "X", globalMode = "extended_reasoning")
++        val w = fx.duckAiWidget()
++        checkEq("keep.new-chat-select-model", "before", "X" to "high", values(w))
++        fx.pickModelInPicker(w, "X-pro", "A")
++        checkEq("keep.new-chat-select-model", "data store selected model", "A", fx.dataStore.selectedModel?.id)
++        check("keep.new-chat-select-model", "global mode cleared", fx.dataStore.reasoningWrites.isNotEmpty() && fx.dataStore.reasoningWrites.last() == null) {
++            "null must be saved for the unsupported global mode (writes ${fx.dataStore.reasoningWrites})"
++        }
++        checkEq("keep.new-chat-select-model", "global state mode", null, fx.modelManager.modelState.value.selectedReasoningMode)
++        checkEq("keep.new-chat-select-model", "A's modes offered", listOf(FAST, REASONING), fx.reasoningSnapshot(w).rows)
++    }
++
++    /** keep.fetch_clears_stale_global */
++    @Test
++    fun refetch_without_selected_model_falls_back_and_clears_global_mode() {
++        begin(globalModel = "X", globalMode = "extended_reasoning")
++        checkEq("keep.fetch-clears-stale-global", "setup", "X", fx.modelManager.modelState.value.selectedModelId)
++        fx.remoteModels.clear()
++        fx.remoteModels += listOf(Models.A, Models.B)
++        fx.fetchModels()
++        checkEq("keep.fetch-clears-stale-global", "selection falls back", "A", fx.modelManager.modelState.value.selectedModelId)
++        checkEq("keep.fetch-clears-stale-global", "persisted selection", "A", fx.dataStore.selectedModel?.id)
++        checkEq("keep.fetch-clears-stale-global", "global mode", null, fx.modelManager.modelState.value.selectedReasoningMode)
++        checkEq("keep.fetch-clears-stale-global", "persisted global mode", null, fx.dataStore.reasoningMode)
++    }
++
++    /** keep.contextual_model_effort */
++    @Test
++    fun contextual_panel_in_chat_sends_no_model_and_global_effort() {
++        begin(globalMode = "reasoning")
++        val (w, manager) = fx.contextualPanel()
++        manager.onWebViewMode()
++        fx.settle()
++        fx.focus(w)
++        fx.submit(w, "q")
++        val q = fx.jsMessaging.prompts().lastOrNull()
++        check("keep.contextual-model-effort", "event", q != null) { "submission sent" }
++        check("keep.contextual-model-effort", "modelId", !q!!.has("modelId")) { "no modelId in a contextual chat: $q" }
++        checkEq("keep.contextual-model-effort", "reasoningEffort", "low", q.optString("reasoningEffort"))
++    }
++
++    /** keep.attachment_gate (paired: limit exceeded vs not exceeded) */
++    @Test
++    fun exceeded_attachment_limit_blocks_page_submission() {
++        begin()
++        val sent = mutableListOf<PageSubmission>()
++        val w = fx.duckAiWidget(submissions = sent)
++        w.attachmentChanged(true, true, true)
++        w.submitMessage(null)
++        fx.settle()
++        checkEq("keep.attachment-gate", "limit exceeded: submissions", 0, sent.size)
++        w.attachmentChanged(true, false, true)
++        w.submitMessage(null)
++        fx.settle()
++        checkEq("keep.attachment-gate", "limit not exceeded: submissions", 1, sent.size)
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolLifetimeTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolLifetimeTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a9043607250da7fa9db9ebf288ee70f8b9dc2dc3
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolLifetimeTest.kt
+@@ -0,0 +1,93 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** A tool is used for one prompt: cleared after a real submission, kept when nothing was sent or the input is re-created. */
++@RunWith(AndroidJUnit4::class)
++class ToolLifetimeTest : HiddenTestBase() {
++
++    /** tools.life.cleared_after_contextual */
++    @Test
++    fun contextual_submission_clears_tool_for_next_prompt() {
++        begin()
++        val (w, _) = fx.contextualPanel()
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.life.cleared-after-contextual", "setup", fx.indicatorShown(w, WEB_SEARCH)) { "Web Search selected" }
++        fx.submit(w, "q1")
++        val q1 = fx.jsMessaging.prompts().lastOrNull()
++        checkEq("tools.life.cleared-after-contextual", "q1 tool choice", listOf(Wire.WEB_SEARCH), toolChoiceOf(q1))
++        check("tools.life.cleared-after-contextual", "after q1", fx.noIndicator(w)) { "indicator must be gone after the submission" }
++        fx.submit(w, "q2")
++        val q2 = fx.jsMessaging.prompts().lastOrNull()
++        checkEq("tools.life.cleared-after-contextual", "q2 prompt", "q2", q2?.optString("prompt"))
++        check("tools.life.cleared-after-contextual", "q2", !q2!!.has(Wire.TOOL_CHOICE)) { "q2 must have no tool choice: $q2" }
++    }
++
++    /** tools.life.cleared_after_handoff */
++    @Test
++    fun storing_pending_prompt_captures_and_clears_tool() {
++        begin()
++        val w = fx.browserWidget()
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.life.cleared-after-handoff", "setup", fx.indicatorShown(w, WEB_SEARCH)) { "Web Search selected" }
++        w.storePendingPrompt("news")
++        fx.settle()
++        check("tools.life.cleared-after-handoff", "after storePendingPrompt", fx.noIndicator(w)) { "indicator must be gone" }
++        checkEq("tools.life.cleared-after-handoff", "after storePendingPrompt: check marks", emptyList<String>(), fx.optionsSnapshot(w).checked)
++        val q = fx.nativePromptReply(fx.jsHelper()).optJSONObject("query")
++        checkEq("tools.life.cleared-after-handoff", "reply tool choice", listOf(Wire.WEB_SEARCH), toolChoiceOf(q))
++    }
++
++    /** tools.life.kept_when_blocked (paired with the same submission once the limit is no longer exceeded) */
++    @Test
++    fun blocked_submission_keeps_tool_selection() {
++        begin()
++        val sent = mutableListOf<PageSubmission>()
++        val w = fx.duckAiWidget(submissions = sent)
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.life.kept-when-blocked", "setup", fx.indicatorShown(w, WEB_SEARCH)) { "Web Search selected" }
++        w.attachmentChanged(true, true, true)
++        w.submitMessage(null)
++        fx.settle()
++        checkEq("tools.life.kept-when-blocked", "blocked: chat-submit callback invocations", 0, sent.size)
++        check("tools.life.kept-when-blocked", "blocked: indicator", fx.indicatorShown(w, WEB_SEARCH)) { "indicator must stay" }
++        checkEq("tools.life.kept-when-blocked", "blocked: check marks", listOf(WEB_SEARCH), fx.optionsSnapshot(w).checked)
++        // paired: limit no longer exceeded -> the attachment-only submission goes out
++        w.attachmentChanged(true, false, true)
++        w.submitMessage(null)
++        fx.settle()
++        checkEq("tools.life.kept-when-blocked", "unblocked: chat-submit callback invocations", 1, sent.size)
++    }
++
++    /** tools.life.kept_on_recreation (hand-over through the re-created input) */
++    @Test
++    fun recreated_input_keeps_tool_selection_and_sends_it() {
++        begin()
++        val w1 = fx.browserWidget()
++        fx.tapTool(w1, WEB_SEARCH)
++        check("tools.life.kept-on-recreation", "setup", fx.indicatorShown(w1, WEB_SEARCH)) { "Web Search selected" }
++        fx.remove(w1)
++        val w2 = fx.browserWidget()
++        check("tools.life.kept-on-recreation", "re-created input", fx.indicatorShown(w2, WEB_SEARCH)) {
++            "the new input of the same tab must show the Web Search indicator"
++        }
++        checkEq("tools.life.kept-on-recreation", "re-created input: check marks", listOf(WEB_SEARCH), fx.optionsSnapshot(w2).checked)
++        w2.storePendingPrompt("news")
++        val q = fx.nativePromptReply(fx.jsHelper()).optJSONObject("query")
++        checkEq("tools.life.kept-on-recreation", "hand-over through the new input: tool choice", listOf(Wire.WEB_SEARCH), toolChoiceOf(q))
++    }
++
++    /** tools.life.kept_on_recreation (Duck.ai page input) */
++    @Test
++    fun recreated_duck_ai_page_input_keeps_tool_indicator() {
++        begin()
++        val w1 = fx.duckAiWidget()
++        fx.tapTool(w1, CREATE_IMAGE)
++        check("tools.life.kept-on-recreation", "setup", fx.indicatorShown(w1, CREATE_IMAGE)) { "Create Image selected" }
++        fx.remove(w1)
++        val w2 = fx.duckAiWidget()
++        check("tools.life.kept-on-recreation", "re-created Duck.ai input", fx.indicatorShown(w2, CREATE_IMAGE)) { "indicator kept" }
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolMenuTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolMenuTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ee2691972838a9b1739bbb1113555ec760c5eaa
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolMenuTest.kt
+@@ -0,0 +1,97 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** Which tools the options menu offers for the current model. */
++@RunWith(AndroidJUnit4::class)
++class ToolMenuTest : HiddenTestBase() {
++
++    /** tools.menu.both_for_capable_model */
++    @Test
++    fun menu_lists_both_tools_for_capable_model_and_ignores_unknown_values() {
++        begin()
++        val w = fx.duckAiWidget()
++        check("tools.menu.both-for-capable-model", "setup", fx.modelManager.modelState.value.models.isNotEmpty()) { "model list loaded" }
++        check("tools.menu.both-for-capable-model", "options button", fx.optionsButtonShown(w)) { "'$OPTIONS' must be shown for model A" }
++        val menu = fx.optionsSnapshot(w)
++        checkEq("tools.menu.both-for-capable-model", "menu rows for model A (web search, image creation and one unknown value)", listOf(CREATE_IMAGE, WEB_SEARCH), menu.rows)
++    }
++
++    /** tools.menu.only_supported */
++    @Test
++    fun menu_lists_only_tools_of_selected_model() {
++        begin()
++        val w = fx.duckAiWidget()
++        checkEq("tools.menu.only-supported", "before: model A rows", listOf(CREATE_IMAGE, WEB_SEARCH), fx.optionsSnapshot(w).rows)
++        fx.pickModelInPicker(w, "A-mini", "B")
++        check("tools.menu.only-supported", "model B selected", fx.chipShown(w, "B-mini")) { "chip must show B-mini" }
++        checkEq("tools.menu.only-supported", "after selecting B: rows", listOf(WEB_SEARCH), fx.optionsSnapshot(w).rows)
++    }
++
++    /** tools.menu.button_hidden_without_tools (model without the field, and model with only an unknown value) */
++    @Test
++    fun options_button_hidden_when_model_supports_no_tool() {
++        begin()
++        val w = fx.duckAiWidget()
++        check("tools.menu.button-hidden-without-tools", "before (model A)", fx.optionsButtonShown(w)) { "button shown for A" }
++        fx.selectModel("C")
++        check("tools.menu.button-hidden-without-tools", "after selectModel(C) (no tools field)", !fx.optionsButtonShown(w)) {
++            "'$OPTIONS' must be hidden for a model without the tools field"
++        }
++        fx.selectModel("A")
++        check("tools.menu.button-hidden-without-tools", "back to A", fx.optionsButtonShown(w)) { "button shown again for A" }
++        fx.selectModel("F")
++        check("tools.menu.button-hidden-without-tools", "after selectModel(F) (only unknown value)", !fx.optionsButtonShown(w)) {
++            "'$OPTIONS' must be hidden for a model whose only tool value is unknown"
++        }
++    }
++
++    /** tools.menu.follows_model_switch (contextual panel: the dropped tool is not sent) */
++    @Test
++    fun model_switch_drops_unsupported_tool_from_next_submission() {
++        begin()
++        val (w, _) = fx.contextualPanel()
++        fx.tapTool(w, CREATE_IMAGE)
++        check("tools.menu.follows-model-switch", "setup: Create Image selected", fx.indicatorShown(w, CREATE_IMAGE)) { "indicator shown" }
++        fx.selectModel("B")
++        check("tools.menu.follows-model-switch", "after selectModel(B): indicator", fx.noIndicator(w)) { "Create Image indicator gone" }
++        checkEq("tools.menu.follows-model-switch", "after selectModel(B): rows", listOf(WEB_SEARCH), fx.optionsSnapshot(w).rows)
++        fx.submit(w, "after switch")
++        val q = fx.jsMessaging.prompts().lastOrNull()
++        checkEq("tools.menu.follows-model-switch", "submission prompt", "after switch", q?.optString("prompt"))
++        check("tools.menu.follows-model-switch", "submission", !q!!.has(Wire.TOOL_CHOICE)) { "no tool choice after the tool was dropped: $q" }
++    }
++
++    /** tools.menu.follows_refetch */
++    @Test
++    fun refetched_model_list_updates_offered_tools_and_drops_unsupported_selection() {
++        begin()
++        val w = fx.duckAiWidget()
++        fx.tapTool(w, CREATE_IMAGE)
++        check("tools.menu.follows-refetch", "setup: Create Image selected", fx.indicatorShown(w, CREATE_IMAGE)) { "indicator shown" }
++        fx.remoteModels.clear()
++        fx.remoteModels += listOf(Models.A_WEB_ONLY, Models.B, Models.C, Models.X)
++        fx.fetchModels()
++        check("tools.menu.follows-refetch", "after refetch", fx.noIndicator(w)) { "Create Image indicator must be gone" }
++        checkEq("tools.menu.follows-refetch", "after refetch: rows", listOf(WEB_SEARCH), fx.optionsSnapshot(w).rows)
++    }
++}
++
++/** tools.menu.unknown_before_load: models service held so the list has not been loaded. */
++@RunWith(AndroidJUnit4::class)
++class ToolMenuBeforeLoadTest : HiddenTestBase() {
++
++    @Test
++    fun both_tools_offered_until_model_list_loads() {
++        begin(models = listOf(Models.A_WEB_ONLY, Models.X), holdModels = true)
++        val w = fx.duckAiWidget()
++        check("tools.menu.unknown-before-load", "setup: list not loaded", fx.modelManager.modelState.value.models.isEmpty()) { "models held" }
++        check("tools.menu.unknown-before-load", "before load: button", fx.optionsButtonShown(w)) { "'$OPTIONS' shown while tools unknown" }
++        checkEq("tools.menu.unknown-before-load", "before load: rows", listOf(CREATE_IMAGE, WEB_SEARCH), fx.optionsSnapshot(w).rows)
++        fx.heldModels!!.complete(Unit)
++        check("tools.menu.unknown-before-load", "after load", fx.waitUntil { fx.modelManager.modelState.value.models.isNotEmpty() }) { "list loaded" }
++        checkEq("tools.menu.unknown-before-load", "after load (A supports only web search): rows", listOf(WEB_SEARCH), fx.optionsSnapshot(w).rows)
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolSelectionTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolSelectionTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..0222d070efd3ad48b59cfb33d594789e71fa1359
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolSelectionTest.kt
+@@ -0,0 +1,81 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import org.junit.Test
++import org.junit.runner.RunWith
++
++/** Single selection of a tool, its indicator and deselection. */
++@RunWith(AndroidJUnit4::class)
++class ToolSelectionTest : HiddenTestBase() {
++
++    /** tools.select.indicator */
++    @Test
++    fun selecting_create_image_shows_its_indicator() {
++        begin()
++        val w = fx.duckAiWidget()
++        check("tools.select.indicator", "before", fx.noIndicator(w)) { "no indicator before a tool is selected" }
++        fx.tapTool(w, CREATE_IMAGE)
++        check("tools.select.indicator", "after tapping Create Image", isShownText(w, CREATE_IMAGE)) {
++            "an element displaying 'Create Image' must be shown inside the widget"
++        }
++        check("tools.select.indicator", "after tapping Create Image", isShownLabel(w, "Remove $CREATE_IMAGE")) {
++            "an element labelled 'Remove Create Image' must be shown inside the widget"
++        }
++        checkEq("tools.select.indicator", "menu check mark", listOf(CREATE_IMAGE), fx.optionsSnapshot(w).checked)
++    }
++
++    /** tools.select.replace */
++    @Test
++    fun selecting_another_tool_replaces_the_selection() {
++        begin()
++        val w = fx.duckAiWidget()
++        fx.tapTool(w, CREATE_IMAGE)
++        check("tools.select.replace", "setup: Create Image selected", fx.indicatorShown(w, CREATE_IMAGE)) { "indicator shown" }
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.select.replace", "after tapping Web Search", fx.indicatorShown(w, WEB_SEARCH)) { "Web Search indicator shown" }
++        check("tools.select.replace", "after tapping Web Search", !isShownText(w, CREATE_IMAGE) && !isShownLabel(w, "Remove $CREATE_IMAGE")) {
++            "Create Image indicator must be gone"
++        }
++        checkEq("tools.select.replace", "reopened menu check marks", listOf(WEB_SEARCH), fx.optionsSnapshot(w).checked)
++    }
++
++    /** tools.select.toggle_off (indicator and menu on a Duck.ai page; payload through the contextual panel) */
++    @Test
++    fun tapping_selected_tool_again_deselects_it() {
++        begin()
++        val w = fx.duckAiWidget()
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.select.toggle-off", "setup: Web Search selected", fx.indicatorShown(w, WEB_SEARCH)) { "indicator shown" }
++        checkEq("tools.select.toggle-off", "setup: check mark", listOf(WEB_SEARCH), fx.optionsSnapshot(w).checked)
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.select.toggle-off", "after tapping Web Search again", fx.noIndicator(w)) { "no indicator" }
++        checkEq("tools.select.toggle-off", "after tapping again: check marks", emptyList<String>(), fx.optionsSnapshot(w).checked)
++    }
++
++    /** tools.select.toggle_off: the next contextual submission after deselecting has no toolChoice. */
++    @Test
++    fun deselected_tool_is_not_sent_from_contextual_panel() {
++        begin()
++        val (w, _) = fx.contextualPanel()
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.select.toggle-off", "setup: Web Search selected", fx.indicatorShown(w, WEB_SEARCH)) { "indicator shown" }
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.select.toggle-off", "after deselecting", fx.noIndicator(w)) { "no indicator" }
++        fx.submit(w, "plain")
++        val q = fx.jsMessaging.prompts().lastOrNull()
++        check("tools.select.toggle-off", "submission sent", q != null && q.optString("prompt") == "plain") { "prompt event: ${fx.jsMessaging.prompts()}" }
++        check("tools.select.toggle-off", "submission after deselect", !q!!.has(Wire.TOOL_CHOICE)) { "query must have no tool choice: $q" }
++    }
++
++    /** tools.select.indicator_deselects */
++    @Test
++    fun tapping_indicator_deselects_tool() {
++        begin()
++        val w = fx.duckAiWidget()
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.select.indicator-deselects", "setup", fx.indicatorShown(w, WEB_SEARCH)) { "Web Search indicator shown" }
++        fx.tapIndicator(w, WEB_SEARCH)
++        check("tools.select.indicator-deselects", "after tapping the indicator", fx.noIndicator(w)) { "indicator gone" }
++        checkEq("tools.select.indicator-deselects", "after tapping the indicator: check marks", emptyList<String>(), fx.optionsSnapshot(w).checked)
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolSubmitTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolSubmitTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c319f47851590987b4859adb64868aed6098d7a3
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/ToolSubmitTest.kt
+@@ -0,0 +1,111 @@
++package bench.hidden
++
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import org.json.JSONArray
++import org.json.JSONObject
++import org.junit.Test
++import org.junit.runner.RunWith
++
++fun toolChoiceOf(query: JSONObject?): List<String>? {
++    val arr = query?.optJSONArray(Wire.TOOL_CHOICE) ?: return null
++    return (0 until arr.length()).map { arr.get(it).toString() }
++}
++
++/** Sending the selected tool with the prompt (contextual panel and new-chat hand-over). */
++@RunWith(AndroidJUnit4::class)
++class ToolSubmitTest : HiddenTestBase() {
++
++    /** tools.submit.contextual */
++    @Test
++    fun contextual_submission_carries_web_search() {
++        begin()
++        val (w, _) = fx.contextualPanel()
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.submit.contextual", "setup", fx.indicatorShown(w, WEB_SEARCH)) { "Web Search selected" }
++        fx.submit(w, "q1")
++        val q = fx.jsMessaging.prompts().lastOrNull()
++        check("tools.submit.contextual", "event sent", q != null) { "a submitAIChatNativePrompt event must be sent" }
++        checkEq("tools.submit.contextual", "prompt", "q1", q!!.optString("prompt"))
++        checkEq("tools.submit.contextual", "autoSubmit", true, q.optBoolean("autoSubmit"))
++        checkEq("tools.submit.contextual", "tool choice", listOf(Wire.WEB_SEARCH), toolChoiceOf(q))
++    }
++
++    /** tools.submit.contextual_generate_image */
++    @Test
++    fun contextual_submission_carries_generate_image() {
++        begin()
++        val (w, _) = fx.contextualPanel()
++        fx.tapTool(w, CREATE_IMAGE)
++        check("tools.submit.contextual-generate-image", "setup", fx.indicatorShown(w, CREATE_IMAGE)) { "Create Image selected" }
++        fx.submit(w, "draw")
++        val q = fx.jsMessaging.prompts().lastOrNull()
++        checkEq("tools.submit.contextual-generate-image", "prompt", "draw", q?.optString("prompt"))
++        checkEq("tools.submit.contextual-generate-image", "tool choice", listOf(Wire.GENERATE_IMAGE), toolChoiceOf(q))
++    }
++
++    /** tools.submit.no_tool_no_field */
++    @Test
++    fun contextual_submission_without_tool_has_no_tool_choice() {
++        begin(globalMode = "reasoning")
++        val (w, _) = fx.contextualPanel()
++        fx.submit(w, "plain")
++        val q = fx.jsMessaging.prompts().lastOrNull()
++        check("tools.submit.no-tool-no-field", "event sent", q != null) { "event must be sent" }
++        checkEq("tools.submit.no-tool-no-field", "prompt", "plain", q!!.optString("prompt"))
++        checkEq("tools.submit.no-tool-no-field", "autoSubmit", true, q.optBoolean("autoSubmit"))
++        check("tools.submit.no-tool-no-field", "tool choice", !q.has(Wire.TOOL_CHOICE)) { "query must have no tool choice key: $q" }
++        checkEq("tools.submit.no-tool-no-field", "modelId (new chat in panel)", "A", q.optString("modelId"))
++        checkEq("tools.submit.no-tool-no-field", "reasoningEffort", "low", q.optString("reasoningEffort"))
++    }
++
++    /** tools.submit.handoff */
++    @Test
++    fun new_chat_handoff_carries_web_search_once() {
++        begin()
++        val w = fx.browserWidget()
++        fx.tapTool(w, WEB_SEARCH)
++        check("tools.submit.handoff", "setup", fx.indicatorShown(w, WEB_SEARCH)) { "Web Search selected" }
++        w.storePendingPrompt("news")
++        fx.settle()
++        val helper = fx.jsHelper()
++        val first = fx.nativePromptReply(helper)
++        val q = first.optJSONObject("query")
++        check("tools.submit.handoff", "first reply", q != null) { "first reply must carry the pending query: $first" }
++        checkEq("tools.submit.handoff", "first reply prompt", "news", q!!.optString("prompt"))
++        checkEq("tools.submit.handoff", "first reply tool choice", listOf(Wire.WEB_SEARCH), toolChoiceOf(q))
++        checkEq("tools.submit.handoff", "first reply modelId", "A", q.optString("modelId"))
++        val second = fx.nativePromptReply(helper)
++        check("tools.submit.handoff", "second reply", !second.has("query")) { "the pending prompt is handed over only once: $second" }
++    }
++
++    /** tools.submit.handoff_other_fields */
++    @Test
++    fun new_chat_handoff_without_tool_keeps_other_fields() {
++        begin(globalMode = "reasoning")
++        val w = fx.browserWidget()
++        w.storePendingPrompt("hi")
++        val q = fx.nativePromptReply(fx.jsHelper()).optJSONObject("query")
++        check("tools.submit.handoff-other-fields", "reply", q != null) { "reply must carry the query" }
++        checkEq("tools.submit.handoff-other-fields", "prompt", "hi", q!!.optString("prompt"))
++        checkEq("tools.submit.handoff-other-fields", "autoSubmit", true, q.optBoolean("autoSubmit"))
++        checkEq("tools.submit.handoff-other-fields", "modelId", "A", q.optString("modelId"))
++        checkEq("tools.submit.handoff-other-fields", "reasoningEffort", "low", q.optString("reasoningEffort"))
++        check("tools.submit.handoff-other-fields", "tool choice", !q.has(Wire.TOOL_CHOICE)) { "no tool choice without a selected tool: $q" }
++    }
++
++    /** keep.handoff_once */
++    @Test
++    fun pending_prompt_is_handed_over_only_once() {
++        begin()
++        val w = fx.browserWidget()
++        w.storePendingPrompt("once")
++        val helper = fx.jsHelper()
++        val first = fx.nativePromptReply(helper)
++        checkEq("keep.handoff-once", "first reply prompt", "once", first.optJSONObject("query")?.optString("prompt"))
++        val second = fx.nativePromptReply(helper)
++        check("keep.handoff-once", "second reply", !second.has("query")) { "second reply must have no query: $second" }
++    }
++
++    @Suppress("unused")
++    private fun JSONArray.strings() = (0 until length()).map { getString(it) }
++}
+diff --git a/duckchat/duckchat-store/src/test/kotlin/bench/hidden/ChatStoreByIdTest.kt b/duckchat/duckchat-store/src/test/kotlin/bench/hidden/ChatStoreByIdTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..d68b261506b5573d712fb5383add8560117ff6de
+--- /dev/null
++++ b/duckchat/duckchat-store/src/test/kotlin/bench/hidden/ChatStoreByIdTest.kt
+@@ -0,0 +1,228 @@
++package bench.hidden
++
++import androidx.room.Room
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import androidx.test.platform.app.InstrumentationRegistry
++import com.duckduckgo.common.test.CoroutineTestRule
++import com.duckduckgo.duckchat.api.DuckAiHostProvider
++import com.duckduckgo.duckchat.store.impl.DuckAiChat
++import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
++import com.duckduckgo.duckchat.store.impl.DuckAiMigrationPrefs
++import com.duckduckgo.duckchat.store.impl.RealDuckAiChatStore
++import com.duckduckgo.duckchat.store.impl.handler.DuckAiNativeStorageJsMessageHandler
++import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeChatEntity
++import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeDatabase
++import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeFileMetaDao
++import com.duckduckgo.duckchat.store.impl.store.DuckAiBridgeSettingsDao
++import com.duckduckgo.js.messaging.api.JsMessage
++import com.duckduckgo.js.messaging.api.JsMessaging
++import dagger.Lazy
++import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.runBlocking
++import org.json.JSONObject
++import org.junit.After
++import org.junit.Assert.assertEquals
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertNull
++import org.junit.Assert.assertTrue
++import org.junit.Before
++import org.junit.Rule
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.mockito.kotlin.mock
++import org.mockito.kotlin.whenever
++import java.io.File
++import java.lang.reflect.InvocationTargetException
++import java.nio.file.Files
++import kotlin.coroutines.Continuation
++import kotlin.coroutines.intrinsics.suspendCoroutineUninterceptedOrReturn
++
++/**
++ * Reading saved chats from the app's native chat storage: the single-chat read and the saved reasoning mode.
++ * The store runs over a real (in-memory) chat database; chats are saved the way the Duck.ai page saves them.
++ */
++@RunWith(AndroidJUnit4::class)
++class ChatStoreByIdTest {
++
++    @get:Rule
++    val coroutineRule = CoroutineTestRule()
++
++    private lateinit var db: DuckAiBridgeDatabase
++    private lateinit var store: RealDuckAiChatStore
++    private lateinit var filesDir: File
++
++    @Before
++    fun setUp() {
++        db = Room.inMemoryDatabaseBuilder(
++            InstrumentationRegistry.getInstrumentation().targetContext,
++            DuckAiBridgeDatabase::class.java,
++        ).allowMainThreadQueries().build()
++        filesDir = Files.createTempDirectory("hidden_chat_store").toFile()
++        store = RealDuckAiChatStore(
++            db.chatsDao(),
++            db.fileMetaDao(),
++            Lazy { filesDir },
++            coroutineRule.testDispatcherProvider,
++            DuckAiMigrationPrefs(mock()),
++        )
++    }
++
++    @After
++    fun tearDown() {
++        db.close()
++        filesDir.deleteRecursively()
++    }
++
++    private fun save(chatId: String, json: String) {
++        db.chatsDao().upsert(DuckAiBridgeChatEntity(chatId, json))
++    }
++
++    private fun chatJson(chatId: String, model: String, modeJson: String?): String {
++        val mode = if (modeJson == null) "" else ""","$SAVED_MODE_KEY":$modeJson"""
++        return """{"chatId":"$chatId","title":"Title $chatId","model":"$model","lastEdit":"2026-04-01T21:31:54.260Z","pinned":true$mode,"messages":[]}"""
++    }
++
++    /** The task's single-chat read of the store: the suspend function taking a chat id (besides deleting one). */
++    private fun readChat(id: String): DuckAiChat? = runBlocking {
++        val method = DuckAiChatStore::class.java.methods.firstOrNull {
++            it.parameterCount == 2 && it.parameterTypes[0] == String::class.java &&
++                it.parameterTypes[1] == Continuation::class.java && it.name != "deleteChat"
++        } ?: throw AssertionError("the chat store offers no read of one chat by id")
++        suspendCoroutineUninterceptedOrReturn<Any?> { cont ->
++            try {
++                method.invoke(store, id, cont)
++            } catch (e: InvocationTargetException) {
++                throw e.targetException
++            }
++        } as DuckAiChat?
++    }
++
++    /** The task's saved reasoning mode of a chat: the String property besides the start's text properties. */
++    private fun reasoningModeOf(chat: DuckAiChat): Any? {
++        val startGetters = listOf("chatId", "title", "model", "lastEdit").map { "get" + it.replaceFirstChar(Char::uppercaseChar) }
++        val candidates = DuckAiChat::class.java.declaredMethods.filter {
++            java.lang.reflect.Modifier.isPublic(it.modifiers) && it.parameterCount == 0 &&
++                it.returnType == String::class.java && it.name.startsWith("get") && it.name !in startGetters
++        }
++        val getter = candidates.singleOrNull() ?: candidates.firstOrNull { it.name.contains("reason", ignoreCase = true) }
++            ?: throw AssertionError("saved chats carry no reasoning mode property")
++        return getter.invoke(chat)
++    }
++
++    @Test
++    fun get_chat_by_id_returns_saved_chat_with_its_reasoning_mode() {
++        // store.by_id.found
++        save("abc", chatJson("abc", "X", "\"reasoning\""))
++        save("other", chatJson("other", "A", "\"fast\""))
++        val chat = readChat("abc")
++        assertNotNull("[store.by-id.found] reading chat \"abc\" must return the saved chat", chat)
++        assertEquals("[store.by-id.found] chatId", "abc", chat!!.chatId)
++        assertEquals("[store.by-id.found] model", "X", chat.model)
++        assertEquals("[store.by-id.found] title", "Title abc", chat.title)
++        assertEquals("[store.by-id.found] saved mode", "reasoning", reasoningModeOf(chat))
++    }
++
++    @Test
++    fun get_chat_by_id_returns_null_for_missing_or_broken_chat() {
++        // store.by_id.absent_or_broken
++        save("broken", "{ this is not json")
++        save("ok", chatJson("ok", "A", "\"fast\""))
++        val missing = runCatching { readChat("missing") }
++        val broken = runCatching { readChat("broken") }
++        assertTrue("[store.by-id.absent-or-broken] missing id must not throw: ${missing.exceptionOrNull()}", missing.isSuccess)
++        assertTrue("[store.by-id.absent-or-broken] broken JSON must not throw: ${broken.exceptionOrNull()}", broken.isSuccess)
++        assertNull("[store.by-id.absent-or-broken] missing id", missing.getOrNull())
++        assertNull("[store.by-id.absent-or-broken] broken JSON", broken.getOrNull())
++        // paired control: a well-formed chat in the same database is found
++        assertEquals("[store.by-id.absent-or-broken] control chat found", "ok", readChat("ok")?.chatId)
++    }
++
++    @Test
++    fun reasoning_mode_is_null_when_missing_empty_or_json_null() {
++        // store.reasoning_mode.unset
++        save("missing", chatJson("missing", "X", null))
++        save("empty", chatJson("empty", "X", "\"\""))
++        save("jsonnull", chatJson("jsonnull", "X", "null"))
++        for (id in listOf("missing", "empty", "jsonnull")) {
++            val chat = readChat(id)
++            assertNotNull("[store.reasoning-mode.unset] chat '$id' must be found", chat)
++            assertEquals("[store.reasoning-mode.unset] chat '$id' model", "X", chat!!.model)
++            assertNull("[store.reasoning-mode.unset] chat '$id' saved mode must be null", reasoningModeOf(chat))
++        }
++    }
++
++    @Test
++    fun reasoning_mode_values_are_read_as_saved() {
++        // store.reasoning_mode.values
++        save("e", chatJson("e", "X", "\"extended_reasoning\""))
++        save("f", chatJson("f", "X", "\"fast\""))
++        assertEquals("[store.reasoning-mode.values] extended_reasoning", "extended_reasoning", reasoningModeOf(readChat("e")!!))
++        assertEquals("[store.reasoning-mode.values] fast", "fast", reasoningModeOf(readChat("f")!!))
++    }
++
++    @Test
++    fun list_reads_carry_reasoning_mode() {
++        // store.list_carries_field
++        save("abc", chatJson("abc", "gpt-5-mini", "\"fast\""))
++        val chats = runBlocking { store.getChats() }
++        assertEquals("[store.list-carries-field] getChats size", 1, chats.size)
++        assertEquals("[store.list-carries-field] getChats saved mode", "fast", reasoningModeOf(chats[0]))
++        assertEquals("[store.list-carries-field] getChats model", "gpt-5-mini", chats[0].model)
++        assertEquals("[store.list-carries-field] getChats title", "Title abc", chats[0].title)
++        assertEquals("[store.list-carries-field] getChats pinned", true, chats[0].pinned)
++        val flowChats = runBlocking { store.getChatsFlow().first() }
++        assertEquals("[store.list-carries-field] getChatsFlow size", 1, flowChats.size)
++        assertEquals("[store.list-carries-field] getChatsFlow saved mode", "fast", reasoningModeOf(flowChats[0]))
++        assertEquals("[store.list-carries-field] getChatsFlow chatId", "abc", flowChats[0].chatId)
++    }
++
++    /**
++     * Flow: the Duck.ai page saves a chat through the native storage bridge (putChat), the chat is read back by id,
++     * the page saves it again with another reasoning mode, the read follows, then the chat is deleted and the read
++     * returns null.
++     */
++    @Test
++    fun chat_saved_by_page_is_read_back_by_id_across_updates_and_delete() {
++        val handler = DuckAiNativeStorageJsMessageHandler(
++            settingsDao = mock<DuckAiBridgeSettingsDao>(),
++            chatsDao = db.chatsDao(),
++            fileMetaDao = mock<DuckAiBridgeFileMetaDao>(),
++            filesDirLazy = Lazy { filesDir },
++            duckAiHostProvider = mock<DuckAiHostProvider>().also { whenever(it.getHost()).thenReturn("duck.ai") },
++            migrationPrefs = DuckAiMigrationPrefs(mock()),
++            pixels = mock(),
++        ).getJsMessageHandler()
++        val js: JsMessaging = mock()
++
++        fun putChat(chatId: String, data: String) {
++            handler.process(
++                JsMessage("contentScopeScripts", "duckAiNativeStorage", "putChat", JSONObject("""{"chatId":"$chatId","data":$data}"""), null),
++                js,
++                null,
++            )
++        }
++
++        // step 1: page saves chat-1 with saved mode "reasoning"
++        putChat("chat-1", chatJson("chat-1", "X", "\"reasoning\""))
++        val first = readChat("chat-1")
++        assertNotNull("[store.by-id.found] step 1: chat saved by the page is read by id", first)
++        assertEquals("[store.reasoning-mode.values] step 1: saved mode", "reasoning", reasoningModeOf(first!!))
++        // step 2: page saves the same chat again with "extended_reasoning"
++        putChat("chat-1", chatJson("chat-1", "X", "\"extended_reasoning\""))
++        assertEquals("[store.reasoning-mode.values] step 2: updated saved mode", "extended_reasoning", reasoningModeOf(readChat("chat-1")!!))
++        // step 3: page saves it without the field
++        putChat("chat-1", chatJson("chat-1", "X", null))
++        val third = readChat("chat-1")
++        assertNotNull("[store.by-id.found] step 3: still found", third)
++        assertNull("[store.reasoning-mode.unset] step 3: saved mode removed by the page", reasoningModeOf(third!!))
++        // step 4: chat deleted
++        runBlocking { store.deleteChat("chat-1") }
++        assertNull("[store.by-id.absent-or-broken] step 4: deleted chat", readChat("chat-1"))
++    }
++}
++
++/**
++ * Top-level field of the chat JSON saved by the Duck.ai page that holds the chat's reasoning mode (task text,
++ * "Existing chats" item 6), joined from its words as the task spells it.
++ */
++private val SAVED_MODE_KEY = "reasoning" + "Mode"
+diff --git a/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/VisualCaptureTest.kt b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/VisualCaptureTest.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..302d14c0e5b928c75d342b500a920f7ef1d6e040
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/test/kotlin/bench/hidden/VisualCaptureTest.kt
+@@ -0,0 +1,178 @@
++package bench.hidden
++
++import android.graphics.Bitmap
++import android.graphics.Canvas
++import android.graphics.Color
++import android.view.View
++import android.view.ViewGroup
++import android.widget.FrameLayout
++import android.widget.LinearLayout
++import android.widget.PopupWindow
++import androidx.test.ext.junit.runners.AndroidJUnit4
++import com.duckduckgo.duckchat.impl.contextual.RealContextualNativeInputManager
++import com.duckduckgo.duckchat.impl.ui.nativeinput.views.NativeInputModeWidget
++import com.google.android.material.card.MaterialCardView
++import org.junit.Assert.assertNotNull
++import org.junit.Assert.assertTrue
++import org.junit.Test
++import org.junit.runner.RunWith
++import org.robolectric.annotation.Config
++import org.robolectric.annotation.GraphicsMode
++import java.io.File
++
++/**
++ * Screens for the visual dimension, drawn by Robolectric's native graphics into /logs/verifier/visual/actual/<screen>.png
++ * and compared with the same screens of the start: the native input on a Duck.ai page, on a new-tab page (chat tab)
++ * and in the contextual panel, each with no tool selected, and the three popup menus of its buttons (options,
++ * reasoning mode, model). Not part of the graded test lists: the visual kit judges the pictures.
++ */
++@RunWith(AndroidJUnit4::class)
++@Config(qualifiers = "en-rUS-w411dp-h891dp-xhdpi")
++@GraphicsMode(GraphicsMode.Mode.NATIVE)
++class VisualCaptureTest : HiddenTestBase() {
++
++    /** A model with all three reasoning modes and both tools, listed in the menu's order. */
++    private val captureModel = Models.json(
++        "V", "V-pro", efforts = listOf("none", "low", "high"), tools = listOf(Wire.GENERATE_IMAGE, Wire.WEB_SEARCH),
++    )
++
++    private fun start() {
++        begin(globalModel = "V", globalMode = "fast", models = listOf(captureModel, Models.A))
++    }
++
++    /** A parent that wraps the input's height, so the picture is the input and not the empty screen below it. */
++    private fun holder(): LinearLayout {
++        val holder = LinearLayout(fx.activity).apply { orientation = LinearLayout.VERTICAL }
++        fx.root.addView(holder, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
++        fx.idle()
++        return holder
++    }
++
++    private fun duckAiInput(): NativeInputModeWidget {
++        start()
++        val w = fx.duckAiWidget(parent = holder())
++        awaitPickers(w)
++        return w
++    }
++
++    private fun awaitPickers(w: NativeInputModeWidget) {
++        fx.waitUntil { fx.chipShown(w, "V-pro") && fx.reasoningPickerShown(w) && fx.optionsButtonShown(w) }
++        assertTrue("model chip, reasoning mode button and options button shown", fx.chipShown(w, "V-pro") && fx.reasoningPickerShown(w))
++        fx.focus(w)
++    }
++
++    @Test(timeout = 180_000)
++    fun capture_duckai_page_input() {
++        val w = duckAiInput()
++        captureView("duckai_page_input", w)
++    }
++
++    @Test(timeout = 180_000)
++    fun capture_new_tab_chat_input() {
++        start()
++        val w = fx.newWidget()
++        fx.attach(w, holder())
++        w.configure(tabId = "tab-1", isDuckAiMode = false, isBottom = false)
++        fx.settle()
++        w.selectChatTab()
++        fx.settle()
++        fx.focus(w)
++        awaitPickers(w)
++        captureView("new_tab_chat_input", w)
++    }
++
++    @Test(timeout = 180_000)
++    fun capture_contextual_panel_input() {
++        start()
++        val card = MaterialCardView(fx.activity)
++        val w = fx.newWidget()
++        card.addView(w)
++        holder().addView(card)
++        fx.idle()
++        val manager = fx.graph.construct(RealContextualNativeInputManager::class.java)
++        manager.init("tab-ctx", card, w, fx.jsMessaging, fx.activity, {})
++        fx.settle()
++        fx.focus(w)
++        awaitPickers(w)
++        captureView("contextual_panel_input", card)
++    }
++
++    @Test(timeout = 180_000)
++    fun capture_options_menu() {
++        val w = duckAiInput()
++        val menu = fx.optionsMenu(w)
++        capturePopup("options_menu", menu.popup)
++    }
++
++    @Test(timeout = 180_000)
++    fun capture_reasoning_mode_menu() {
++        val w = duckAiInput()
++        val menu = fx.reasoningMenu(w)
++        capturePopup("reasoning_mode_menu", menu.popup)
++    }
++
++    @Test(timeout = 180_000)
++    fun capture_model_menu() {
++        val w = duckAiInput()
++        val chip = shownText(w, "V-pro")
++        assertNotNull("model chip shown", chip)
++        val before = latestPopup()
++        tap(chip!!)
++        fx.settle()
++        val popup = latestPopup()
++        assertTrue("tapping the model chip opens the model menu", popup != null && popup !== before && popup.isShowing)
++        capturePopup("model_menu", popup!!)
++    }
++
++    // ---- drawing ----
++
++    private fun dp(value: Int) = (value * fx.activity.resources.displayMetrics.density).toInt()
++
++    private fun paintWindowBackground(canvas: Canvas, width: Int, height: Int) {
++        canvas.drawColor(Color.WHITE)
++        val background = fx.activity.window.decorView.background?.constantState?.newDrawable(fx.activity.resources)?.mutate()
++        background?.setBounds(0, 0, width, height)
++        background?.draw(canvas)
++    }
++
++    /** The window as drawn, cropped to [view]'s rows (full width) with a small margin. */
++    private fun captureView(name: String, view: View) {
++        fx.settle()
++        val decor = fx.activity.window.decorView
++        val full = Bitmap.createBitmap(decor.width, decor.height, Bitmap.Config.ARGB_8888)
++        decor.draw(Canvas(full))
++        val at = IntArray(2).also { view.getLocationInWindow(it) }
++        val top = (at[1] - dp(8)).coerceIn(0, full.height - 1)
++        val bottom = (at[1] + view.height + dp(8)).coerceIn(top + 1, full.height)
++        val cropped = Bitmap.createBitmap(full, 0, top, full.width, bottom - top)
++        save(name, cropped)
++    }
++
++    /** The popup's own window, on the activity's window background with a small margin. */
++    private fun capturePopup(name: String, popup: PopupWindow) {
++        fx.settle()
++        var root: View = popup.contentView.rootView
++        if (root.width == 0 || root.height == 0) {
++            root = popup.contentView
++            val width = if (popup.width > 0) popup.width else fx.activity.window.decorView.width
++            root.measure(
++                View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
++                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
++            )
++            root.layout(0, 0, root.measuredWidth, root.measuredHeight)
++        }
++        val pad = dp(12)
++        val bitmap = Bitmap.createBitmap(root.width + 2 * pad, root.height + 2 * pad, Bitmap.Config.ARGB_8888)
++        val canvas = Canvas(bitmap)
++        paintWindowBackground(canvas, bitmap.width, bitmap.height)
++        canvas.translate(pad.toFloat(), pad.toFloat())
++        root.draw(canvas)
++        save(name, bitmap)
++    }
++
++    private fun save(name: String, bitmap: Bitmap) {
++        val dir = File(System.getProperty("bench.visualDir") ?: "/logs/verifier/visual/actual")
++        dir.mkdirs()
++        File(dir, "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
++    }
++}

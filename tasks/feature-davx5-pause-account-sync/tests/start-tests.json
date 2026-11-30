@@ -1,0 +1,54 @@
+{
+  "format": "intentgen.start-tests",
+  "format_version": 1,
+  "version": 1,
+  "run": "l005-5259d5",
+  "commands": {
+    "unit_test": [
+      "./gradlew benchStartUnitTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=Debug --continue --offline --console=plain"
+    ],
+    "android_test": [
+      "./gradlew benchStartAndroidTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=Debug --continue --offline --console=plain -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000"
+    ],
+    "variants": [
+      "Debug"
+    ]
+  },
+  "passed": 2190,
+  "failed": [],
+  "removed": [
+    {
+      "files": [
+        "synctools/src/androidTest/kotlin/at/bitfire/synctools/storage/jtx/JtxCollectionTest.kt",
+        "synctools/src/androidTest/kotlin/at/bitfire/synctools/storage/jtx/JtxRecurringCollectionTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test testRunFailed(android-test)",
+        "at.bitfire.synctools.storage.jtx.JtxCollectionTest（25 条）",
+        "at.bitfire.synctools.storage.jtx.JtxRecurringCollectionTest（21 条）"
+      ],
+      "why": "这两个类用 GrantPermissionOrSkipRule 作类级规则，要求装了 jtx Board App。判分模拟器上没有这个 App，离线也装不上，类就在类级别跳过了，46 条测试从没开始。结果是 synctools 的仪器测试一律报 “Test run failed to complete. Expected 293 tests, received 249”，评分器把它记成 testRunFailed(android-test)，每次都一样。程序认不出这条对应哪个测试类，删不了。删掉这两个类后，所有模块的仪器测试离线全部完整跑完。"
+    },
+    {
+      "files": [
+        "synctools/src/test/kotlin/at/bitfire/synctools/mapping/calendar/handler/EndTimeHandlerTest.kt"
+      ],
+      "tests": [
+        "testDebugUnitTest#Test Non-all-day event without start or end timezone(at.bitfire.synctools.mapping.calendar.handler.EndTimeHandlerTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testDebugUnitTest#Test Non-all-day event without start or end timezone(at.bitfire.synctools.mapping.calendar.handler.EndTimeHandlerTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "core/src/androidTest/kotlin/at/bitfire/davdroid/network/Android10ResolverTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test testResolveA(at.bitfire.davdroid.network.Android10ResolverTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedDebugAndroidTest#Test testResolveA(at.bitfire.davdroid.network.Android10ResolverTest) failed",
+      "by": "program"
+    }
+  ],
+  "at": "2026-11-29T10:09:44Z"
+}

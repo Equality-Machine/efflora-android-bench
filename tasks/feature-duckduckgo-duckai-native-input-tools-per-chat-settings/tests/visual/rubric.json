@@ -1,0 +1,75 @@
+{
+  "allowed": [
+    "「Exact spacing and fonts may differ.」",
+    "Small anti-aliasing and rendering noise of Robolectric's software renderer, and the text cursor of the focused input field being shown or not."
+  ],
+  "required": [
+    "「same content, order, wording, colors and theme」: every text and icon of the reference is on the screen with the same wording, in the same order; a missing, additional or reworded text, button or icon is a failure.",
+    "「same content, order, wording, colors and theme」: the same light theme and the same colors of backgrounds, outlines, chips and icons as in the reference; a different color of any of these is a failure."
+  ],
+  "screens": {
+    "duckai_page_input": {
+      "steps": [
+        "Open a Duck.ai page in a new chat (no chat id) with the model list loaded: the selected model \"Model V\" (short name V-pro) offers the three reasoning modes and both tools, the global reasoning mode is Fast",
+        "Focus the native input with the chat tab selected and no tool selected"
+      ],
+      "allowed": [],
+      "required": [
+        "「Apart from what this task changes, the native input (on Duck.ai, browser and new-tab pages and in the contextual panel) and the popup menus of its buttons look as they do today」: the hint \"Ask anything privately…\", the attachment (paper clip) and \"Duck.ai options\" (sliders) buttons at the left of the lower row, the reasoning mode button (lightning icon of Fast) and the model chip \"V-pro\" with its chevron, and the fire, tabs and menu buttons at the right, in the same places and order as in the reference; no tool indicator is shown because no tool is selected."
+      ]
+    },
+    "new_tab_chat_input": {
+      "steps": [
+        "Open a new-tab page with the same model list (Model V selected, Fast)",
+        "Select the chat tab of the native input",
+        "Focus the input with no tool selected"
+      ],
+      "allowed": [],
+      "required": [
+        "「Apart from what this task changes, the native input (on Duck.ai, browser and new-tab pages and in the contextual panel) and the popup menus of its buttons look as they do today」: the back arrow at the left, the hint \"Ask anything privately…\", the attachment (paper clip) and \"Duck.ai options\" (sliders) buttons, the reasoning mode button (lightning icon of Fast) and the model chip \"V-pro\" with its chevron, and the fire, tabs and menu buttons at the right, in the same places and order as in the reference; no tool indicator is shown."
+      ]
+    },
+    "contextual_panel_input": {
+      "steps": [
+        "Open the contextual Duck.ai panel of a tab in a new chat with the same model list (Model V selected, Fast)",
+        "Focus the panel's native input with no tool selected"
+      ],
+      "allowed": [],
+      "required": [
+        "「Apart from what this task changes, the native input (on Duck.ai, browser and new-tab pages and in the contextual panel) and the popup menus of its buttons look as they do today」: the panel's white rounded card with the hint \"Ask anything privately…\", the attachment (paper clip) and \"Duck.ai options\" (sliders) buttons at the left and the reasoning mode button (lightning icon of Fast) and the model chip \"V-pro\" with its chevron at the right, as in the reference; no tool indicator is shown."
+      ]
+    },
+    "options_menu": {
+      "steps": [
+        "Open a Duck.ai page in a new chat with Model V selected (it supports both tools) and focus the native input",
+        "Tap the \"Duck.ai options\" button"
+      ],
+      "allowed": [],
+      "required": [
+        "「both popup menus with their current rows (icon, title, subtitle, check mark)」: a white rounded menu listing \"Create Image\" (subtitle \"Turn text into images\") and then \"Web Search\" (subtitle \"Source answers from the…\", cut off as in the reference), each row with its leading icon, title and subtitle as in the reference; no row shows a check mark because no tool is selected."
+      ]
+    },
+    "reasoning_mode_menu": {
+      "steps": [
+        "Open a Duck.ai page in a new chat with Model V selected and the global reasoning mode Fast, and focus the native input",
+        "Tap the \"Reasoning mode\" button"
+      ],
+      "allowed": [],
+      "required": [
+        "「both popup menus with their current rows (icon, title, subtitle, check mark)」: a white rounded menu listing \"Fast\" (\"Answers quickly\"), \"Reasoning\" (\"For complex tasks\") and \"Extended Reasoning\" (\"For analytical tasks\") in this order, each with its leading icon, title and subtitle as in the reference, and only \"Fast\" shows the check mark."
+      ]
+    },
+    "model_menu": {
+      "steps": [
+        "Open a Duck.ai page in a new chat with the model list \"Model V\", \"Model A\" (Model V selected) and focus the native input",
+        "Tap the model chip \"V-pro\""
+      ],
+      "allowed": [],
+      "required": [
+        "「Apart from what this task changes, the native input (on Duck.ai, browser and new-tab pages and in the contextual panel) and the popup menus of its buttons look as they do today」: a white rounded menu listing \"Model V\" with a check mark and then \"Model A\" without one, as in the reference."
+      ]
+    }
+  },
+  "pixel_checks": [],
+  "structure_ignore": []
+}

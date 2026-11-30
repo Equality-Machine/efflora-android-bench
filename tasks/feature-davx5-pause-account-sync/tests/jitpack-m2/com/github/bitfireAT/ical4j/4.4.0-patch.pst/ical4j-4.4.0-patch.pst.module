@@ -1,0 +1,325 @@
+{
+  "formatVersion" : "1.1",
+  "component" : {
+    "group" : "com.github.bitfireAT",
+    "module" : "ical4j",
+    "version" : "4.4.0-patch.pst",
+    "attributes" : {
+      "org.gradle.status" : "integration"
+    }
+  },
+  "createdBy" : {
+    "gradle" : {
+      "version" : "8.5"
+    }
+  },
+  "variants" : [ {
+    "name" : "apiElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-api"
+    },
+    "dependencies" : [ {
+      "group" : "org.slf4j",
+      "module" : "slf4j-api",
+      "version" : {
+        "requires" : "2.0.12"
+      }
+    }, {
+      "group" : "commons-codec",
+      "module" : "commons-codec",
+      "version" : {
+        "requires" : "1.17.0"
+      }
+    }, {
+      "group" : "org.apache.commons",
+      "module" : "commons-lang3",
+      "version" : {
+        "requires" : "3.18.0"
+      }
+    }, {
+      "group" : "org.threeten",
+      "module" : "threeten-extra",
+      "version" : {
+        "requires" : "1.8.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "runtimeElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "dependencies" : [ {
+      "group" : "org.slf4j",
+      "module" : "slf4j-api",
+      "version" : {
+        "requires" : "2.0.12"
+      }
+    }, {
+      "group" : "commons-codec",
+      "module" : "commons-codec",
+      "version" : {
+        "requires" : "1.17.0"
+      }
+    }, {
+      "group" : "org.apache.commons",
+      "module" : "commons-lang3",
+      "version" : {
+        "requires" : "3.18.0"
+      }
+    }, {
+      "group" : "org.threeten",
+      "module" : "threeten-extra",
+      "version" : {
+        "requires" : "1.8.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "caffeineTimezoneCacheApiElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-api"
+    },
+    "capabilities" : [ {
+      "group" : "org.mnode.ical4j",
+      "name" : "ical4j-caffeine-timezone-cache",
+      "version" : "0.1.0-SNAPSHOT"
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "caffeineTimezoneCacheRuntimeElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "dependencies" : [ {
+      "group" : "com.github.ben-manes.caffeine",
+      "module" : "caffeine",
+      "version" : {
+        "requires" : "3.1.8"
+      }
+    } ],
+    "capabilities" : [ {
+      "group" : "org.mnode.ical4j",
+      "name" : "ical4j-caffeine-timezone-cache",
+      "version" : "0.1.0-SNAPSHOT"
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "filterExpressionsApiElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-api"
+    },
+    "capabilities" : [ {
+      "group" : "org.mnode.ical4j",
+      "name" : "ical4j-filter-expressions",
+      "version" : "0.1.0-SNAPSHOT"
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "filterExpressionsRuntimeElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "dependencies" : [ {
+      "group" : "org.jparsec",
+      "module" : "jparsec",
+      "version" : {
+        "requires" : "3.1"
+      }
+    } ],
+    "capabilities" : [ {
+      "group" : "org.mnode.ical4j",
+      "name" : "ical4j-filter-expressions",
+      "version" : "0.1.0-SNAPSHOT"
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "groovyDslApiElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-api"
+    },
+    "capabilities" : [ {
+      "group" : "org.mnode.ical4j",
+      "name" : "ical4j-groovy-dsl",
+      "version" : "0.1.0-SNAPSHOT"
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "groovyDslRuntimeElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "dependencies" : [ {
+      "group" : "org.codehaus.groovy",
+      "module" : "groovy",
+      "version" : {
+        "requires" : "3.0.25"
+      }
+    } ],
+    "capabilities" : [ {
+      "group" : "org.mnode.ical4j",
+      "name" : "ical4j-groovy-dsl",
+      "version" : "0.1.0-SNAPSHOT"
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "schemaValidationApiElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-api"
+    },
+    "capabilities" : [ {
+      "group" : "org.mnode.ical4j",
+      "name" : "ical4j-schema-validation",
+      "version" : "0.1.0-SNAPSHOT"
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "schemaValidationRuntimeElements",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.jvm.version" : "11",
+      "org.gradle.libraryelements" : "jar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "capabilities" : [ {
+      "group" : "org.mnode.ical4j",
+      "name" : "ical4j-schema-validation",
+      "version" : "0.1.0-SNAPSHOT"
+    } ],
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1686280,
+      "sha512" : "3edc9a6cc412a8b87a26e0eabf44c6a70a4b06ab43e85b650882fe4e707e20306c303b0cbe2b8be4bfd66a38a5f66ed64c8c2d90f7f2a535a84dc010dcef7f93",
+      "sha256" : "1a72ed4cb1a785c8b7ab9fa58c20d7b0fdbf90ca9fe23ab3cf248bdf8d4a56ac",
+      "sha1" : "eb60ab9433e00e715b09fb0370ffb9a06753c56e",
+      "md5" : "8abe620089c82af942b6d59555c0f1d9"
+    } ]
+  }, {
+    "name" : "sourcesElements",
+    "attributes" : {
+      "org.gradle.category" : "documentation",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.docstype" : "sources",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "files" : [ {
+      "name" : "ical4j-4.4.0-patch.pst.jar",
+      "url" : "ical4j-4.4.0-patch.pst.jar",
+      "size" : 1572105,
+      "sha512" : "6f41d38e6c0cb6758609fef3b5da7f34ffc924d783a24640fac34038e81a293ce55315c478c213dcc86e3fc4aca39f8cac2d245800884429c96427e2c2f5302b",
+      "sha256" : "c80c3576edc368b413baf2a7ab9b5703164b0b94cd9bba2d06ca270e947d1d89",
+      "sha1" : "ea2b691abe574de9cce53fd3850f9b9852ffb2ae",
+      "md5" : "91b64edf6cc7c34a6ede6de58a5abcea"
+    } ]
+  } ]
+}

@@ -1,0 +1,23 @@
+{"version": 1, "screen": "stock_settings", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "Medicine stock settings", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [148, 47, 750, 121]},
+  {"text": "", "desc": "Navigate up", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [43, 53, 106, 116]},
+  {"text": "Remaining stock", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 210, 510, 267]},
+  {"text": "30 tablets", "desc": "", "res": "android:id/summary", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 267, 359, 318]},
+  {"text": "Estimated run out date", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 402, 626, 459]},
+  {"text": "3/15/27", "desc": "", "res": "android:id/summary", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 459, 328, 510]},
+  {"text": "Add estimated run-out date to calendar", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 594, 943, 651]},
+  {"text": "Create out of stock reminder", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 735, 739, 792]},
+  {"text": "Stock refill", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 897, 1038, 948]},
+  {"text": "Refill amount", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 1011, 444, 1068]},
+  {"text": "0 tablets", "desc": "", "res": "android:id/summary", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 1068, 338, 1119]},
+  {"text": "Refill now", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 1203, 377, 1260]},
+  {"text": "Expiration settings", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 1365, 1038, 1416]},
+  {"text": "Production date", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 1479, 495, 1536]},
+  {"text": "Expiration date", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 1620, 478, 1677]},
+  {"text": "Clear dates", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 1761, 408, 1818]},
+  {"text": "Create expiration date reminder", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [189, 1902, 799, 1936]},
+  {"text": "Overview", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [104, 2052, 242, 2094]},
+  {"text": "Medicine", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [471, 2052, 609, 2094]},
+  {"text": "Analysis", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [843, 2052, 971, 2094]}
+ ]}

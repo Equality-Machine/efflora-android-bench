@@ -1,0 +1,27 @@
+// Appended to catroid/build.gradle during the image warm-up only (warmup.sh puts the file back afterwards): resolves
+// the Compose toolchain and libraries the task statement names, so a solution that adds them builds offline.
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+android {
+    buildFeatures { compose = true }
+}
+dependencies {
+    def benchComposeBom = platform('androidx.compose:compose-bom:2024.12.01')
+    implementation benchComposeBom
+    implementation 'androidx.compose.runtime:runtime'
+    implementation 'androidx.compose.runtime:runtime-livedata'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-graphics'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.foundation:foundation'
+    implementation 'androidx.compose.material3:material3'
+    implementation 'androidx.compose.material:material'
+    implementation 'androidx.compose.material:material-icons-core'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.lifecycle:lifecycle-runtime-compose:2.8.3'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3'
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    debugImplementation 'androidx.compose.ui:ui-test-manifest'
+    androidTestImplementation benchComposeBom
+    androidTestImplementation 'androidx.compose.ui:ui-test-junit4'
+}

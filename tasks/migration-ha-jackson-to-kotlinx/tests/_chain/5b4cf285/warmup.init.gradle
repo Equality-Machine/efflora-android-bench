@@ -1,0 +1,10 @@
+// Image warm-up only: unit test failures do not stop the warm-up, Robolectric fetches its runtimes from Maven Central.
+allprojects {
+  tasks.withType(Test).configureEach {
+    maxHeapSize = '3g'
+    maxParallelForks = 1
+    ignoreFailures = true
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+    systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+  }
+}

@@ -1,0 +1,623 @@
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/resource/local/LocalAddressBook.kt b/core/src/main/kotlin/at/bitfire/davdroid/resource/local/LocalAddressBook.kt
+index 6baab2f7f94c8c9b270693cdd1fad262fe7e6457..3c1fc2df3eb19c59761fc9764598eff671e45cd9 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/resource/local/LocalAddressBook.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/resource/local/LocalAddressBook.kt
+@@ -184,14 +184,15 @@ open class LocalAddressBook @AssistedInject constructor(
+ 
+     /**
+      * Enables or disables sync on content changes for the address book account based on the current sync
+-     * interval account setting.
++     * interval account setting. Content-triggered sync is always disabled while synchronization of the account
++     * is paused.
+      */
+     fun updateSyncFrameworkSettings() {
+         val accountSettings = accountSettingsFactory.create(accountId)
+         val syncInterval = accountSettings.getSyncInterval(SyncDataType.CONTACTS)
+ 
+         // Enable/Disable content triggered syncs for the address book account.
+-        if (syncInterval != null)
++        if (syncInterval != null && !accountSettings.getSyncPaused())
+             syncFramework.enableSyncOnContentChange(addressBookAccount, ContactsContract.AUTHORITY)
+         else
+             syncFramework.disableSyncOnContentChange(addressBookAccount, ContactsContract.AUTHORITY)
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/settings/AccountSettings.kt b/core/src/main/kotlin/at/bitfire/davdroid/settings/AccountSettings.kt
+index 68d1e8a3c2cd38aac8d19392ddc64bcbddd3afce..8a29bb6b9551d218af8e8a4464060e0e9900cb70 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/settings/AccountSettings.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/settings/AccountSettings.kt
+@@ -206,6 +206,18 @@ class AccountSettings @AssistedInject constructor(
+     fun setIgnoreVpns(ignoreVpns: Boolean) =
+         store.putValue(KEY_IGNORE_VPNS, if (ignoreVpns) "1" else "0")
+ 
++    /**
++     * Whether synchronization of this account has been paused by the user.
++     *
++     * Doesn't update automatic synchronization; use [at.bitfire.davdroid.sync.AccountSyncPauseManager]
++     * to pause or resume an account.
++     */
++    fun getSyncPaused(): Boolean =
++        store.getValue(KEY_SYNC_PAUSED) != null
++
++    fun setSyncPaused(paused: Boolean) =
++        store.putValue(KEY_SYNC_PAUSED, if (paused) "1" else null)
++
+ 
+     // CalDAV settings
+ 
+@@ -381,6 +393,11 @@ class AccountSettings @AssistedInject constructor(
+         const val KEY_WIFI_ONLY_SSIDS = "wifi_only_ssids"   // restrict sync to specific WiFi SSIDs
+         const val KEY_IGNORE_VPNS = "ignore_vpns"           // ignore vpns at connection detection
+ 
++        /** Whether synchronization of the account is paused by the user
++        value = *null* (not existing)   not paused (default);
++        "1"                             paused */
++        const val KEY_SYNC_PAUSED = "sync_paused"
++
+         /** Time range limitation to the past [in days]. Values:
+          *
+          * - null: default value (DEFAULT_TIME_RANGE_PAST_DAYS)
+@@ -429,6 +446,7 @@ class AccountSettings @AssistedInject constructor(
+             KEY_WIFI_ONLY,
+             KEY_WIFI_ONLY_SSIDS,
+             KEY_IGNORE_VPNS,
++            KEY_SYNC_PAUSED,
+             KEY_TIME_RANGE_PAST_DAYS,
+             KEY_DEFAULT_ALARM,
+             KEY_MANAGE_CALENDAR_COLORS,
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/sync/AccountSyncPauseManager.kt b/core/src/main/kotlin/at/bitfire/davdroid/sync/AccountSyncPauseManager.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7a035de52acddedfc1305cf15c3743ae2218d780
+--- /dev/null
++++ b/core/src/main/kotlin/at/bitfire/davdroid/sync/AccountSyncPauseManager.kt
+@@ -0,0 +1,118 @@
++/*
++ * Copyright © All Contributors. See LICENSE and AUTHORS in the root directory for details.
++ */
++
++package at.bitfire.davdroid.sync
++
++import androidx.annotation.WorkerThread
++import at.bitfire.davdroid.accounts.AccountId
++import at.bitfire.davdroid.di.qualifier.IoDispatcher
++import at.bitfire.davdroid.settings.AccountSettingsFactory
++import at.bitfire.davdroid.sync.account.InvalidAccountException
++import at.bitfire.davdroid.sync.worker.SyncWorkerManager
++import dagger.Lazy
++import kotlinx.coroutines.CoroutineDispatcher
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.asStateFlow
++import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.flowOn
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.update
++import kotlinx.coroutines.withContext
++import java.util.logging.Logger
++import javax.inject.Inject
++import javax.inject.Singleton
++
++/**
++ * Pauses and resumes synchronization of single accounts.
++ *
++ * The paused state is stored in the account settings ([at.bitfire.davdroid.settings.AccountSettings.getSyncPaused]),
++ * so it survives app restarts and is moved together with the other settings when an account is renamed.
++ *
++ * While an account is paused:
++ *
++ * - automatic synchronization is off ([AutomaticSyncManager] keeps it off as long as the account is paused),
++ * - [SyncWorkerManager] doesn't enqueue one-time syncs for it, and
++ * - sync workers that run anyway don't synchronize it.
++ */
++@Singleton
++class AccountSyncPauseManager @Inject constructor(
++    private val accountSettingsFactory: AccountSettingsFactory,
++    private val automaticSyncManager: Lazy<AutomaticSyncManager>,
++    @IoDispatcher private val ioDispatcher: CoroutineDispatcher,
++    private val logger: Logger,
++    private val syncWorkerManager: Lazy<SyncWorkerManager>
++) {
++
++    /** Incremented whenever an account is paused or resumed, so that observers can read the state again. */
++    private val _changes = MutableStateFlow(0L)
++
++    /**
++     * Emits (a new value) every time an account is paused or resumed.
++     */
++    val changes: StateFlow<Long> = _changes.asStateFlow()
++
++    /**
++     * Whether synchronization of the given account is paused.
++     *
++     * @return `true` if the account is paused; `false` if it's not paused or doesn't exist (anymore)
++     */
++    @WorkerThread
++    fun isPausedBlocking(accountId: AccountId): Boolean =
++        try {
++            accountSettingsFactory.create(accountId).getSyncPaused()
++        } catch (_: InvalidAccountException) {
++            false
++        }
++
++    /**
++     * Like [isPausedBlocking], but runs on the I/O dispatcher.
++     */
++    suspend fun isPaused(accountId: AccountId): Boolean =
++        withContext(ioDispatcher) {
++            isPausedBlocking(accountId)
++        }
++
++    /**
++     * Observes whether synchronization of the given account is paused.
++     */
++    fun isPausedFlow(accountId: AccountId): Flow<Boolean> =
++        _changes
++            .map { isPausedBlocking(accountId) }
++            .distinctUntilChanged()
++            .flowOn(ioDispatcher)
++
++    /**
++     * Pauses synchronization of the given account: stores the paused state, cancels queued and running
++     * synchronizations of the account and turns off its automatic synchronization. The sync settings
++     * themselves (intervals etc.) are not changed.
++     */
++    suspend fun pause(accountId: AccountId) = withContext(ioDispatcher) {
++        logger.info("Pausing synchronization of $accountId")
++        accountSettingsFactory.create(accountId).setSyncPaused(true)
++        _changes.update { it + 1 }
++
++        // stop running syncs and remove queued syncs (also removes the periodic workers)
++        syncWorkerManager.get().cancelAllWork(accountId)
++
++        // turn off periodic and content-triggered sync
++        automaticSyncManager.get().updateAutomaticSync(accountId)
++    }
++
++    /**
++     * Resumes synchronization of the given account: restores automatic synchronization according to the current
++     * account settings and requests a synchronization of the account (like "Synchronize now").
++     */
++    suspend fun resume(accountId: AccountId) = withContext(ioDispatcher) {
++        logger.info("Resuming synchronization of $accountId")
++        accountSettingsFactory.create(accountId).setSyncPaused(false)
++        _changes.update { it + 1 }
++
++        automaticSyncManager.get().updateAutomaticSync(accountId)
++
++        syncWorkerManager.get().enqueueOneTimeAllAuthorities(accountId, manual = true)
++    }
++
++}
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/sync/AutomaticSyncManager.kt b/core/src/main/kotlin/at/bitfire/davdroid/sync/AutomaticSyncManager.kt
+index 00b6693c78a60ab2667830f7bb4d3b3578c6d01f..98ababd40cccf42b5f39ae1247d14da4f1c326e2 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/sync/AutomaticSyncManager.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/sync/AutomaticSyncManager.kt
+@@ -23,10 +23,14 @@ import javax.inject.Inject
+  * underlying details.
+  *
+  * Automatic synchronization stands in contrast to manual synchronization, which is only triggered by the user.
++ *
++ * While synchronization of an account is paused ([AccountSyncPauseManager]), its automatic synchronization
++ * is kept off, regardless of the other account settings.
+  */
+ class AutomaticSyncManager @Inject constructor(
+     private val accountSettingsFactory: AccountSettingsFactory,
+     private val syncFrameworkSettingsUpdater: SyncFrameworkSettingsUpdater,
++    private val syncPauseManager: AccountSyncPauseManager,
+     private val workerManager: SyncWorkerManager
+ ) {
+ 
+@@ -54,11 +58,20 @@ class AutomaticSyncManager @Inject constructor(
+      * in [AccountSettings].
+      * Otherwise, automatic synchronization is disabled.
+      *
++     * If synchronization of the account is paused, the periodic sync worker is disabled and content-triggered
++     * sync is turned off.
++     *
+      * @param accountId [AccountId] of the account for which automatic synchronization shall be updated
+      * @param dataType  sync data type for which automatic synchronization shall be updated
+      */
+     @WorkerThread
+     fun updateAutomaticSync(accountId: AccountId, dataType: SyncDataType) {
++        if (syncPauseManager.isPausedBlocking(accountId)) {
++            workerManager.disablePeriodic(accountId, dataType)
++            syncFrameworkSettingsUpdater.disableSyncOnContentChange(accountId, dataType)
++            return
++        }
++
+         // 1. Update sync workers (needs already updated sync interval in AccountSettings).
+         updatePeriodicSyncWorker(accountId, dataType)
+ 
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/sync/SyncFrameworkSettingsUpdater.kt b/core/src/main/kotlin/at/bitfire/davdroid/sync/SyncFrameworkSettingsUpdater.kt
+index 34039fa5590f7ff193cd71b3691d740ae67f85c4..5ed7ce2c3cee0829c29135eb5a7719f74c4302c9 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/sync/SyncFrameworkSettingsUpdater.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/sync/SyncFrameworkSettingsUpdater.kt
+@@ -74,6 +74,34 @@ class SyncFrameworkSettingsUpdater @Inject constructor(
+         update(accountId, androidAccountManager.getAndroidAccount(accountId), dataType)
+     }
+ 
++    /**
++     * Turns off content-triggered sync of the Android account of [accountId] (if it exists) and its address book
++     * accounts for the given data type, without changing sync-ability. Used while synchronization of the account
++     * is paused.
++     */
++    @WorkerThread
++    fun disableSyncOnContentChange(accountId: AccountId, dataType: SyncDataType) {
++        when (dataType) {
++            SyncDataType.CONTACTS -> {
++                // the main account never has content-triggered contacts sync, see enable()
++                androidAccountManager.getAndroidAccount(accountId)?.let { account ->
++                    syncFramework.disableSyncAbility(account, ContactsContract.AUTHORITY)
++                }
++
++                localAddressBookStore.acquireLocalStorageClient()?.use { client ->
++                    for (addressBookAccount in localAddressBookStore.getAll(accountId, client))
++                        syncFramework.disableSyncOnContentChange(addressBookAccount.addressBookAccount, ContactsContract.AUTHORITY)
++                }
++            }
++            SyncDataType.EVENTS,
++            SyncDataType.TASKS ->
++                androidAccountManager.getAndroidAccount(accountId)?.let { account ->
++                    for (authority in dataType.possibleAuthorities())
++                        syncFramework.disableSyncOnContentChange(account, authority)
++                }
++        }
++    }
++
+     private fun update(accountId: AccountId, account: Account?, dataType: SyncDataType) {
+         if (isAutomaticSyncPossible(accountId, dataType))
+             enable(accountId, account, dataType)
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/sync/adapter/SyncAdapterImpl.kt b/core/src/main/kotlin/at/bitfire/davdroid/sync/adapter/SyncAdapterImpl.kt
+index 9f4a83f2392c3d809b14061551582d43de25cdab..a5032a6557bd0c901cfb06a1038aa578d73df1e9 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/sync/adapter/SyncAdapterImpl.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/sync/adapter/SyncAdapterImpl.kt
+@@ -150,7 +150,8 @@ class SyncAdapterImpl @Inject constructor(
+     /**
+      * Checks whether a sync framework initiated sync should actually run for an account.
+      *
+-     * @return whether the sync conditions are met (`false` also when the account doesn't exist anymore)
++     * @return whether the sync conditions are met (`false` also when the account doesn't exist anymore or
++     *   its synchronization is paused)
+      */
+     private fun checkSyncConditions(accountId: AccountId): Boolean {
+         val accountSettings = try {
+@@ -159,6 +160,10 @@ class SyncAdapterImpl @Inject constructor(
+             logger.log(Level.WARNING, "Account doesn't exist anymore", e)
+             return false
+         }
++        if (accountSettings.getSyncPaused()) {
++            logger.info("Synchronization of $accountId is paused. Ignoring sync framework-initiated sync")
++            return false
++        }
+         val syncConditions = syncConditionsFactory.create(accountSettings)
+         if (!syncConditions.wifiConditionsMet()) {
+             logger.info("Sync conditions not met. Ignoring sync framework-initiated sync")
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/sync/worker/BaseSyncWorker.kt b/core/src/main/kotlin/at/bitfire/davdroid/sync/worker/BaseSyncWorker.kt
+index c12da36a52858709383c8e649ff2024b95caf9bc..dc6a449c12d5c95f610f52e83f570ab17b8cd8a2 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/sync/worker/BaseSyncWorker.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/sync/worker/BaseSyncWorker.kt
+@@ -56,9 +56,9 @@ import kotlin.time.Duration.Companion.seconds
+  * of a sync run like this:
+  *
+  * - Sync ran without errors: [Result.success]
+- * - Sync was skipped, because another worker is already syncing the same data or because the sync
+- *   conditions are not met (anymore): [Result.success], too – skipping is not an error, the next sync run
+- *   will do the work.
++ * - Sync was skipped, because another worker is already syncing the same data, because the sync
++ *   conditions are not met (anymore) or because synchronization of the account is paused: [Result.success],
++ *   too – skipping is not an error, the next sync run will do the work.
+  * - Soft error (temporary problem, like a network error) with attempts left: [Result.retry], so that
+  *   WorkManager runs the work again later (at most [MAX_RUN_ATTEMPTS] retries after the initial run).
+  * - Soft error without attempts left: [Result.failure] and a notification, because we're giving up.
+@@ -158,6 +158,12 @@ abstract class BaseSyncWorker(
+                 return Result.failure()
+             }
+ 
++            // a sync that was queued before the account has been paused must not touch the account
++            if (accountSettings.getSyncPaused()) {
++                logger.info("Synchronization of $accountId is paused, skipping")
++                return Result.success()
++            }
++
+             // make sure that the (linked) Android account exists, for instance after it has been removed in system settings
+             try {
+                 androidAccountProvider.provide(accountId)
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/sync/worker/SyncWorkerManager.kt b/core/src/main/kotlin/at/bitfire/davdroid/sync/worker/SyncWorkerManager.kt
+index 2e9bb6f31d39e4a3ea236b27f223a0078038ede1..1e4e929fcb257bd2ad5f2d0b915d80e875aa4602 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/sync/worker/SyncWorkerManager.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/sync/worker/SyncWorkerManager.kt
+@@ -24,6 +24,7 @@ import androidx.work.WorkRequest
+ import androidx.work.await
+ import at.bitfire.davdroid.accounts.AccountId
+ import at.bitfire.davdroid.push.PushNotificationManager
++import at.bitfire.davdroid.sync.AccountSyncPauseManager
+ import at.bitfire.davdroid.sync.ResyncType
+ import at.bitfire.davdroid.sync.SyncDataType
+ import at.bitfire.davdroid.sync.TasksAppManager
+@@ -54,6 +55,7 @@ class SyncWorkerManager @Inject constructor(
+     @ApplicationContext val context: Context,
+     val logger: Logger,
+     val pushNotificationManager: Lazy<PushNotificationManager>,
++    val syncPauseManager: Lazy<AccountSyncPauseManager>,
+     val tasksAppManager: Lazy<TasksAppManager>
+ ) {
+ 
+@@ -129,6 +131,9 @@ class SyncWorkerManager @Inject constructor(
+      * a complete sync is run. This method makes however sure that there's only _one_
+      * further sync in the queue.
+      *
++     * If synchronization of the account is paused (see [AccountSyncPauseManager]), no sync is enqueued
++     * (and no push notification is shown).
++     *
+      * @param accountId     [AccountId] of the account to sync
+      * @param dataType      type of data to synchronize
+      * @param manual        user-initiated sync (ignores network checks)
+@@ -146,10 +151,15 @@ class SyncWorkerManager @Inject constructor(
+         fromUpload: Boolean = false,
+         fromPush: Boolean = false
+     ): String {
++        val name = OneTimeSyncWorker.workerName(accountId, dataType)
++        if (syncPauseManager.get().isPaused(accountId)) {
++            logger.info("Synchronization of account=$accountId is paused, not enqueueing $name")
++            return name
++        }
++
+         logger.info("Enqueueing unique worker for account=$accountId, dataType=$dataType, manual=$manual, resync=$resync, fromUpload=$fromUpload, fromPush=$fromPush")
+ 
+         // enqueue and start syncing
+-        val name = OneTimeSyncWorker.workerName(accountId, dataType)
+         val request = buildOneTime(
+             accountId = accountId,
+             dataType = dataType,
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/ui/AccountsScreen.kt b/core/src/main/kotlin/at/bitfire/davdroid/ui/AccountsScreen.kt
+index 1ca1c6ecd18c6c9acf650fd78433112983a3f810..b4ee2f8af10d87296926f323523e782ca36c2775 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/ui/AccountsScreen.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/ui/AccountsScreen.kt
+@@ -444,6 +444,16 @@ fun AccountList(
+                                     .padding(top = 4.dp)
+                                     .fillMaxWidth()
+                             )
++
++                            if (accountInfo.syncPaused)
++                                Text(
++                                    text = stringResource(R.string.account_sync_paused),
++                                    style = MaterialTheme.typography.bodyMedium,
++                                    textAlign = TextAlign.Center,
++                                    modifier = Modifier
++                                        .padding(top = 4.dp)
++                                        .fillMaxWidth()
++                                )
+                         }
+                     }
+                 }
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/ui/AccountsViewModel.kt b/core/src/main/kotlin/at/bitfire/davdroid/ui/AccountsViewModel.kt
+index b2103337bc5cff1ea568cbe9c49461141a6b8bd6..58f1dd1d476a0dea88a2afefe71219cdb9a7b534 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/ui/AccountsViewModel.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/ui/AccountsViewModel.kt
+@@ -28,6 +28,7 @@ import at.bitfire.davdroid.repository.AccountRepository
+ import at.bitfire.davdroid.servicedetection.RefreshCollectionsWorker
+ import at.bitfire.davdroid.settings.Settings
+ import at.bitfire.davdroid.settings.SettingsManager
++import at.bitfire.davdroid.sync.AccountSyncPauseManager
+ import at.bitfire.davdroid.sync.SyncDataType
+ import at.bitfire.davdroid.sync.adapter.SyncPendingProvider
+ import at.bitfire.davdroid.sync.worker.BaseSyncWorker
+@@ -69,6 +70,7 @@ class AccountsViewModel @AssistedInject constructor(
+     introPageFactory: IntroPageFactory,
+     private val logger: Logger,
+     private val settings: SettingsManager,
++    private val syncPauseManager: AccountSyncPauseManager,
+     private val syncWorkerManager: SyncWorkerManager,
+     private val syncPendingProvider: SyncPendingProvider
+ ): ViewModel() {
+@@ -89,7 +91,9 @@ class AccountsViewModel @AssistedInject constructor(
+     data class AccountInfo(
+         val id: AccountId,
+         val name: String,
+-        val progress: AccountProgress
++        val progress: AccountProgress,
++        /** whether synchronization of the account is paused */
++        val syncPaused: Boolean = false
+     )
+ 
+     private val accountIds = accountRepository.getAllFlow()
+@@ -141,8 +145,9 @@ class AccountsViewModel @AssistedInject constructor(
+     val accountInfos: Flow<List<AccountInfo>> = combine(
+         accountIds,
+         runningWorkers,
+-        accountIdsSyncPending
+-    ) { accountIds, workInfos, accountIdsSyncPending ->
++        accountIdsSyncPending,
++        syncPauseManager.changes    // only to update the paused state of the accounts
++    ) { accountIds, workInfos, accountIdsSyncPending, _ ->
+         val collator = Collator.getInstance()
+ 
+         accountIds
+@@ -175,7 +180,8 @@ class AccountsViewModel @AssistedInject constructor(
+                 AccountInfo(
+                     id = accountId,
+                     name = accountName,
+-                    progress = progress
++                    progress = progress,
++                    syncPaused = syncPauseManager.isPaused(accountId)
+                 )
+             }
+             .sortedWith { a, b -> collator.compare(a.name, b.name) }
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/ui/account/AccountScreen.kt b/core/src/main/kotlin/at/bitfire/davdroid/ui/account/AccountScreen.kt
+index fc955cf718b0f24a6073d2f0d9bfa028e96a71b6..8d8ca5ce60a978664f7ec66153b74d1b149d007b 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/ui/account/AccountScreen.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/ui/account/AccountScreen.kt
+@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.DriveFileRenameOutline
+ import androidx.compose.material.icons.filled.Group
+ import androidx.compose.material.icons.filled.Link
+ import androidx.compose.material.icons.filled.MoreVert
++import androidx.compose.material.icons.filled.Pause
++import androidx.compose.material.icons.filled.PlayArrow
+ import androidx.compose.material.icons.filled.Settings
+ import androidx.compose.material.icons.filled.Sync
+ import androidx.compose.material.icons.filled.SyncProblem
+@@ -163,6 +165,9 @@ fun AccountScreen(
+         resetShowNoWebcalApp = model::resetShowNoWebcalApp,
+         onRefreshCollections = model::refreshCollections,
+         onSync = model::sync,
++        syncPaused = model.syncPaused.collectAsStateWithLifecycle().value,
++        onPauseSync = model::pauseSync,
++        onResumeSync = model::resumeSync,
+         onAccountSettings = onAccountSettings,
+         onCreateAddressBook = onCreateAddressBook,
+         onCreateCalendar = onCreateCalendar,
+@@ -203,6 +208,9 @@ fun AccountScreen(
+     resetShowNoWebcalApp: () -> Unit = {},
+     onRefreshCollections: () -> Unit = {},
+     onSync: () -> Unit = {},
++    syncPaused: Boolean? = false,
++    onPauseSync: () -> Unit = {},
++    onResumeSync: () -> Unit = {},
+     onAccountSettings: () -> Unit = {},
+     onCreateAddressBook: () -> Unit = {},
+     onCreateCalendar: () -> Unit = {},
+@@ -292,6 +300,9 @@ fun AccountScreen(
+                             currentPage = pagerState.currentPage,
+                             idxCardDav = idxCardDav,
+                             idxCalDav = idxCalDav,
++                            syncPaused = syncPaused,
++                            onPauseSync = onPauseSync,
++                            onResumeSync = onResumeSync,
+                             onRenameAccount = onRenameAccount,
+                             onDeleteAccount = onDeleteAccount,
+                             onAccountSettings = onAccountSettings
+@@ -335,6 +346,16 @@ fun AccountScreen(
+             Column(
+                 modifier = Modifier.padding(padding)
+             ) {
++                // shown above the tabs, so that it's visible on every tab without scrolling
++                if (syncPaused == true)
++                    Text(
++                        text = stringResource(R.string.account_sync_paused),
++                        style = MaterialTheme.typography.bodyMedium,
++                        modifier = Modifier
++                            .fillMaxWidth()
++                            .padding(horizontal = 16.dp, vertical = 8.dp)
++                    )
++
+                 if (nrPages > 0) {
+                     SharedTransitionLayout {
+                         val idxCurrentPage = pagerState.currentPage
+@@ -538,6 +559,9 @@ fun AccountScreen_Actions(
+     currentPage: Int,
+     idxCardDav: Int?,
+     idxCalDav: Int?,
++    syncPaused: Boolean?,
++    onPauseSync: () -> Unit,
++    onResumeSync: () -> Unit,
+     onRenameAccount: (newName: String) -> Unit,
+     onDeleteAccount: () -> Unit,
+     onAccountSettings: () -> Unit
+@@ -626,6 +650,43 @@ fun AccountScreen_Actions(
+             enabled = !showOnlyPersonalLocked
+         )
+ 
++        // pause/resume synchronization (not shown until the paused state is known)
++        when (syncPaused) {
++            false -> DropdownMenuItem(
++                leadingIcon = {
++                    Icon(
++                        Icons.Default.Pause,
++                        contentDescription = stringResource(R.string.account_pause_sync),
++                        modifier = Modifier.padding(end = 8.dp)
++                    )
++                },
++                text = {
++                    Text(stringResource(R.string.account_pause_sync))
++                },
++                onClick = {
++                    onPauseSync()
++                    overflowOpen = false
++                }
++            )
++            true -> DropdownMenuItem(
++                leadingIcon = {
++                    Icon(
++                        Icons.Default.PlayArrow,
++                        contentDescription = stringResource(R.string.account_resume_sync),
++                        modifier = Modifier.padding(end = 8.dp)
++                    )
++                },
++                text = {
++                    Text(stringResource(R.string.account_resume_sync))
++                },
++                onClick = {
++                    onResumeSync()
++                    overflowOpen = false
++                }
++            )
++            null -> {}
++        }
++
+         // rename account
+         DropdownMenuItem(
+             leadingIcon = {
+diff --git a/core/src/main/kotlin/at/bitfire/davdroid/ui/account/AccountScreenViewModel.kt b/core/src/main/kotlin/at/bitfire/davdroid/ui/account/AccountScreenViewModel.kt
+index fc211e8470d080ef8988434917dacdc20cbc283c..6367f13c8ecc2fff61520360ebf0eda9995642a7 100644
+--- a/core/src/main/kotlin/at/bitfire/davdroid/ui/account/AccountScreenViewModel.kt
++++ b/core/src/main/kotlin/at/bitfire/davdroid/ui/account/AccountScreenViewModel.kt
+@@ -21,6 +21,7 @@ import at.bitfire.davdroid.resource.local.LocalChangesCounter
+ import at.bitfire.davdroid.servicedetection.RefreshCollectionsWorker
+ import at.bitfire.davdroid.settings.AccountSettings
+ import at.bitfire.davdroid.settings.AccountSettingsFactory
++import at.bitfire.davdroid.sync.AccountSyncPauseManager
+ import at.bitfire.davdroid.sync.SyncDataType
+ import at.bitfire.davdroid.sync.TasksAppManager
+ import at.bitfire.davdroid.sync.account.InvalidAccountException
+@@ -60,6 +61,7 @@ class AccountScreenViewModel @AssistedInject constructor(
+     private val localChangesCounter: LocalChangesCounter,
+     private val logger: Logger,
+     serviceRepository: DavServiceRepository,
++    private val syncPauseManager: AccountSyncPauseManager,
+     private val syncWorkerManager: SyncWorkerManager,
+     tasksAppManager: TasksAppManager
+ ): ViewModel() {
+@@ -116,6 +118,10 @@ class AccountScreenViewModel @AssistedInject constructor(
+     val accountName = accountRepository.getAccountNameFlow(accountId)
+         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+ 
++    /** whether synchronization of the account is paused (`null` while not known yet) */
++    val syncPaused = syncPauseManager.isPausedFlow(accountId)
++        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
++
+     init {
+         viewModelScope.launch {
+             reloadShowOnlyPersonal()
+@@ -270,4 +276,18 @@ class AccountScreenViewModel @AssistedInject constructor(
+         }
+     }
+ 
++    /** Pauses synchronization of the account (in app scope, so that it's completed even when the screen is closed). */
++    fun pauseSync() {
++        appScope.launch {
++            syncPauseManager.pause(accountId)
++        }
++    }
++
++    /** Resumes synchronization of the account (in app scope, so that it's completed even when the screen is closed). */
++    fun resumeSync() {
++        appScope.launch {
++            syncPauseManager.resume(accountId)
++        }
++    }
++
+ }
+\ No newline at end of file
+diff --git a/core/src/main/res/values/strings.xml b/core/src/main/res/values/strings.xml
+index a1af8e7f9a6821bd84a091387f9d77a83694d8d1..82d88fc09c4e05f168b8b597e2f504f6bd4db7a1 100644
+--- a/core/src/main/res/values/strings.xml
++++ b/core/src/main/res/values/strings.xml
+@@ -291,6 +291,9 @@
+     <string name="account_rename_exists_already">Account name already taken</string>
+     <string name="account_rename_couldnt_rename">Couldn\'t rename account</string>
+     <string name="account_delete">Delete account</string>
++    <string name="account_pause_sync">Pause synchronization</string>
++    <string name="account_resume_sync">Resume synchronization</string>
++    <string name="account_sync_paused">Synchronization paused</string>
+     <string name="account_delete_confirmation_title">Really delete account?</string>
+     <string name="account_delete_confirmation_text">All local copies of address books, calendars and task lists will be deleted.</string>
+     <string name="account_synchronize_this_collection">synchronize this collection</string>

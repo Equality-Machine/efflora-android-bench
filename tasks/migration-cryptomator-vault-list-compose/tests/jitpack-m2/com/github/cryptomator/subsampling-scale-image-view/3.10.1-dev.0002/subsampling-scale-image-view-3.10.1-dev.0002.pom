@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd" xmlns="http://maven.apache.org/POM/4.0.0"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <!-- do_not_remove: published-with-gradle-metadata -->
+<modelVersion>4.0.0</modelVersion>
+  <groupId>com.github.cryptomator</groupId>
+  <artifactId>subsampling-scale-image-view</artifactId>
+  <version>3.10.1-dev.0002</version>
+  <packaging>aar</packaging>
+  <name>Fork of com.davemorrissey.labs:subsampling-scale-image-view-androidx for Cryptomator for Android</name>
+  <description>Unofficial, unaffiliated and unassociated fork of https://github.com/davemorrissey/subsampling-scale-image-view for internal use in Cryptomator for Android.</description>
+  <url>https://github.com/cryptomator/subsampling-scale-image-view</url>
+  <inceptionYear>2020</inceptionYear>
+  <licenses>
+    <license>
+      <name>The Apache Software License, Version 2.0</name>
+      <url>http://www.apache.org/licenses/LICENSE-2.0.txt</url>
+      <distribution>repo</distribution>
+    </license>
+  </licenses>
+  <developers>
+    <developer>
+      <id>cryptomator</id>
+      <name>Cryptomator</name>
+      <url>https://cryptomator.org/</url>
+      <roles>
+        <role>Maintainer of this fork</role>
+      </roles>
+    </developer>
+    <developer>
+      <id>davemorrissey</id>
+      <name>Dave Morrissey</name>
+      <roles>
+        <role>Maintainer of the forked repository at https://github.com/davemorrissey/subsampling-scale-image-view</role>
+      </roles>
+    </developer>
+  </developers>
+  <scm>
+    <connection>scm:git@github.com:cryptomator/subsampling-scale-image-view.git</connection>
+    <developerConnection>scm:git@github.com:cryptomator/subsampling-scale-image-view.git</developerConnection>
+    <url>scm:git@github.com:cryptomator/subsampling-scale-image-view.git</url>
+  </scm>
+  <dependencies>
+    <dependency>
+      <groupId>androidx.appcompat</groupId>
+      <artifactId>appcompat</artifactId>
+      <version>1.4.1</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>androidx.annotation</groupId>
+      <artifactId>annotation</artifactId>
+      <version>1.4.0</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>androidx.exifinterface</groupId>
+      <artifactId>exifinterface</artifactId>
+      <version>1.3.3</version>
+      <scope>runtime</scope>
+    </dependency>
+  </dependencies>
+</project>

@@ -1,0 +1,25 @@
+// Build-environment plumbing, not part of the task: the image builders reach Maven only through mirrors, and
+// Gradle keeps its dependency cache per repository, so the offline builds must see the same repositories the cache
+// was filled from. Rewrites google(), mavenCentral() and the Gradle plugin portal to their Aliyun mirrors.
+def benchMirrors = [
+    'https://dl.google.com/dl/android/maven2': 'https://maven.aliyun.com/repository/google',
+    'https://maven.google.com': 'https://maven.aliyun.com/repository/google',
+    'https://repo.maven.apache.org/maven2': 'https://maven.aliyun.com/repository/public',
+    'https://repo1.maven.org/maven2': 'https://maven.aliyun.com/repository/public',
+    'https://plugins.gradle.org/m2': 'https://maven.aliyun.com/repository/gradle-plugin',
+]
+def benchMirror = { repo ->
+    if (repo instanceof MavenArtifactRepository) {
+        def url = repo.url.toString().replaceAll('/+$', '')
+        def target = benchMirrors[url]
+        if (target != null) repo.url = target
+    }
+}
+beforeSettings { settings ->
+    settings.pluginManagement.repositories.configureEach(benchMirror)
+    settings.dependencyResolutionManagement.repositories.configureEach(benchMirror)
+}
+allprojects {
+    buildscript.repositories.configureEach(benchMirror)
+    repositories.configureEach(benchMirror)
+}

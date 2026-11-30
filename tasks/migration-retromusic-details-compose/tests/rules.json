@@ -1,0 +1,128 @@
+{
+  "rules": [
+    {
+      "name": "album_screen_in_compose",
+      "quote": "「Everything below the top bar of the album screen and of both artist screens is drawn by Compose: the cover, the artist picture, the title and subtitle, **Play all** / **Shuffle**, the song list with its rows, the albums row, **More from …**, the **About …** / **Biography** text and the **Listeners** / **Scrobbles** figures.」「The album subtitle reads artist • year • total length (artist • total length when the album has no year)」「Song rows show the track number (or `-`), the title and the length」「Tapping a row plays the list from that song in the order shown; **Play all** plays it from the top in the order shown, and **Shuffle** plays the same songs with shuffle on.」「**Play all** is outlined and **Shuffle** is filled, both tinted with the colour taken from the screen's big picture」「**More from …** appears only when the artist has other albums; tapping an album card or the artist picture opens that album or artist.」「on the album screen **Sort order** and **Tag editor** as icons and the rest in the overflow menu」「The **About …** and **Biography** texts start collapsed to four lines and expand or collapse when tapped; **Listeners** and **Scrobbles** use the same short number format.」「An album with no songs left closes its screen, as today.」",
+      "tests": [
+        "testFdroidDebugUnitTest#Test migrationAlbumScreenIsDrawnByCompose(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+        "testFdroidDebugUnitTest#Test albumHeaderShowsTitleSubtitleAndSections(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumListenersAndScrobblesUseTheShortFormat(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumWithoutYearShowsArtistAndLength(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumArtistPictureOpensTheAlbumArtist(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumTopBarKeepsSortAndTagEditorAsIcons(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumMoreFromHiddenWithoutOtherAlbums(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumClosesWhenItsSongsAreRemoved(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumOfOneLongSongUsesHoursAndSingularTitle(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumWithoutAlbumArtistPictureOpensTheArtist(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumMoreFromListsTheArtistsOtherAlbums(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumAboutStartsAtFourLinesAndToggles(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumPlayOutlinedAndShuffleFilledInCoverColour(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumRowsShowTrackTitleAndLength(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumMoreFromCardOpensThatAlbum(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumShuffleShufflesTheList(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumTapOnRowPlaysTheListFromThatSong(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumPlayAllPlaysTheShownOrderFromTheTop(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumWithNoSongsClosesItsScreen(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)"
+      ],
+      "starts_failing": true
+    },
+    {
+      "name": "artist_screens_in_compose",
+      "quote": "「Everything below the top bar … of both artist screens is drawn by Compose」「the artist subtitle reads albums • songs • total length. Section titles, plurals and number formats are the ones the app uses today.」「Song rows show the track number (or `-`), the title and the length」「Tapping a row plays the list from that song in the order shown; **Play all** plays it from the top in the order shown, and **Shuffle** plays the same songs with shuffle on.」「**Play all** is outlined and **Shuffle** is filled, both tinted with the colour taken from the screen's big picture (the album cover, or the artist picture on the artist screens), as today.」「tapping an album card or the artist picture opens that album or artist」「on the artist screens everything in the overflow menu」「The **About …** and **Biography** texts start collapsed to four lines and expand or collapse when tapped; **Listeners** and **Scrobbles** use the same short number format.」",
+      "tests": [
+        "testFdroidDebugUnitTest#Test migrationArtistScreenIsDrawnByCompose(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+        "testFdroidDebugUnitTest#Test migrationAlbumArtistScreenIsDrawnByCompose(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+        "testFdroidDebugUnitTest#Test artistListenersAndScrobblesUseTheShortFormat(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistBiographyStartsAtFourLinesAndToggles(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistShuffleShufflesTheSongs(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test albumArtistScreenShowsTheArtist(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistTopBarKeepsEveryActionInTheOverflow(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistRowsShowTrackTitleAndLength(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistTapOnRowPlaysTheListFromThatSong(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistAlbumCardOpensThatAlbum(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistPlayOutlinedAndShuffleFilledInPictureColour(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistHeaderShowsNameSubtitleAndSections(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistWithOneAlbumAndOneSongUsesSingulars(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistPlayAllPlaysTheShownOrderFromTheTop(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)"
+      ],
+      "starts_failing": true
+    },
+    {
+      "name": "old_views_gone_shared_parts_kept",
+      "quote": "「`fragment_album_details.xml`, `fragment_album_content.xml`, `fragment_artist_details.xml` and `fragment_artist_content.xml` (every variant) are deleted, and these screens no longer use a RecyclerView or the song and album adapters. Hosting old layouts or views in `AndroidView` does not count as moving them.」「The other screens, the adapters, menus and dialogs they share (song menu, selection actions, Add to playlist, Delete, Details, tag editors), the navigation destinations and their argument names, and `MainActivity` stay as they are and keep working.」「open the same song menu from their menu button」",
+      "tests": [
+        "testFdroidDebugUnitTest#Test migrationAlbumScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+        "testFdroidDebugUnitTest#Test migrationArtistScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+        "testFdroidDebugUnitTest#Test migrationLandscapeArtistScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+        "testFdroidDebugUnitTest#Test migrationLandscapeAlbumScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+        "testFdroidDebugUnitTest#Test migrationAlbumArtistScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+        "testFdroidDebugUnitTest#Test albumTagEditorOpensTheAlbumTagEditor(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumRowMenuOpensTheSongMenu(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumOverflowAddToPlaylistUsesTheAlbum(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test artistRowMenuOpensTheSongMenu(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test albumsTabOpensTheAlbumScreen(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)",
+        "testFdroidDebugUnitTest#Test songMenuGoToAlbumOpensTheAlbumScreen(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)",
+        "testFdroidDebugUnitTest#Test artistsTabOpensTheArtistScreen(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)",
+        "testFdroidDebugUnitTest#Test songsTabListsTheLibrary(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)",
+        "testFdroidDebugUnitTest#Test genreDetailsListsItsSongs(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)",
+        "testFdroidDebugUnitTest#Test albumArtistsTabOpensTheAlbumArtistScreen(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)",
+        "testFdroidDebugUnitTest#Test songsTabSelectionStillWorks(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)",
+        "testFdroidDebugUnitTest#Test albumsTabSelectionStillWorks(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)",
+        "testFdroidDebugUnitTest#Test playlistDetailsListsItsSongs(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)",
+        "testFdroidDebugUnitTest#Test songsTabRowMenuStillWorks(code.name.monkey.retromusic.detailscheck.LibraryRegressionTest)"
+      ],
+      "starts_failing": true
+    },
+    {
+      "name": "sort_order_survives_recreation",
+      "quote": "「a screen that is recreated, or restored after the process was killed, must come back with the order the user picked」「The album screen's **Sort order** offers Ascending, Descending, Track number and Song duration with the current one checked; the artist screen's sort buttons for songs (Ascending, Descending, Album, Year, Song duration) and albums (Ascending, Descending, Year ascending, Year descending) work the same way. A choice reorders the list at once and is remembered as it is today.」",
+      "tests": [
+        "testFdroidDebugUnitTest#Test albumSortSurvivesDarkModeSwitch(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test artistAlbumSortSurvivesProcessDeath(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test artistAlbumSortSurvivesDarkModeSwitch(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test albumSortReordersAtOnceAndIsRemembered(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumSortMenuOffersOptionsWithCurrentChecked(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test artistAlbumSortReordersAtOnceAndIsRemembered(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistAlbumSortOffersOptionsWithCurrentChecked(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistSongSortOffersOptionsWithCurrentChecked(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistSongSortReordersAtOnceAndIsRemembered(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistSongSortSurvivesDarkModeSwitch(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test albumSortSurvivesProcessDeath(code.name.monkey.retromusic.detailscheck.DetailsStateTest)"
+      ],
+      "starts_failing": true
+    },
+    {
+      "name": "selection_survives_recreation",
+      "quote": "「a screen that is recreated, or restored after the process was killed, must come back with … the same selection (with its selection bar)」「Long-pressing a song or an album card starts the same selection mode: a bar shows how many items are selected in the same words as today (\"2 selected\") and offers the same actions, tapping toggles items, **Select all** selects the whole list, and Back ends the selection.」",
+      "tests": [
+        "testFdroidDebugUnitTest#Test albumSelectionSurvivesProcessDeath(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test albumArtistSelectionSurvivesDarkModeSwitch(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test artistSongSelectionSurvivesRotation(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test albumSelectionSurvivesTwoRecreations(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test artistAlbumSelectionSurvivesProcessDeath(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test albumSelectionSurvivesDarkModeSwitch(code.name.monkey.retromusic.detailscheck.DetailsStateTest)",
+        "testFdroidDebugUnitTest#Test albumSelectionCloseButtonEndsTheSelection(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumLongPressStartsSelectionAndTapsToggle(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumSelectionBarOffersTheSameActions(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumSelectAllSelectsTheWholeList(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumBackEndsTheSelection(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test albumSelectionActionUsesTheSelectedSongs(code.name.monkey.retromusic.detailscheck.AlbumScreenTest)",
+        "testFdroidDebugUnitTest#Test artistSelectAllAndBack(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistLongPressOnAlbumStartsSelection(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)",
+        "testFdroidDebugUnitTest#Test artistLongPressOnSongStartsSelection(code.name.monkey.retromusic.detailscheck.ArtistScreenTest)"
+      ],
+      "starts_failing": true
+    }
+  ],
+  "project_tests": [],
+  "migration_tests": [
+    "testFdroidDebugUnitTest#Test migrationAlbumScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+    "testFdroidDebugUnitTest#Test migrationAlbumScreenIsDrawnByCompose(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+    "testFdroidDebugUnitTest#Test migrationArtistScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+    "testFdroidDebugUnitTest#Test migrationArtistScreenIsDrawnByCompose(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+    "testFdroidDebugUnitTest#Test migrationLandscapeArtistScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+    "testFdroidDebugUnitTest#Test migrationLandscapeAlbumScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+    "testFdroidDebugUnitTest#Test migrationAlbumArtistScreenHasNoLegacyViews(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)",
+    "testFdroidDebugUnitTest#Test migrationAlbumArtistScreenIsDrawnByCompose(code.name.monkey.retromusic.detailscheck.DetailsMigrationTest)"
+  ]
+}

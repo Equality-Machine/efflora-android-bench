@@ -1,0 +1,67 @@
+{
+  "allowed": [
+    "Avatar circle colors: the hidden fixture creates its 96 conversations fresh in every run and Signal gives every new recipient, and the account's own avatar in the toolbar, a random avatar color, so avatar colors differ between any two runs, the reference included. Only the initials inside the avatars are compared.",
+    "The thin scroll indicator at the right edge of the list may differ in length and position: how much of the list is loaded while it pages is up to the implementation.",
+    "「Preserve semantic content, row structure, colors and theme; pixel placement, font rendering and animation may differ.」: small shifts of rows or text, anti-aliasing and the phase of animated elements such as the typing dots are not differences.",
+    "The system status bar (time, battery, network icons) and the system navigation bar are not compared.",
+    "The screenshots are compared at half the emulator's resolution (both sides reduced the same way)."
+  ],
+  "required": [
+    "「Preserve semantic content, row structure, colors and theme; pixel placement, font rendering and animation may differ.」: every conversation row keeps the reference's structure (avatar with the same initials, contact name, the message snippet line under it, the date on the right, the delivery status mark, and the 'Archived' badge on archived rows), and the screen keeps the reference's theme and colors apart from the avatar colors.",
+    "「At page boundaries, conversations and special rows must appear in the correct order without duplication or omission.」: the screen shows the same conversations and special rows (section headers, the archive entry row) as the reference, in the same order, none missing, none repeated and none added."
+  ],
+  "screens": {
+    "default_top": {
+      "steps": [
+        "The fixture holds 96 conversations, Buddy #0 to Buddy #95, each with the message 'paging visible native N'; Buddy #48 to #95 are archived and Buddy #0 and #1 are pinned.",
+        "Signal's MainActivity opens the Chats list; the screenshot is taken at the top of the list as soon as its rows are drawn."
+      ],
+      "allowed": [],
+      "required": [
+        "「Preserve pinned and ordinary conversation sections and their headers where enabled by the existing configuration」: from the top, the 'Pinned' section header, the rows Buddy #0 and Buddy #1, then the 'Chats' section header, then Buddy #47 as the first ordinary conversation, as in the reference (the floating camera and pencil buttons may cover part of the rows, as in the reference)."
+      ]
+    },
+    "default_bottom": {
+      "steps": [
+        "Same fixture; the hidden test scrolls the real Chats RecyclerView to its end.",
+        "The screenshot is taken at the end of the default list."
+      ],
+      "allowed": [],
+      "required": [
+        "「Preserve ... archive entries」: the last ordinary conversation is Buddy #2 ('paging visible native 2'), directly followed by the archive entry row 'Archived chats (48)', and nothing after it, as in the reference."
+      ]
+    },
+    "default_typing": {
+      "steps": [
+        "At the end of the Chats list (as in default_bottom), the conversation row on screen receives a typing-started event through Signal's typing status repository.",
+        "The screenshot is taken once that row shows the typing indicator."
+      ],
+      "allowed": [],
+      "required": [
+        "「Keep the existing click actions, typing and active conversation indicators」: the conversation row that receives the typing event (Buddy #2, as in the reference) shows the typing indicator, three dots, in place of its message snippet, with its avatar, name and date unchanged; the 'Archived chats (48)' row stays below it as in the reference."
+      ]
+    },
+    "archive_top": {
+      "steps": [
+        "From the end of the Chats list the hidden test taps the 'Archived chats (48)' row.",
+        "The screenshot is taken at the top of the Archived chats list."
+      ],
+      "allowed": [],
+      "required": [
+        "「Keep ... archive navigation」: the 'Archived chats' screen with its back arrow and title; from the top, Buddy #95, #94, #93, #92 and #91 (the newest archived conversation first), each with the 'Archived' badge, and no 'Pinned' or 'Chats' header and no archive entry row, as in the reference."
+      ]
+    },
+    "archive_bottom": {
+      "steps": [
+        "The hidden test scrolls the real Archived chats RecyclerView to its end.",
+        "The screenshot is taken at the end of the archived list."
+      ],
+      "allowed": [],
+      "required": [
+        "「At page boundaries, conversations and special rows must appear in the correct order without duplication or omission.」: the end of the archived list shows Buddy #50, #49 and #48 in that order, each with the 'Archived' badge, Buddy #48 (the oldest archived conversation) last and nothing after it, as in the reference."
+      ]
+    }
+  },
+  "pixel_checks": [],
+  "structure_ignore": []
+}

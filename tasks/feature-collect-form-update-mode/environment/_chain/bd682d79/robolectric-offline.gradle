@@ -1,0 +1,12 @@
+// Installed in ~/.gradle/init.d for local test runs: Robolectric 4.3's own downloader still points at the retired
+// JCenter, so unit tests read the Robolectric Android runtimes that are already on disk.
+allprojects {
+  tasks.withType(Test).configureEach {
+    maxHeapSize = '2g'
+    systemProperty 'robolectric.offline', 'true'
+    systemProperty 'robolectric.dependency.dir', '/opt/bench/robolectric-deps'
+    // Robolectric's BouncyCastle provider cannot read the JDK's PKCS#12 trust store without a password
+    systemProperty 'javax.net.ssl.trustStore', '/opt/bench/cacerts.jks'
+    systemProperty 'javax.net.ssl.trustStoreType', 'JKS'
+  }
+}

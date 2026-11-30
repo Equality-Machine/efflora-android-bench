@@ -1,0 +1,15 @@
+{"version": 1, "screen": "backpack_looks_details_undo", "width": 1080, "height": 2209,
+ "nodes": [
+  {"text": "", "desc": "Navigate up", "res": "", "cls": "android.widget.ImageButton", "checked": null, "selected": false, "enabled": true, "bounds": [0, 0, 147, 147]},
+  {"text": "", "desc": "Undo", "res": "org.catrobat.catroid:id/menu_undo", "cls": "android.widget.Button", "checked": null, "selected": false, "enabled": true, "bounds": [848, 10, 975, 136]},
+  {"text": "", "desc": "More options", "res": "", "cls": "android.widget.ImageView", "checked": null, "selected": false, "enabled": true, "bounds": [975, 10, 1080, 136]},
+  {"text": "Your backpack", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [231, 45, 507, 102]},
+  {"text": "", "desc": "checkbox", "res": "org.catrobat.catroid:id/view_holder_with_checkbox", "cls": "android.widget.LinearLayout", "checked": null, "selected": false, "enabled": true, "bounds": [0, 147, 1080, 383]},
+  {"text": "Ash", "desc": "", "res": "org.catrobat.catroid:id/title_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 205, 991, 268]},
+  {"text": "", "desc": "Settings", "res": "org.catrobat.catroid:id/settings_button", "cls": "android.widget.ImageButton", "checked": null, "selected": false, "enabled": true, "bounds": [991, 233, 1054, 296]},
+  {"text": "Resolution: 40 x 40, size: 2.7 kB", "desc": "", "res": "org.catrobat.catroid:id/details_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 268, 991, 325]},
+  {"text": "", "desc": "checkbox", "res": "org.catrobat.catroid:id/view_holder_with_checkbox", "cls": "android.widget.LinearLayout", "checked": null, "selected": false, "enabled": true, "bounds": [0, 383, 1080, 619]},
+  {"text": "Cedar", "desc": "", "res": "org.catrobat.catroid:id/title_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 441, 991, 504]},
+  {"text": "", "desc": "Settings", "res": "org.catrobat.catroid:id/settings_button", "cls": "android.widget.ImageButton", "checked": null, "selected": false, "enabled": true, "bounds": [991, 469, 1054, 532]},
+  {"text": "Resolution: 40 x 40, size: 2.7 kB", "desc": "", "res": "org.catrobat.catroid:id/details_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 504, 991, 561]}
+ ]}

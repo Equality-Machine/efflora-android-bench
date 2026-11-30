@@ -1,0 +1,60 @@
+{
+  "allowed": [
+    "The pictures are sketches drawn from the screen's views, not a device rendering: one row per text, switch or check box ([x] on, [ ] off), framed picture or icon label and empty input field, top to bottom in the views' order, laid over the fill colors of the views' backgrounds. Judge what the rows show, their order and their colors, not how a phone would draw them.",
+    "「间距和字体可以不同」"
+  ],
+  "required": [
+    "「内容、顺序、文字、颜色和主题相同」: every row of the reference (each text, each switch with its state, each icon label, each empty passcode field) is in the screenshot with the same wording and state, in the same order from top to bottom; a missing, reworded, reordered or differently switched row is a failure.",
+    "「内容、顺序、文字、颜色和主题相同」: the same colors: the text colors (also the grey of a disabled entry) and the background bands of the reference (the blue keypad keys, the dark app bar); a different color is a failure."
+  ],
+  "screens": {
+    "security_settings_without_lock": {
+      "steps": [
+        "Start with no passcode and no pattern lock set",
+        "Open the app's settings",
+        "Tap \"Security\""
+      ],
+      "allowed": [],
+      "required": [
+        "「安全设置页、设置密码页和解锁页的外观保持现状」 and 「仅在密码保护启用时显示」: Passcode lock and Pattern lock with their switches off, Lock application with \"Immediately\" in the grey of a disabled entry, Lock access from document provider and Touches with other visible windows with their summaries and switches off; no \"Change passcode\" entry and no other additional row."
+      ]
+    },
+    "security_settings_with_passcode": {
+      "steps": [
+        "Set up a passcode lock (passcode 1111); no pattern lock",
+        "Open the app's settings",
+        "Tap \"Security\""
+      ],
+      "allowed": [
+        "「除新增的“修改密码”入口外」: one additional entry titled \"Change passcode\" (「入口标题为 `Change passcode`」), with or without a summary, may appear, best right under \"Passcode lock\"; the entries after it move down for it."
+      ],
+      "required": [
+        "「安全设置页、设置密码页和解锁页的外观保持现状」: Passcode lock with its switch on, Pattern lock with its switch off, Lock application with \"Immediately\" enabled (not grey), Lock access from document provider and Touches with other visible windows with their summaries and switches off, in this order and in the reference's colors; any other change is a failure."
+      ]
+    },
+    "passcode_setup": {
+      "steps": [
+        "Start with no lock set",
+        "Open the app's settings",
+        "Tap \"Security\"",
+        "Tap \"Passcode lock\" (the screen that sets up a passcode opens)"
+      ],
+      "allowed": [],
+      "required": [
+        "「安全设置页、设置密码页和解锁页的外观保持现状」: the title \"Enter your passcode\", the explanation \"The passcode will be requested every time the app is started\", four empty passcode fields, the keys 1 to 9 and 0 in white on the blue key color, the backspace icon, and the dark app bar with \"ownCloud\" and the back arrow; a missing, additional or recolored row is a failure."
+      ]
+    },
+    "unlock_screen": {
+      "steps": [
+        "Set up a passcode lock (passcode 1111)",
+        "Leave the app and come back to it after the lock delay (the unlock screen opens)"
+      ],
+      "allowed": [],
+      "required": [
+        "「安全设置页、设置密码页和解锁页的外观保持现状」: the title \"Please insert your passcode\", four empty passcode fields, the keys 1 to 9 and 0 in white on the blue key color, the backspace icon and the dark app bar with \"ownCloud\" (no back arrow); a missing, additional or recolored row is a failure."
+      ]
+    }
+  },
+  "pixel_checks": [],
+  "structure_ignore": []
+}

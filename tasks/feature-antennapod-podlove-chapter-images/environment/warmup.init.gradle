@@ -1,0 +1,12 @@
+// Image build only: Robolectric fetches its android-all runtime jar itself (not through Gradle); point it at the
+// Aliyun mirror of Maven Central so the jar lands in the local Maven repository of the image.
+allprojects {
+    tasks.withType(Test).configureEach {
+        maxHeapSize = '3g'
+        maxParallelForks = 1
+        ignoreFailures = true
+        testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full'; showStandardStreams true }
+        systemProperty 'robolectric.dependency.repo.url', 'https://maven.aliyun.com/repository/public/'
+        systemProperty 'robolectric.dependency.repo.id', 'aliyun-public'
+    }
+}

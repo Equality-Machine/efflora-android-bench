@@ -1,0 +1,9 @@
+{"version": 1, "screen": "choose_websites_shared", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "Choose websites to test", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [148, 47, 762, 121]},
+  {"text": "", "desc": "Back", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [43, 53, 106, 116]},
+  {"text": "Clear", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [950, 58, 1037, 111]},
+  {"text": "https://example.org/page", "desc": "", "res": "", "cls": "android.widget.EditText", "checked": null, "selected": false, "enabled": true, "bounds": [42, 210, 1038, 378]},
+  {"text": "Add website", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [158, 457, 363, 510]},
+  {"text": "Test 1 URL", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [480, 2010, 684, 2073]}
+ ]}

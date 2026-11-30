@@ -1,0 +1,134 @@
+{
+  "rules": [
+    {
+      "name": "method_settings_controls",
+      "quote": "「Use list preferences. Manual is the fresh-install default. Automatic update frequency offers 15, 60, 360 and 1440 minutes, defaulting to 60. Replace the old periodic control and remove the experimental mirror switch. Control states must update immediately. Get Blank Form is hidden in mirror mode and otherwise follows its existing admin setting; Fill Blank Form offers refresh only in mirror mode.」",
+      "tests": [
+        "testDebugUnitTest#Test frequencyAndAutomaticDownload_followTheUpdateMethod(bench.hidden.FormManagementEnablementTest)",
+        "testDebugUnitTest#Test experimentalSettings_haveNoExactlyMatchServerSwitch(bench.hidden.ExperimentalMatchExactlySwitchTest)"
+      ]
+    },
+    {
+      "name": "menu_and_refresh_entry_points",
+      "quote": "「Use list preferences. Manual is the fresh-install default. Automatic update frequency offers 15, 60, 360 and 1440 minutes, defaulting to 60. Replace the old periodic control and remove the experimental mirror switch. Control states must update immediately. Get Blank Form is hidden in mirror mode and otherwise follows its existing admin setting; Fill Blank Form offers refresh only in mirror mode.」",
+      "tests": [
+        "testDebugUnitTest#Test getBlankForm_isHiddenOnlyWithExactlyMatchServer(bench.hidden.MainMenuGetBlankFormTest)",
+        "testDebugUnitTest#Test getBlankForm_ignoresOldMatchExactlySwitch(bench.hidden.MainMenuGetBlankFormTest)",
+        "testDebugUnitTest#Test getBlankFormButton_isGoneOnMainMenuWithExactlyMatchServer(bench.hidden.MainMenuGetBlankFormTest)",
+        "testDebugUnitTest#Test refreshButton_appearsOnlyWithExactlyMatchServer(bench.hidden.FillBlankFormRefreshTest)",
+        "testDebugUnitTest#Test refreshButton_ignoresOldMatchExactlySwitch(bench.hidden.FillBlankFormRefreshTest)",
+        "testDebugUnitTest#Test methodChanges_showTheSameStateOnEveryScreen(bench.hidden.ScreensFollowMethodFlowTest)"
+      ]
+    },
+    {
+      "name": "background_scheduling_and_startup",
+      "quote": "「Settings changes, imports, resets and application initialization must reconcile background work before returning: retain only the selected method's task at the current frequency, or neither task in Manual. Preserve existing scheduling interfaces, task identities and network constraints. Tasks running after their method was deselected must perform no form work or update notification, including work queued before a method change, import or upgrade, whether it runs in the same process or after the app's process was killed and started again.」",
+      "tests": [
+        "testDebugUnitTest#Test choosingExactlyMatchServer_schedulesSyncWithCurrentFrequency(bench.hidden.UpdateMethodSyncSchedulingTest)",
+        "testDebugUnitTest#Test choosingExactlyMatchServerOnFreshInstall_syncsEveryHour(bench.hidden.UpdateMethodSyncSchedulingTest)",
+        "testDebugUnitTest#Test leavingExactlyMatchServer_cancelsSync(bench.hidden.UpdateMethodSyncSchedulingTest)",
+        "testDebugUnitTest#Test changingFrequencyWithExactlyMatchServer_reschedulesSyncOnly(bench.hidden.UpdateFrequencySyncSchedulingTest)",
+        "testDebugUnitTest#Test choosingPreviouslyDownloadedOnly_schedulesCheckWithCurrentFrequency(bench.hidden.UpdateMethodCheckSchedulingTest)",
+        "testDebugUnitTest#Test switchingMethods_keepsOnlyTheCurrentMethodsTask(bench.hidden.UpdateMethodCheckSchedulingTest)",
+        "testDebugUnitTest#Test changingFrequencyWithPreviouslyDownloadedOnly_reschedulesCheckOnly(bench.hidden.UpdateFrequencyCheckSchedulingTest)",
+        "testDebugUnitTest#Test importingSettingsWithoutUpdateMethod_endsUpManualWithNothingScheduled(bench.hidden.SettingsImportSchedulingTest)",
+        "testDebugUnitTest#Test startWithExactlyMatchServer_schedulesSyncAndCancelsLeftoverCheck(bench.hidden.StartupSchedulingTest)",
+        "testDebugUnitTest#Test startWithManual_cancelsLeftoverSyncAndCheck(bench.hidden.StartupSchedulingTest)",
+        "testDebugUnitTest#Test downloadedOnly_survivesProcessDeath_thenStaleCheckDoesNothing(bench.hidden.RestartFlowTest)"
+      ]
+    },
+    {
+      "name": "legacy_setting_migration",
+      "quote": "「When no new method is present, migrate existing settings at startup and on import: an enabled mirror switch selects mirror mode; otherwise a non-Never periodic check selects downloaded-only; Never or no check selects Manual. Preserve Automatic download. Carry over a non-Never legacy period, otherwise use 15 minutes. New-format values take precedence; later user choices survive restarts, including the next start after the app's process was killed. New-format imports without frequency use 60 minutes; imports containing neither new nor legacy update settings select Manual. Preserve the existing successful-import main-menu restart and failed-import behavior across all existing import routes.」",
+      "tests": [
+        "testDebugUnitTest#Test oldSwitchOn_becomesExactlyMatchServer(bench.hidden.LegacySettingsStartupMigrationTest)",
+        "testDebugUnitTest#Test oldSwitchOffAndCheckNever_becomesManual(bench.hidden.LegacySettingsStartupMigrationTest)",
+        "testDebugUnitTest#Test oldPeriodicCheck_becomesPreviouslyDownloadedOnlyWithSamePeriod(bench.hidden.LegacySettingsStartupMigrationTest)",
+        "testDebugUnitTest#Test methodChosenAfterMigration_survivesRestart(bench.hidden.LegacySettingsStartupMigrationTest)",
+        "testDebugUnitTest#Test oldQrCodeWithSwitchOn_becomesExactlyMatchServer(bench.hidden.LegacySettingsImportMigrationTest)",
+        "testDebugUnitTest#Test oldQrCodeWithPeriodicCheck_becomesPreviouslyDownloadedOnly(bench.hidden.LegacySettingsImportMigrationTest)",
+        "testDebugUnitTest#Test newFormatWithoutFrequency_keepsDefaultFrequency(bench.hidden.LegacySettingsImportMigrationTest)"
+      ]
+    },
+    {
+      "name": "import_and_reset_routes",
+      "quote": "「When no new method is present, migrate existing settings at startup and on import: an enabled mirror switch selects mirror mode; otherwise a non-Never periodic check selects downloaded-only; Never or no check selects Manual. Preserve Automatic download. Carry over a non-Never legacy period, otherwise use 15 minutes. New-format values take precedence; later user choices survive restarts, including the next start after the app's process was killed. New-format imports without frequency use 60 minutes; imports containing neither new nor legacy update settings select Manual. Preserve the existing successful-import main-menu restart and failed-import behavior across all existing import routes.」",
+      "tests": [
+        "testDebugUnitTest#Test importingPreviouslyDownloadedOnly_replacesSyncWithCheck(bench.hidden.SettingsImportSchedulingTest)",
+        "testDebugUnitTest#Test importingExactlyMatchServer_schedulesSyncWithImportedFrequency(bench.hidden.SettingsImportSchedulingTest)",
+        "testDebugUnitTest#Test qrCodeImageWithPreviouslyDownloadedOnly_replacesSyncWithCheck(bench.hidden.QrCodeImageImportSchedulingTest)",
+        "testDebugUnitTest#Test resetFromExactlyMatchServer_cancelsSync(bench.hidden.ResetSettingsSchedulingTest)",
+        "testDebugUnitTest#Test resetFromPreviouslyDownloadedOnly_cancelsCheck(bench.hidden.ResetSettingsSchedulingTest)",
+        "testDebugUnitTest#Test importsAndRestart_keepSettingsWorkAndScreensInLine(bench.hidden.ImportRoutesFlowTest)"
+      ]
+    },
+    {
+      "name": "stale_work_and_current_component",
+      "quote": "「Legacy values remain readable for migration but no longer control behavior. Preserve existing public entry points, settings-screen and form-list interfaces, dependency-provider signatures, resource IDs, provider columns and lookup semantics. Keep the cursor-backed form list; schema extensions are allowed. Entry points and deferred work must respect replacement of the application's dependency component. This includes pages that remain open during replacement: their actions and already-established synchronization progress bindings must follow the current component without reopening the page.」",
+      "tests": [
+        "testDebugUnitTest#Test subscribedProgress_followsReplacementComponentWithoutResubscribing(bench.hidden.SyncProgressComponentReplacementTest)",
+        "testDebugUnitTest#Test syncQueuedBeforeSwitchingToManual_doesNothing(bench.hidden.StaleSyncTaskTest)",
+        "testDebugUnitTest#Test syncWithExactlyMatchServer_synchronizes(bench.hidden.StaleSyncTaskTest)",
+        "testDebugUnitTest#Test checkQueuedBeforeSwitchingToExactlyMatchServer_postsNoNotification(bench.hidden.StaleCheckJobTest)",
+        "testDebugUnitTest#Test checkQueuedBeforeSwitchingToManual_doesNotCheck(bench.hidden.StaleCheckJobTest)",
+        "testDebugUnitTest#Test queuedWork_followsTheMethodSelectedWhenItRuns(bench.hidden.QueuedWorkFlowTest)"
+      ]
+    },
+    {
+      "name": "unsent_forms_are_protected",
+      "quote": "「- Retain existing rescan, download, update and removal behavior, except that any unsent instance protects its form ID/version's definition and original provider record. Draft, finalized and submission-failed are unsent; submitted is sent. Missing versions are valid. Protected instances remain openable, editable, finalizable and sendable. Once none remain unsent, a later sync may remove the withdrawn definition.\n- Definitions retained only for unsent instances must stay unavailable for new filling across rescans. If relisted with the same hash, offer the existing definition again without another download or row; offer a newer listed version while retaining the hidden withdrawn version for existing instances. Server membership is by form ID.\n- Synchronizations must not overlap. Use the app's shared synchronization status and progress for both routes (an open Fill Blank Form page shows progress while either route synchronizes); release it when work finishes. Synchronization and storage migration are mutually exclusive: active sync causes the existing active-download refusal result; active migration skips sync without progress or cancelling future work. Preserve existing migration restrictions for periodic checks and uploads.\n- Server-list fetch failure posts one replaceable system notification saying blank forms could not be updated from the server. Success through either route clears it; skipped work leaves it unchanged. Use ID `7700`, no tag, and no additional failure notification.」",
+      "tests": [
+        "testDebugUnitTest#Test backgroundSync_keepsBlankFormWithSavedDraft(bench.hidden.KeepFormBackgroundSyncTest)",
+        "testDebugUnitTest#Test backgroundSync_keepsBlankFormsForEveryUnsentStatus(bench.hidden.KeepFormBackgroundSyncTest)",
+        "testDebugUnitTest#Test blankForm_isRemovedOnceNoFilledFormIsLeftUnsent(bench.hidden.KeepFormBackgroundSyncTest)",
+        "testDebugUnitTest#Test backgroundSync_keepsOnlyTheVersionWithUnsentFilledForms(bench.hidden.KeepFormBackgroundSyncTest)",
+        "testDebugUnitTest#Test backgroundSync_keepsFormWithoutVersion(bench.hidden.KeepFormBackgroundSyncTest)",
+        "testDebugUnitTest#Test refresh_keepsBlankFormWithSavedDraft(bench.hidden.KeepFormRefreshTest)"
+      ]
+    },
+    {
+      "name": "withdrawn_forms_and_return",
+      "quote": "「- Retain existing rescan, download, update and removal behavior, except that any unsent instance protects its form ID/version's definition and original provider record. Draft, finalized and submission-failed are unsent; submitted is sent. Missing versions are valid. Protected instances remain openable, editable, finalizable and sendable. Once none remain unsent, a later sync may remove the withdrawn definition.\n- Definitions retained only for unsent instances must stay unavailable for new filling across rescans. If relisted with the same hash, offer the existing definition again without another download or row; offer a newer listed version while retaining the hidden withdrawn version for existing instances. Server membership is by form ID.\n- Synchronizations must not overlap. Use the app's shared synchronization status and progress for both routes (an open Fill Blank Form page shows progress while either route synchronizes); release it when work finishes. Synchronization and storage migration are mutually exclusive: active sync causes the existing active-download refusal result; active migration skips sync without progress or cancelling future work. Preserve existing migration restrictions for periodic checks and uploads.\n- Server-list fetch failure posts one replaceable system notification saying blank forms could not be updated from the server. Success through either route clears it; skipped work leaves it unchanged. Use ID `7700`, no tag, and no additional failure notification.」",
+      "tests": [
+        "testDebugUnitTest#Test withdrawnForm_isNotOfferedButStaysOpenable(bench.hidden.WithdrawnFormTest)",
+        "testDebugUnitTest#Test rescanningTheFormsFolder_doesNotOfferWithdrawnFormAgain(bench.hidden.WithdrawnFormTest)",
+        "testDebugUnitTest#Test formListedAgainWithSameDefinition_isOfferedAgainWithoutDownload(bench.hidden.WithdrawnFormTest)",
+        "testDebugUnitTest#Test newerVersionIsOffered_withdrawnVersionStaysHidden(bench.hidden.WithdrawnFormTest)",
+        "testDebugUnitTest#Test openPage_backgroundSyncsAndRefreshes_withWithdrawnForm(bench.hidden.OpenPageSyncFlowTest)"
+      ]
+    },
+    {
+      "name": "sync_and_storage_mutual_exclusion",
+      "quote": "「- Retain existing rescan, download, update and removal behavior, except that any unsent instance protects its form ID/version's definition and original provider record. Draft, finalized and submission-failed are unsent; submitted is sent. Missing versions are valid. Protected instances remain openable, editable, finalizable and sendable. Once none remain unsent, a later sync may remove the withdrawn definition.\n- Definitions retained only for unsent instances must stay unavailable for new filling across rescans. If relisted with the same hash, offer the existing definition again without another download or row; offer a newer listed version while retaining the hidden withdrawn version for existing instances. Server membership is by form ID.\n- Synchronizations must not overlap. Use the app's shared synchronization status and progress for both routes (an open Fill Blank Form page shows progress while either route synchronizes); release it when work finishes. Synchronization and storage migration are mutually exclusive: active sync causes the existing active-download refusal result; active migration skips sync without progress or cancelling future work. Preserve existing migration restrictions for periodic checks and uploads.\n- Server-list fetch failure posts one replaceable system notification saying blank forms could not be updated from the server. Success through either route clears it; skipped work leaves it unchanged. Use ID `7700`, no tag, and no additional failure notification.」",
+      "tests": [
+        "testDebugUnitTest#Test migrationIsRefused_whileBackgroundSyncIsInProgress(org.odk.collect.android.storage.migration.HiddenStorageMigrationDuringSyncTest)",
+        "testDebugUnitTest#Test migrationIsRefused_whileRefreshSyncIsInProgress(org.odk.collect.android.storage.migration.HiddenStorageMigrationDuringSyncTest)",
+        "testDebugUnitTest#Test backgroundSync_doesNotRunDuringMigration(bench.hidden.SyncDuringMigrationTest)",
+        "testDebugUnitTest#Test refresh_doesNotStartSyncDuringMigration(bench.hidden.SyncDuringMigrationTest)",
+        "testDebugUnitTest#Test syncsRunAgain_afterMigrationFinished(bench.hidden.SyncDuringMigrationTest)",
+        "testDebugUnitTest#Test migrationAndSyncs_excludeEachOther(bench.hidden.MigrationSyncFlowTest)"
+      ]
+    },
+    {
+      "name": "refresh_progress_and_idle_controls",
+      "quote": "「On an open Fill Blank Form page, requesting Refresh must show progress and disable Refresh until synchronization completes or fails, then restore idle controls. Retrying on the same page must show progress again, and successful retry must restore idle controls and clear the failure notification.」",
+      "tests": [
+        "testDebugUnitTest#Test runningRefresh_showsProgressDisablesRefreshAndRestoresIdle(bench.hidden.RefreshFeedbackTest)",
+        "testDebugUnitTest#Test retryOnSamePage_restoresProgressControlsAndClearsFailureNotification(bench.hidden.RefreshFeedbackTest)"
+      ]
+    },
+    {
+      "name": "failure_notification_and_recovery",
+      "quote": "「- Retain existing rescan, download, update and removal behavior, except that any unsent instance protects its form ID/version's definition and original provider record. Draft, finalized and submission-failed are unsent; submitted is sent. Missing versions are valid. Protected instances remain openable, editable, finalizable and sendable. Once none remain unsent, a later sync may remove the withdrawn definition.\n- Definitions retained only for unsent instances must stay unavailable for new filling across rescans. If relisted with the same hash, offer the existing definition again without another download or row; offer a newer listed version while retaining the hidden withdrawn version for existing instances. Server membership is by form ID.\n- Synchronizations must not overlap. Use the app's shared synchronization status and progress for both routes (an open Fill Blank Form page shows progress while either route synchronizes); release it when work finishes. Synchronization and storage migration are mutually exclusive: active sync causes the existing active-download refusal result; active migration skips sync without progress or cancelling future work. Preserve existing migration restrictions for periodic checks and uploads.\n- Server-list fetch failure posts one replaceable system notification saying blank forms could not be updated from the server. Success through either route clears it; skipped work leaves it unchanged. Use ID `7700`, no tag, and no additional failure notification.」",
+      "tests": [
+        "testDebugUnitTest#Test failedBackgroundSyncs_showOneNotification(bench.hidden.SyncFailureNotificationTest)",
+        "testDebugUnitTest#Test failedRefreshes_showOneNotification(bench.hidden.SyncFailureNotificationTest)",
+        "testDebugUnitTest#Test successfulRefresh_removesBackgroundFailureNotification(bench.hidden.SyncFailureNotificationTest)",
+        "testDebugUnitTest#Test successfulBackgroundSync_removesRefreshFailureNotification(bench.hidden.SyncFailureNotificationTest)",
+        "testDebugUnitTest#Test syncSkippedForMigration_leavesFailureNotification(bench.hidden.SyncFailureNotificationTest)",
+        "testDebugUnitTest#Test syncSkippedForAnotherSync_leavesFailureNotification(bench.hidden.SyncFailureNotificationTest)",
+        "testDebugUnitTest#Test staleSyncAfterLeavingExactlyMatchServer_leavesFailureNotification(bench.hidden.SyncFailureNotificationTest)"
+      ]
+    }
+  ]
+}

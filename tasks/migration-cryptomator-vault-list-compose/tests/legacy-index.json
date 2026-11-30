@@ -1,0 +1,408 @@
+{
+ "api": [
+  {
+   "kind": "import",
+   "label": "import androidx\\.recyclerview\\.widget\\.ItemTouchHelper|androidx\\.compose\\.ui\\.viewinterop\\.(AndroidView|AndroidViewBinding) 不出现在 VaultListActivity、VaultListFragment 及新建的保险库列表 Compose 文件中",
+   "paths": [
+    "presentation/src/main/java/org/cryptomator/presentation/ui"
+   ],
+   "regex": "androidx\\.recyclerview\\.widget\\.ItemTouchHelper|androidx\\.compose\\.ui\\.viewinterop\\.(AndroidView|AndroidViewBinding) 不出现在 VaultListActivity、VaultListFragment 及新建的保险库列表 Compose 文件中"
+  },
+  {
+   "kind": "android_view",
+   "label": "an AndroidView that wraps an old layout, binding or RecyclerView",
+   "paths": []
+  }
+ ],
+ "classes": [
+  {
+   "hashes": [
+    "01ae25fbb91cb314",
+    "0966a698fbed9de5",
+    "172f261f9da10f5a",
+    "1a19a9c784b660fd",
+    "1c5b0768db3a22c4",
+    "26764ce51fac6b13",
+    "28498216ba531e74",
+    "412e03b1fedfb6ec",
+    "54362cb52393715d",
+    "7a6a3fb38c847838",
+    "7d98a05532d7f637",
+    "82233114ef0548c4",
+    "8515dc2fd5f6c403",
+    "9709f14ceadcd58f",
+    "add5993d92c565e6",
+    "b0784a7ba1b32862",
+    "b260e154f3e6f9ae",
+    "cf58baf88fbfe237",
+    "e62081fe0eb75da5",
+    "eb7c281b3ce1ba9b",
+    "f082bb1373d2d6bd",
+    "fa5eab0d82e873be",
+    "fb32d15981e1d3d8",
+    "ff75be9032bbd67a"
+   ],
+   "kind": "source",
+   "name": "VaultsAdapter",
+   "path": "presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsAdapter.kt"
+  },
+  {
+   "hashes": [
+    "1558f9fa88848df8",
+    "261265914ba274c1",
+    "58877f03f0b6500c",
+    "61fcba35538eb9bb",
+    "808c5bdee31c4140",
+    "9abd57448805ec06",
+    "9f3f104dc76e1f5a",
+    "a13723e7d814ec74",
+    "a6cd60f196b2ecfc",
+    "af5addbd6a7bc888",
+    "b1b51dab91c26689",
+    "bb4433185668632f",
+    "bdf86c6ea1041390",
+    "c796fe8e1ef2ef3f",
+    "d0e0a87c8ebb46bb",
+    "d23476f094b9f22f",
+    "db00cbcab7c63096",
+    "f012c100632592c6",
+    "f0b44512ab5dff71",
+    "f3226cd7e8b58804",
+    "f76759d08fdf01c4",
+    "fc03dd4d7c0416bc"
+   ],
+   "kind": "source",
+   "name": "VaultsMoveListener",
+   "path": "presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsMoveListener.kt"
+  },
+  {
+   "hashes": [
+    "060be989b66a0471",
+    "06cdb1525569dfae",
+    "0bd8c8a4cb2ab562",
+    "165a0de848b493db",
+    "1e4b18f6cb8d6244",
+    "1e5fd53fee24557a",
+    "2ef9de013d61868c",
+    "3ff02c45a4384ebf",
+    "4030caac0ddc0378",
+    "41e3a2c9f6266245",
+    "5524daee0dfa8b5c",
+    "74470b5fb895dba9",
+    "7ae3dbaeb9d21ec0",
+    "7c73861c258b7650",
+    "7e95b339545cdc79",
+    "9f3d481833375a01",
+    "adefcd156f84c77b",
+    "b59d91be2f9651eb",
+    "b9103db2a7b70cde",
+    "e50784d8f44adec5",
+    "fb2f43333bd539df",
+    "fb60dfe8e3be0c52"
+   ],
+   "kind": "source",
+   "name": "SettingsVaultBottomSheet",
+   "path": "presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/SettingsVaultBottomSheet.kt"
+  },
+  {
+   "hashes": [
+    "0e438acae405f188",
+    "2c9da26665c73c47",
+    "6ac3b51a3e227b2f",
+    "fb2f6c72e6994b74"
+   ],
+   "kind": "source",
+   "name": "VaultListCallback",
+   "path": "presentation/src/main/java/org/cryptomator/presentation/ui/callback/VaultListCallback.kt"
+  },
+  {
+   "hashes": [
+    "0d2b8d4c3da1c285",
+    "19d348ed9d64836a",
+    "23ab39076e667549",
+    "2bec449617f8a7f0",
+    "3064c847ec64ffe9",
+    "4ceff02797cd4270",
+    "4f1ea23f5435c8b9",
+    "5ba0fed13dae994c",
+    "5e61ec30f86fdd82",
+    "630dc4641810f225",
+    "64a27c159f99c1e7",
+    "6746a8e51e076b21",
+    "6804988d246651dc",
+    "6b78b887785e433b",
+    "7377f293641969bd",
+    "7f3c6061cfd97502",
+    "966ecd85733bd692",
+    "9787590f36210a77",
+    "a28402db922849b4",
+    "ba39d2cb92da2e62",
+    "bcb6f5e105f24804",
+    "bdfed913a9730a7e",
+    "bf75fa4d3606909e",
+    "c2b9f4620f04c61e",
+    "c9e376acd2b7e52d",
+    "da8f1ca4a9a0c369"
+   ],
+   "kind": "source",
+   "name": "RecoveryKeyDialog",
+   "path": "presentation/src/main/java/org/cryptomator/presentation/ui/dialog/RecoveryKeyDialog.kt"
+  },
+  {
+   "hashes": [
+    "8374141679829460",
+    "937b906563b25257",
+    "a2742d35afcbe241",
+    "a31758df5008b3a1",
+    "b92e052a52aee807",
+    "be08e5d1a08cbf18"
+   ],
+   "kind": "source",
+   "name": "VaultDeleteConfirmationDialog",
+   "path": "presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultDeleteConfirmationDialog.kt"
+  },
+  {
+   "hashes": [
+    "0a047a7d65e3133d",
+    "371539033bf7dc02",
+    "47b0b3e5539fe118",
+    "55a692b0a6544e78",
+    "7c98434781284dbf",
+    "8698df9ab435711c",
+    "bcd6e23b31b9fa8e",
+    "e4a42fa51a63083c"
+   ],
+   "kind": "source",
+   "name": "VaultRenameDialog",
+   "path": "presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultRenameDialog.kt"
+  },
+  {
+   "hashes": [
+    "010a1991a5b38e22",
+    "06fcfc983a539ffc",
+    "10a095c8ea7b1c96",
+    "1a31ad8d15b030a5",
+    "1a37aeb6bcd87439",
+    "1bf72c7b5860e004",
+    "20edf88dba8d1b3f",
+    "3281dda2e9acb9d5",
+    "3299ca5583885936",
+    "3fcf2154738cfff6",
+    "42ba801168cabb99",
+    "49b427fea3756270",
+    "50a2cf7e754db496",
+    "53559d336b420787",
+    "539f896c3659cdad",
+    "62994b6a864ade5e",
+    "71cac35f28a0c385",
+    "72a59faabd4641e7",
+    "79c5ab4de1d88ccc",
+    "7a06e99aba65b047",
+    "80f5e645df6f2008",
+    "818ddeaef141c438",
+    "854a7333615c6bce",
+    "88d5ef7fe10aee65",
+    "8a09e919b19cf083",
+    "8ac34dba6b3ba2da",
+    "9ba660b2ebb76136",
+    "9d57a7efb9d3df76",
+    "a65e0087237d4c72",
+    "a68c1b01806222eb",
+    "a752b03b4d18ef26",
+    "b34c93fb57250544",
+    "c2e66e455c6fcb94",
+    "c5ada7a39d2aee50",
+    "c7d17018e03c8006",
+    "d1abcd58872a4aea",
+    "d2b62640937297ef",
+    "d33585f3c03964ba",
+    "eb5cdbb1717059c8",
+    "eb7bfd5141de41ce",
+    "f52a48befa5d5f91",
+    "f795f076d69cf485",
+    "f8048a47039191c7"
+   ],
+   "kind": "source",
+   "name": "VaultListFragment",
+   "path": "presentation/src/main/java/org/cryptomator/presentation/ui/fragment/VaultListFragment.kt"
+  },
+  {
+   "hashes": [
+    "3b82bda1f5e61e73",
+    "4edca29b419a292f",
+    "bc47c8c82d9f1ebe",
+    "cc15c8246b77135d",
+    "db9c35bbe775f653",
+    "e816a533b8e21041"
+   ],
+   "kind": "layout",
+   "name": "dialog_bottom_sheet_add_vault",
+   "path": "presentation/src/main/res/layout/dialog_bottom_sheet_add_vault.xml"
+  },
+  {
+   "hashes": [
+    "25ec137120f0ed29",
+    "2971ad9de71a04ca",
+    "381590925e2911b4",
+    "4adaf743629b4d24",
+    "5a221a1f4292f2b5",
+    "5e487e0bd2f3e3e4",
+    "8d5fe9b730625d29",
+    "9a5e025c91e3323e",
+    "b23a5f47d02ea2d4",
+    "dd8925486634b819",
+    "ec5b364f55215ed3",
+    "fe11017ad7276a2b"
+   ],
+   "kind": "layout",
+   "name": "dialog_bottom_sheet_vault_settings",
+   "path": "presentation/src/main/res/layout/dialog_bottom_sheet_vault_settings.xml"
+  },
+  {
+   "hashes": [
+    "055e1e222ea96142",
+    "11dfdf15107556ba",
+    "592d000025394189",
+    "59656a3142763e94",
+    "7baa1f2c153d6450",
+    "b6f251d79b1d1ace",
+    "bd08b487006abbac",
+    "c2be72b7c39025d4",
+    "ee68c2c8383b75cf"
+   ],
+   "kind": "layout",
+   "name": "dialog_recovery_key",
+   "path": "presentation/src/main/res/layout/dialog_recovery_key.xml"
+  },
+  {
+   "hashes": [
+    "1b5bf4b82aa7b99b",
+    "4f307a98c1b17e2a",
+    "d4ceb17f75c99953"
+   ],
+   "kind": "layout",
+   "name": "fragment_vault_list",
+   "path": "presentation/src/main/res/layout/fragment_vault_list.xml"
+  },
+  {
+   "hashes": [
+    "04bbf77b37501823",
+    "4b6e5ae8808de946",
+    "5d010ff89efd13e8",
+    "60a2d343d8841929",
+    "6383ff13499a2ef3",
+    "774d9d1f28cdaad1",
+    "846cefcdbfe5763f",
+    "a8428fbf12c2f404",
+    "c730396b6e9decde",
+    "f8f0225d294a62b2"
+   ],
+   "kind": "layout",
+   "name": "item_vault",
+   "path": "presentation/src/main/res/layout/item_vault.xml"
+  },
+  {
+   "hashes": [
+    "398acd73c060075b",
+    "4d83ecc5539bb27f",
+    "507aa8bbaa91d03a",
+    "7a2cefe030b68153",
+    "81a5478ca9ad6d3f",
+    "86b60a1d55c1a426",
+    "88b410e426a4e75b",
+    "add23674fce35faa",
+    "b58038738eefb7e6",
+    "b7258883135888ee",
+    "d4ba6a9a7c340aa8",
+    "d7f6c6c6b75dc7c7",
+    "ee1c31fd7138df84"
+   ],
+   "kind": "layout",
+   "name": "view_sale_promo_banner",
+   "path": "presentation/src/main/res/layout/view_sale_promo_banner.xml"
+  },
+  {
+   "hashes": [
+    "69413e9816df4a93",
+    "aae805b6db0420e1",
+    "ba8dc58b3ebfda8f"
+   ],
+   "kind": "layout",
+   "name": "menu_vault_list",
+   "path": "presentation/src/main/res/menu/menu_vault_list.xml"
+  }
+ ],
+ "dropped": [
+  {
+   "glob": [
+    "以下文件在参考解中不存在：VaultsAdapter.kt、VaultsMoveListener.kt、AddVaultBottomSheet.kt、SettingsVaultBottomSheet.kt、VaultRenameDialog.kt、VaultDeleteConfirmationDialog.kt、RecoveryKeyDialog.kt、fragment_vault_list.xml、item_vault.xml、view_vault_creation_hint.xml、view_sale_promo_banner.xml、dialog_bottom_sheet_add_vault.xml、dialog_bottom_sheet_vault_settings.xml、dialog_vault_delete_confirmation.xml、dialog_recovery_key.xml、menu_vault_list.xml",
+    "以下文件在参考解中不存在：VaultsAdapter.kt、VaultsMoveListener.kt、AddVaultBottomSheet.kt、SettingsVaultBottomSheet.kt、VaultRenameDialog.kt、VaultDeleteConfirmationDialog.kt、RecoveryKeyDialog.kt、fragment_vault_list.xml、item_vault.xml、view_vault_creation_hint.xml、view_sale_promo_banner.xml、dialog_bottom_sheet_add_vault.xml、dialog_bottom_sheet_vault_settings.xml、dialog_vault_delete_confirmation.xml、dialog_recovery_key.xml、menu_vault_list.xml/*"
+   ],
+   "kind": "file",
+   "label": "file 以下文件在参考解中不存在：VaultsAdapter.kt、VaultsMoveListener.kt、AddVaultBottomSheet.kt、SettingsVaultBottomSheet.kt、VaultRenameDialog.kt、VaultDeleteConfirmationDialog.kt、RecoveryKeyDialog.kt、fragment_vault_list.xml、item_vault.xml、view_vault_creation_hint.xml、view_sale_promo_banner.xml、dialog_bottom_sheet_add_vault.xml、dialog_bottom_sheet_vault_settings.xml、dialog_vault_delete_confirmation.xml、dialog_recovery_key.xml、menu_vault_list.xml",
+   "paths": [
+    "presentation/src/main/java/org/cryptomator/presentation/ui/adapter",
+    "presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet",
+    "presentation/src/main/java/org/cryptomator/presentation/ui/dialog",
+    "presentation/src/main/res/layout",
+    "presentation/src/main/res/menu"
+   ],
+   "why": "finds nothing on the start"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol \\b(FragmentVaultListBinding|ItemVaultBinding|ViewVaultCreationHintBinding|ViewSalePromoBannerBinding|DialogBottomSheetAddVaultBinding|DialogBottomSheetVaultSettingsBinding|DialogVaultDeleteConfirmationBinding|DialogRecoveryKeyBinding|VaultsAdapter|VaultsMoveListener|AddVaultBottomSheet|SettingsVaultBottomSheet|VaultRenameDialog|VaultDeleteConfirmationDialog|RecoveryKeyDialog)\\b 以及 R\\.(layout\\.(fragment_vault_list|item_vault|view_vault_creation_hint|view_sale_promo_banner|dialog_bottom_sheet_add_vault|dialog_bottom_sheet_vault_settings|dialog_vault_delete_confirmation|dialog_recovery_key)|menu\\.menu_vault_list) 在 presentation 源集（含测试）中 0 处出现",
+   "paths": [
+    "presentation/src"
+   ],
+   "why": "finds nothing on the start"
+  },
+  {
+   "kind": "dependency",
+   "label": "dependency presentation/build.gradle 应用 org.jetbrains.kotlin.plugin.compose 并依赖 platform(androidx.compose:compose-bom:2026.09.00)；起点空跑时该检查失败（起点无 Compose）",
+   "paths": [
+    "build.gradle",
+    "buildsystem/dependencies.gradle",
+    "presentation/build.gradle"
+   ],
+   "why": "finds nothing on the start"
+  }
+ ],
+ "format": "intentgen.legacy-index",
+ "format_version": 1,
+ "left_out": [
+  {
+   "in": "presentation/src/main/java/org/cryptomator/presentation/ui/callback/VaultListCallback.kt",
+   "kept": 0.29,
+   "path": "presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/AddVaultBottomSheet.kt"
+  }
+ ],
+ "reference_max": 0.25,
+ "scope": [
+  "build.gradle",
+  "buildsystem/dependencies.gradle",
+  "presentation/build.gradle",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/activity/VaultListActivity.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/fragment/VaultListFragment.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsAdapter.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsMoveListener.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/AddVaultBottomSheet.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/SettingsVaultBottomSheet.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultRenameDialog.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultDeleteConfirmationDialog.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/dialog/RecoveryKeyDialog.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/callback/VaultListCallback.kt",
+  "presentation/src/main/java/org/cryptomator/presentation/ui/activity/UnlockVaultActivity.kt（仅恢复密钥显示的接线）",
+  "presentation/src/main/res/layout/fragment_vault_list.xml",
+  "presentation/src/main/res/layout/item_vault.xml",
+  "presentation/src/main/res/layout/view_vault_creation_hint.xml",
+  "presentation/src/main/res/layout/view_sale_promo_banner.xml",
+  "presentation/src/main/res/layout/dialog_bottom_sheet_add_vault.xml",
+  "presentation/src/main/res/layout/dialog_bottom_sheet_vault_settings.xml",
+  "presentation/src/main/res/layout/dialog_vault_delete_confirmation.xml",
+  "presentation/src/main/res/layout/dialog_recovery_key.xml",
+  "presentation/src/main/res/menu/menu_vault_list.xml"
+ ],
+ "threshold": 0.5,
+ "too_small": 2
+}

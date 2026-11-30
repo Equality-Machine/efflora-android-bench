@@ -1,0 +1,617 @@
+diff --git a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsArrayAdapter.kt b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsArrayAdapter.kt
+index 79f34687657eb1d4a7f697ec6640defd80b387da..223e838bf702db94cc8bd76dd18ec2ec71975d7b 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsArrayAdapter.kt
++++ b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsArrayAdapter.kt
+@@ -15,24 +15,34 @@
+  */
+ package com.ichi2.anki.dialogs.tags
+ 
++import android.content.Context
++import android.util.TypedValue
+ import android.view.LayoutInflater
+ import android.view.View
+ import android.view.ViewGroup
+ import android.widget.Filterable
++import android.widget.ImageButton
+ import android.widget.TextView
++import androidx.annotation.DrawableRes
+ import androidx.annotation.VisibleForTesting
+ import androidx.recyclerview.widget.RecyclerView
+ import com.ichi2.anki.R
+ import com.ichi2.ui.CheckBoxTriStates
++import com.ichi2.utils.TagsUtil
+ import com.ichi2.utils.TypedFilter
+ import java.util.*
+ import kotlin.collections.ArrayList
+ 
+ /**
++ * Displays the tags of a [TagsList] as a tree: hierarchical tags (using `::` as separator) are displayed
++ * under their parent tag, which can be expanded or collapsed.
++ *
+  * @param tags A reference to the {@link TagsList} passed.
+  */
+ class TagsArrayAdapter(private val tags: TagsList) : RecyclerView.Adapter<TagsArrayAdapter.ViewHolder>(), Filterable {
+     class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView) {
++        internal lateinit var node: TagTreeNode
++        internal val mExpanderView: ImageButton = itemView.findViewById(R.id.tags_dialog_tag_item_expander)
+         internal val mCheckBoxView: CheckBoxTriStates = itemView.findViewById(R.id.tags_dialog_tag_item_checkbox)
+         internal val mTextView: TextView = itemView.findViewById(R.id.tags_dialog_tag_item_text)
+ 
+@@ -50,12 +60,148 @@ class TagsArrayAdapter(private val tags: TagsList) : RecyclerView.Adapter<TagsAr
+     }
+ 
+     /**
+-     * A subset of all tags in [tags] satisfying the user's search.
++     * A tag in the tree of tags
++     * @param tag the full name of the tag
++     */
++    internal class TagTreeNode(val tag: String) {
++        val children: MutableList<TagTreeNode> = ArrayList()
++        var level = 0
++    }
++
++    /** The top level tags, in the order of [tags] */
++    private var mRoots: List<TagTreeNode> = ArrayList()
++
++    /** Whether at least one tag has a child tag */
++    private var mHasHierarchy = false
++
++    /** The tags whose children are displayed (case-insensitive) */
++    private val mExpandedTags: MutableSet<String> = TreeSet(String.CASE_INSENSITIVE_ORDER)
++
++    /** The current search (lower case, trimmed), empty if there is no search */
++    private var mSearchPattern = ""
++
++    @DrawableRes
++    private var mExpandIcon = 0
++
++    @DrawableRes
++    private var mCollapseIcon = 0
++
++    /**
++     * The displayed tags: the tags satisfying the user's search, whose ancestors are all expanded.
+      * @see getFilter
+      */
+-    private val mFilteredList: ArrayList<String>
++    private val mFilteredList: ArrayList<TagTreeNode> = ArrayList()
++
++    /**
++     * Sort the tags, and update the displayed tags accordingly (keeping the current search)
++     */
+     fun sortData() {
+         tags.sort()
++        buildTree()
++        updateFilteredList()
++        notifyDataSetChanged()
++    }
++
++    /**
++     * Expand all ancestors of [tag], so it is displayed (if it satisfies the current search)
++     */
++    fun expandAncestors(tag: String) {
++        mExpandedTags.addAll(TagsUtil.getTagAncestors(tag))
++    }
++
++    /**
++     * Display the tags matching [constraint] (case-insensitive substring of the full tag name) and their ancestors,
++     * expanding the ancestors of the matching tags.
++     * An empty constraint displays all tags.
++     */
++    fun filterTags(constraint: CharSequence?) {
++        mSearchPattern = constraint?.toString()?.lowercase(Locale.getDefault())?.trim { it <= ' ' } ?: ""
++        tags.sort()
++        buildTree()
++        if (mSearchPattern.isNotEmpty()) {
++            for (tag in tags) {
++                if (matchesSearch(tag)) {
++                    expandAncestors(tag)
++                }
++            }
++        }
++        updateFilteredList()
++        notifyDataSetChanged()
++    }
++
++    private fun matchesSearch(tag: String): Boolean {
++        return tag.lowercase(Locale.getDefault()).contains(mSearchPattern)
++    }
++
++    /** Builds the tree of tags from [tags], keeping the order of [tags] between siblings */
++    private fun buildTree() {
++        val nodes = TreeMap<String, TagTreeNode>(String.CASE_INSENSITIVE_ORDER)
++        val orderedNodes = ArrayList<TagTreeNode>()
++        for (tag in tags) {
++            val node = TagTreeNode(tag)
++            nodes[tag] = node
++            orderedNodes.add(node)
++        }
++        val roots = ArrayList<TagTreeNode>()
++        for (node in orderedNodes) {
++            val parent = TagsUtil.getTagParent(node.tag)?.let { nodes[it] }
++            if (parent == null) {
++                roots.add(node)
++            } else {
++                parent.children.add(node)
++            }
++        }
++        fun setLevel(node: TagTreeNode, level: Int) {
++            node.level = level
++            for (child in node.children) {
++                setLevel(child, level + 1)
++            }
++        }
++        for (root in roots) {
++            setLevel(root, 0)
++        }
++        mRoots = roots
++        mHasHierarchy = orderedNodes.any { it.children.isNotEmpty() }
++    }
++
++    /** Computes the displayed tags from the tree, the expanded tags and the current search */
++    private fun updateFilteredList() {
++        val searchResults: MutableSet<String>? = if (mSearchPattern.isEmpty()) {
++            null
++        } else {
++            TreeSet(String.CASE_INSENSITIVE_ORDER)
++        }
++        if (searchResults != null) {
++            for (tag in tags) {
++                if (matchesSearch(tag)) {
++                    searchResults.add(tag)
++                    searchResults.addAll(TagsUtil.getTagAncestors(tag))
++                }
++            }
++        }
++        mFilteredList.clear()
++        fun addVisible(node: TagTreeNode) {
++            if (searchResults != null && !searchResults.contains(node.tag)) {
++                return
++            }
++            mFilteredList.add(node)
++            if (mExpandedTags.contains(node.tag)) {
++                for (child in node.children) {
++                    addVisible(child)
++                }
++            }
++        }
++        for (root in mRoots) {
++            addVisible(root)
++        }
++    }
++
++    private fun getState(tag: String): CheckBoxTriStates.State {
++        return when {
++            tags.isShownAsIndeterminate(tag) -> CheckBoxTriStates.State.INDETERMINATE
++            tags.isChecked(tag) -> CheckBoxTriStates.State.CHECKED
++            else -> CheckBoxTriStates.State.UNCHECKED
++        }
+     }
+ 
+     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): ViewHolder {
+@@ -63,29 +209,56 @@ class TagsArrayAdapter(private val tags: TagsList) : RecyclerView.Adapter<TagsAr
+             .inflate(R.layout.tags_item_list_dialog, parent, false)
+         val vh = ViewHolder(v.findViewById(R.id.tags_dialog_tag_item))
+         vh.itemView.setOnClickListener {
+-            val checkBox = vh.mCheckBoxView
+-            val tag = vh.mTextView.text.toString()
+-            checkBox.toggle()
+-            if (checkBox.state == CheckBoxTriStates.State.CHECKED) {
+-                tags.check(tag)
+-            } else if (checkBox.state == CheckBoxTriStates.State.UNCHECKED) {
++            val tag = vh.node.tag
++            // a tag shown as partially checked becomes checked
++            if (tags.isChecked(tag)) {
+                 tags.uncheck(tag)
++            } else {
++                tags.check(tag)
+             }
++            vh.mCheckBoxView.state = getState(tag)
++            // the displayed state of the ancestors may have changed
++            notifyDataSetChanged()
++        }
++        vh.mExpanderView.setOnClickListener {
++            val tag = vh.node.tag
++            if (!mExpandedTags.remove(tag)) {
++                mExpandedTags.add(tag)
++            }
++            updateFilteredList()
++            notifyDataSetChanged()
++        }
++        if (mExpandIcon == 0) {
++            mExpandIcon = resolveIcon(parent.context, R.attr.expandRef, R.drawable.ic_chevron_right_black)
++            mCollapseIcon = resolveIcon(parent.context, R.attr.collapseRef, R.drawable.ic_expand_more_black)
+         }
+         return vh
+     }
+ 
+     override fun onBindViewHolder(holder: ViewHolder, position: Int) {
+-        val tag = getTagByIndex(position)
+-        holder.mTextView.text = tag
+-        if (tags.isIndeterminate(tag)) {
+-            holder.mCheckBoxView.state = CheckBoxTriStates.State.INDETERMINATE
++        val node = getNodeByIndex(position)
++        holder.node = node
++        holder.mTextView.text = TagsUtil.getTagOwnName(node.tag)
++        holder.itemView.contentDescription = node.tag
++        holder.mCheckBoxView.state = getState(node.tag)
++        val expander = holder.mExpanderView
++        if (node.children.isNotEmpty()) {
++            val expanded = mExpandedTags.contains(node.tag)
++            expander.visibility = View.VISIBLE
++            expander.setImageResource(if (expanded) mCollapseIcon else mExpandIcon)
++            expander.drawable?.isAutoMirrored = true
++            expander.contentDescription = expander.context.getString(if (expanded) R.string.collapse else R.string.expand)
+         } else {
+-            holder.mCheckBoxView.state = if (tags.isChecked(tag)) CheckBoxTriStates.State.CHECKED else CheckBoxTriStates.State.UNCHECKED
++            // keep the alignment of the tags if there is a hierarchy
++            expander.visibility = if (mHasHierarchy) View.INVISIBLE else View.GONE
+         }
++        val itemView = holder.itemView
++        val basePadding = itemView.resources.getDimensionPixelSize(R.dimen.tags_dialog_tag_item_padding)
++        val indent = itemView.resources.getDimensionPixelSize(R.dimen.tags_dialog_tag_item_indent)
++        itemView.setPaddingRelative(basePadding + node.level * indent, itemView.paddingTop, itemView.paddingEnd, itemView.paddingBottom)
+     }
+ 
+-    private fun getTagByIndex(index: Int): String {
++    private fun getNodeByIndex(index: Int): TagTreeNode {
+         return mFilteredList[index]
+     }
+ 
+@@ -107,15 +280,29 @@ class TagsArrayAdapter(private val tags: TagsList) : RecyclerView.Adapter<TagsAr
+         }
+ 
+         override fun publishResults(constraint: CharSequence?, results: List<String>) {
+-            mFilteredList.clear()
+-            mFilteredList.addAll(results)
+-            sortData()
+-            notifyDataSetChanged()
++            lastConstraint = constraint
++            // the tags may have changed in the meantime: the results are computed again on the UI thread
++            filterTags(constraint)
+         }
+     }
+ 
+     init {
+-        sortData()
+-        mFilteredList = ArrayList(tags.toList())
++        tags.sort()
++        buildTree()
++        // checked and indeterminate tags are visible
++        mExpandedTags.addAll(tags.ancestorsOfSelectedTags)
++        updateFilteredList()
++    }
++
++    companion object {
++        @DrawableRes
++        private fun resolveIcon(context: Context, attr: Int, @DrawableRes defaultIcon: Int): Int {
++            val value = TypedValue()
++            return if (context.theme.resolveAttribute(attr, value, true) && value.resourceId != 0) {
++                value.resourceId
++            } else {
++                defaultIcon
++            }
++        }
+     }
+ }
+diff --git a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsDialog.kt b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsDialog.kt
+index 29c69696e63dd93106502f919dfd825e56a181bf..6779bd7eb42a8e710728fe22547303c97eee8289 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsDialog.kt
++++ b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsDialog.kt
+@@ -219,7 +219,7 @@ class TagsDialog : AnalyticsDialogFragment {
+ 
+             override fun onQueryTextChange(newText: String): Boolean {
+                 val adapter = mTagsListRecyclerView!!.adapter as TagsArrayAdapter?
+-                adapter!!.filter.filter(newText)
++                adapter!!.filterTags(newText)
+                 return true
+             }
+         })
+@@ -260,9 +260,9 @@ class TagsDialog : AnalyticsDialogFragment {
+                 feedbackText = getString(R.string.tag_editor_add_feedback_existing, tag)
+             }
+             mTags!!.check(tag)
++            // the added tag is visible in the tree, if it matches the current search
++            mTagsArrayAdapter!!.expandAncestors(tag!!)
+             mTagsArrayAdapter!!.sortData()
+-            mTagsArrayAdapter!!.notifyDataSetChanged()
+-            mTagsArrayAdapter!!.filter.refresh()
+             // Show a snackbar to let the user know the tag was added successfully
+             showSnackbar(
+                 requireActivity(), feedbackText, false, -1, null,
+diff --git a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsList.java b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsList.java
+index 4bf06c8dcf942c4aabb322a7b1db7e212520ee6d..4f0491a1ac2fb48c1e85c3e71d6d936d800e8ed0 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsList.java
++++ b/AnkiDroid/src/main/java/com/ichi2/anki/dialogs/tags/TagsList.java
+@@ -15,6 +15,7 @@
+  */
+ package com.ichi2.anki.dialogs.tags;
+ 
++import com.ichi2.utils.TagsUtil;
+ import com.ichi2.utils.UniqueArrayList;
+ 
+ import java.util.ArrayList;
+@@ -32,6 +33,10 @@ import androidx.annotation.Nullable;
+  * For example adding tags with different letter casing (eg. TAG, tag, Tag) will only add the first one.
+  *
+  * {@link TagsList} provides an iterator over all tags
++ *
++ * Tags are hierarchical, using "::" as separator (e.g. lang::en::verbs). Missing ancestors of the tags are added
++ * automatically, so that each tag has its parent in the list. Those auto-created ancestors are only used for browsing
++ * and selecting tags: they are only reported as checked if they were explicitly checked.
+  */
+ public class TagsList implements Iterable<String> {
+     /**
+@@ -49,6 +54,22 @@ public class TagsList implements Iterable<String> {
+      */
+     @NonNull
+     private final UniqueArrayList<String> mAllTags;
++    /**
++     * A Set containing the ancestors which were automatically added to {@link #mAllTags}
++     * as they were neither in the provided tags nor added through {@link #add(String)}
++     */
++    @NonNull
++    private final Set<String> mAutoCreatedAncestors = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
++    /**
++     * A Set containing the tags whose status was explicitly set via {@link #check(String)} or {@link #uncheck(String)}
++     */
++    @NonNull
++    private final Set<String> mExplicitlySetTags = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
++    /**
++     * Cache of the ancestors of all checked and indeterminate tags, null if it should be recomputed
++     */
++    @Nullable
++    private Set<String> mAncestorsOfSelectedTags = null;
+ 
+ 
+     /**
+@@ -92,6 +113,76 @@ public class TagsList implements Iterable<String> {
+         } else {
+             mIndeterminateTags = Collections.emptySet();
+         }
++        for (String tag : new ArrayList<>(mAllTags)) {
++            addMissingAncestors(tag);
++        }
++    }
++
++
++    /**
++     * Add the ancestors of the tag which are not already in the list, marking them as auto-created
++     */
++    private void addMissingAncestors(@NonNull String tag) {
++        for (String ancestor : TagsUtil.getTagAncestors(tag)) {
++            if (mAllTags.add(ancestor)) {
++                mAutoCreatedAncestors.add(ancestor);
++            }
++        }
++    }
++
++
++    private void invalidateCache() {
++        mAncestorsOfSelectedTags = null;
++    }
++
++
++    /**
++     * @return the ancestors of all checked and indeterminate tags (case-insensitive set)
++     */
++    @NonNull
++    Set<String> getAncestorsOfSelectedTags() {
++        if (mAncestorsOfSelectedTags == null) {
++            Set<String> ancestors = new TreeSet<>(String.CASE_INSENSITIVE_ORDER);
++            for (String tag : mCheckedTags) {
++                ancestors.addAll(TagsUtil.getTagAncestors(tag));
++            }
++            // only lists created with unchecked tags have indeterminate tags
++            if (!mIndeterminateTags.isEmpty()) {
++                for (String tag : mIndeterminateTags) {
++                    ancestors.addAll(TagsUtil.getTagAncestors(tag));
++                }
++            }
++            mAncestorsOfSelectedTags = ancestors;
++        }
++        return mAncestorsOfSelectedTags;
++    }
++
++
++    /**
++     * Return true if the tag is an ancestor which was automatically added to the list
++     * (it was neither provided nor added via {@link #add(String)}).
++     *
++     * @param tag the tag to check (case-insensitive)
++     */
++    public boolean isAutoCreatedAncestor(String tag) {
++        return mAutoCreatedAncestors.contains(tag);
++    }
++
++
++    /**
++     * Return true if the tag should be displayed as partially checked: either it is indeterminate,
++     * or it is not checked, its status was not explicitly set, and one of its descendants is checked or indeterminate.
++     *
++     * @param tag the tag to check (case-insensitive)
++     */
++    public boolean isShownAsIndeterminate(String tag) {
++        if (isIndeterminate(tag)) {
++            return true;
++        }
++        if (isChecked(tag) || mExplicitlySetTags.contains(tag)) {
++            return false;
++        }
++        return getAncestorsOfSelectedTags().contains(tag);
+     }
+ 
+ 
+@@ -150,7 +241,16 @@ public class TagsList implements Iterable<String> {
+      * @return true if tag was added (new tag)
+      */
+     public boolean add(String tag) {
+-        return mAllTags.add(tag);
++        if (mAutoCreatedAncestors.remove(tag)) {
++            // the tag was only an auto-created ancestor, it is now a tag of its own
++            return true;
++        }
++        if (!mAllTags.add(tag)) {
++            return false;
++        }
++        addMissingAncestors(tag);
++        invalidateCache();
++        return true;
+     }
+ 
+ 
+@@ -165,6 +265,8 @@ public class TagsList implements Iterable<String> {
+         if (!mAllTags.contains(tag)) {
+             return false;
+         }
++        mExplicitlySetTags.add(tag);
++        invalidateCache();
+         mIndeterminateTags.remove(tag);
+         return mCheckedTags.add(tag);
+     }
+@@ -177,6 +279,10 @@ public class TagsList implements Iterable<String> {
+      *         false if the tag was already unchecked or not in the list
+      */
+     public boolean uncheck(String tag) {
++        if (mAllTags.contains(tag)) {
++            mExplicitlySetTags.add(tag);
++        }
++        invalidateCache();
+         return mIndeterminateTags.remove(tag) || mCheckedTags.remove(tag);
+     }
+ 
+@@ -186,15 +292,31 @@ public class TagsList implements Iterable<String> {
+      * if all tags are checked, then uncheck them
+      * otherwise check all tags
+      *
++     * Auto-created ancestors are not taken into account and never get checked by this method
++     *
+      * @return true if this tag list changed as a result of the call
+      */
+     public boolean toggleAllCheckedStatuses() {
++        boolean changed = !mIndeterminateTags.isEmpty();
+         mIndeterminateTags.clear();
+-        if (mAllTags.size() == mCheckedTags.size()) {
++        invalidateCache();
++        boolean allChecked = true;
++        for (String tag : mAllTags) {
++            if (!isAutoCreatedAncestor(tag) && !mCheckedTags.contains(tag)) {
++                allChecked = false;
++                break;
++            }
++        }
++        if (allChecked) {
+             mCheckedTags.clear();
+             return true;
+         }
+-        return mCheckedTags.addAll(mAllTags);
++        for (String tag : mAllTags) {
++            if (!isAutoCreatedAncestor(tag)) {
++                changed |= mCheckedTags.add(tag);
++            }
++        }
++        return changed;
+     }
+ 
+ 
+@@ -254,11 +376,12 @@ public class TagsList implements Iterable<String> {
+ 
+     /**
+      * Sort the tag list alphabetically ignoring the case, with priority for checked tags
++     * (and tags shown as partially checked)
+      */
+     public void sort() {
+         mAllTags.sort((lhs, rhs) -> {
+-            boolean lhsChecked = isChecked(lhs) || isIndeterminate(lhs);
+-            boolean rhsChecked = isChecked(rhs) || isIndeterminate(rhs);
++            boolean lhsChecked = isChecked(lhs) || isShownAsIndeterminate(lhs);
++            boolean rhsChecked = isChecked(rhs) || isShownAsIndeterminate(rhs);
+ 
+             if (lhsChecked != rhsChecked) {
+                 // checked tags must appear first
+diff --git a/AnkiDroid/src/main/java/com/ichi2/utils/TagsUtil.kt b/AnkiDroid/src/main/java/com/ichi2/utils/TagsUtil.kt
+index d85b7ba63e49104332268636077e7b9a50ca5f10..f1e3f1d11007ee6319adbaab4d9c0ad33009d087 100644
+--- a/AnkiDroid/src/main/java/com/ichi2/utils/TagsUtil.kt
++++ b/AnkiDroid/src/main/java/com/ichi2/utils/TagsUtil.kt
+@@ -36,4 +36,39 @@ object TagsUtil {
+         updated.addAll(indeterminate.stream().filter { o: String -> previousSet.contains(o) }.collect(Collectors.toList()))
+         return updated
+     }
++
++    /** Separator between the levels of a hierarchical tag, e.g. `lang::en::verbs` */
++    const val TAG_HIERARCHY_SEPARATOR = "::"
++
++    /**
++     * @return the parent of a hierarchical tag (`a::b::c` -> `a::b`), or null if the tag is a top-level tag
++     */
++    @JvmStatic
++    fun getTagParent(tag: String): String? {
++        val index = tag.lastIndexOf(TAG_HIERARCHY_SEPARATOR)
++        return if (index <= 0) null else tag.substring(0, index)
++    }
++
++    /**
++     * @return all ancestors of a hierarchical tag, closest first (`a::b::c` -> [`a::b`, `a`])
++     */
++    @JvmStatic
++    fun getTagAncestors(tag: String): List<String> {
++        val ancestors = ArrayList<String>()
++        var parent = getTagParent(tag)
++        while (parent != null) {
++            ancestors.add(parent)
++            parent = getTagParent(parent)
++        }
++        return ancestors
++    }
++
++    /**
++     * @return the last component of a hierarchical tag (`a::b::c` -> `c`), or the tag itself if it is a top-level tag
++     */
++    @JvmStatic
++    fun getTagOwnName(tag: String): String {
++        val index = tag.lastIndexOf(TAG_HIERARCHY_SEPARATOR)
++        return if (index <= 0) tag else tag.substring(index + TAG_HIERARCHY_SEPARATOR.length)
++    }
+ }
+diff --git a/AnkiDroid/src/main/res/layout/tags_item_list_dialog.xml b/AnkiDroid/src/main/res/layout/tags_item_list_dialog.xml
+index 468c9b11ee4daf1851860a5ece7175b60baa14ba..8539174e8e1128d15d31d7b63ebd05df1b94026d 100644
+--- a/AnkiDroid/src/main/res/layout/tags_item_list_dialog.xml
++++ b/AnkiDroid/src/main/res/layout/tags_item_list_dialog.xml
+@@ -12,10 +12,22 @@
+     android:orientation="horizontal"
+     android:paddingBottom="5dp"
+     android:paddingEnd="8dp"
+-    android:paddingLeft="8dp"
++    android:paddingLeft="@dimen/tags_dialog_tag_item_padding"
+     android:paddingRight="8dp"
+     xmlns:app="http://schemas.android.com/apk/res-auto">
+ 
++    <ImageButton
++        android:id="@+id/tags_dialog_tag_item_expander"
++        android:layout_width="wrap_content"
++        android:layout_height="wrap_content"
++        android:layout_marginEnd="4dp"
++        android:padding="8dp"
++        android:background="?attr/selectableItemBackgroundBorderless"
++        android:contentDescription="@string/expand"
++        android:visibility="gone"
++        tools:src="@drawable/ic_expand_more_black"
++        tools:visibility="visible" />
++
+     <TextView
+         android:id="@+id/tags_dialog_tag_item_text"
+         android:layout_width="0dp"
+diff --git a/AnkiDroid/src/main/res/values/dimens.xml b/AnkiDroid/src/main/res/values/dimens.xml
+index 1a7afac71dc1fd0400e31b2a4b3ca5c818992e28..c6d710e534c659eba78b4dfc111f921aaf073dfb 100644
+--- a/AnkiDroid/src/main/res/values/dimens.xml
++++ b/AnkiDroid/src/main/res/values/dimens.xml
+@@ -23,6 +23,10 @@
+     <dimen name="title_textsize">20sp</dimen>
+     <dimen name="content_textsize">18sp</dimen>
+ 
++    <!-- Tags dialog: start padding of a tag and indentation for each level of hierarchical tags -->
++    <dimen name="tags_dialog_tag_item_padding">8dp</dimen>
++    <dimen name="tags_dialog_tag_item_indent">24dp</dimen>
++
+     <!-- DeckPicker -->
+     <dimen name="deck_picker_left_padding_small">0dp</dimen>
+     <dimen name="deck_picker_left_padding">24dp</dimen>

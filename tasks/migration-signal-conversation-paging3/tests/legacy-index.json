@@ -1,0 +1,44 @@
+{
+ "api": [
+  {
+   "kind": "import",
+   "label": "import org.signal.paging",
+   "paths": [],
+   "regex": "^[ \\t]*import[ \\t]+(?:static[ \\t]+)?org\\.signal\\.paging(?=[\\s.;]|$)"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol PagedDataSource",
+   "paths": [],
+   "regex": "(?<![\\w$])PagedDataSource(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol PagedData",
+   "paths": [],
+   "regex": "(?<![\\w$])PagedData(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol ProxyPagingController",
+   "paths": [],
+   "regex": "(?<![\\w$])ProxyPagingController(?![\\w$])"
+  },
+  {
+   "kind": "android_view",
+   "label": "an AndroidView that wraps an old layout, binding or RecyclerView",
+   "paths": []
+  }
+ ],
+ "classes": [],
+ "dropped": [],
+ "format": "intentgen.legacy-index",
+ "format_version": 1,
+ "left_out": [],
+ "reference_max": 0.25,
+ "scope": [
+  "app/src/main/java/org/thoughtcrime/securesms/conversationlist"
+ ],
+ "threshold": 0.5,
+ "too_small": 2
+}

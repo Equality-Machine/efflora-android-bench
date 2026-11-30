@@ -1,0 +1,6 @@
+{
+  "scope": "Test-only public invocation mapping; static and unqualified",
+  "adaptation": null,
+  "input_patch_sha256": "41255f0ce6c58ed831db783aa2e3b74a14e2ede606c5bd4c07b235a1fda4b051",
+  "output_patch_sha256": "a469fe3c7957fe1e09f851f440b8457b99f68d4339da822576a46ded8af9069b"
+}

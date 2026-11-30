@@ -1,0 +1,735 @@
+{
+  "baseline": "86d890896e98ff55f3ec6a041bf68a7f28e7a76d",
+  "tree": "00099412cb950ec392ee4530711c1ac3e34804f7",
+  "raw_commit": "tree 00099412cb950ec392ee4530711c1ac3e34804f7\nauthor bench <bench@example.com> 1700000000 +0000\ncommitter bench <bench@example.com> 1700000000 +0000\n\nownCloud Android\n",
+  "files": [
+    {
+      "path": "owncloud-android-library/owncloudComLibrary/src/test/java/com/owncloud/android/lib/CookieJarImplTest.kt",
+      "mode": "100644",
+      "oid": "7e1d7691463ebd2b8eb732c514f9f0e6b0f1b80e",
+      "sha256": "61172a466747e6d8dbdb8be347aa70beb73890dacfa19e18864923b0ca7e98e1"
+    },
+    {
+      "path": "owncloud-android-library/owncloudComLibrary/src/test/java/com/owncloud/android/lib/GetRemoteStatusOperationTest.kt",
+      "mode": "100644",
+      "oid": "375e9aa52fb0fb121e5e283657c0c84d40af36f7",
+      "sha256": "35d74597c6d128529232d15672a88826da55e56fb455ee1a1fd580504502b60e"
+    },
+    {
+      "path": "owncloud-android-library/owncloudComLibrary/src/test/java/com/owncloud/android/lib/StatusRequesterTest.kt",
+      "mode": "100644",
+      "oid": "20b1c668dc3dc266e71a73b31b88b2dc625eb4fe",
+      "sha256": "79059119421933c05d0f65f198347f5e2b665f2ed7432f2b05b030212ee815ac"
+    },
+    {
+      "path": "owncloud-android-library/owncloudComLibrary/src/test/java/com/owncloud/android/lib/resources/shares/responses/ShareeResponseTest.kt",
+      "mode": "100644",
+      "oid": "3981ab5bdaf6a614b4b33bb4ded8079238a1afa0",
+      "sha256": "c2b73e01d360309d779904fa4bb0af33bc7892e1c2487e5c392b01e95974178e"
+    },
+    {
+      "path": "owncloud-android-library/owncloudComLibrary/src/test/responses/com.owncloud.android.lib.resources.sharees.responses/empty_sharee_response.json",
+      "mode": "100644",
+      "oid": "b74338d212b3b455f877d9fed764304e00a6d8f9",
+      "sha256": "8d9579672c985220aaf9b045674379b86bcb4cfabe6d021867e0ff260e541aa9"
+    },
+    {
+      "path": "owncloud-android-library/owncloudComLibrary/src/test/responses/com.owncloud.android.lib.resources.sharees.responses/example_sharee_response.json",
+      "mode": "100644",
+      "oid": "fe98881102f9145b9b0957618b245e506b0fd7b0",
+      "sha256": "c4c5a2e8b009671b2906597227f0d6af8302fce916054f3029b181ed8c944c32"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/AndroidManifest.xml",
+      "mode": "100644",
+      "oid": "ee3db432e57f1acc50bc2586ccf5b876430d4cbd",
+      "sha256": "824a691f5f5f690800f1883ed44f12efc1ef9d4d07bad0f799589ac299195083"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/authentication/LoginActivityTest.kt",
+      "mode": "100644",
+      "oid": "80daca03a03055a645995bf4cb163b84763d7010",
+      "sha256": "bf73ab4a05ead22a8c54d0d2f41bd199fe79d9076f5ea8784c53933d36abb7ff"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/datamodel/OCFileUnitTest.java",
+      "mode": "100644",
+      "oid": "611c37e14f44eb24f3e92cf564d26ed734678b55",
+      "sha256": "457da3054f197472ef3926a1b50d7c7927df6b4434335551864f0ae007941cb7"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/files/SortBottomSheetFragmentTest.kt",
+      "mode": "100644",
+      "oid": "a1db2ca3dc4933c4510fa5011e525142249d0fc2",
+      "sha256": "ad19c6b653321c22fc0fbcf10a4cec1d986301ae24192f1de59fda4992c94daa"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/logging/LogsListActivityTest.kt",
+      "mode": "100644",
+      "oid": "2688745f0bda7464f1844b15af20bd50a0c96d72",
+      "sha256": "a4cd321a858a7d18c55de8d14372956e3125e0ca7e6c5cbd3c15e6f9dd2a843b"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/settings/SettingsFragmentTest.kt",
+      "mode": "100644",
+      "oid": "2ba450e1ea167b66a33101d2a7c290a693d61ddc",
+      "sha256": "f02b297daac23d64febdcb15fab653f47353bb83fa73aff143ea8e0093255d64"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/settings/advanced/SettingsAdvancedFragmentTest.kt",
+      "mode": "100644",
+      "oid": "46a01801aac53bc67c23a25975e134f86f66cea1",
+      "sha256": "8e0663bd9975d062916d9cd9438536f01f4da632f1eac66fac3faf0df23266fc"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/settings/logs/SettingsLogsFragmentTest.kt",
+      "mode": "100644",
+      "oid": "219dc39dc3b02cf9c6be84775844055d10ea8951",
+      "sha256": "4f16647007fbe1f74cf4cc2b5d2c4b34205e494cdf3db8f083cd7600a2cd5711"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/settings/more/SettingsMoreFragmentTest.kt",
+      "mode": "100644",
+      "oid": "5ed515a551275392e1db6732385749369fb4a065",
+      "sha256": "5fd7df9ba4fca2ff5c3c9c1e364c27b94ba7e126fea10e779c090b4a0162824e"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/settings/security/PassCodeActivityTest.kt",
+      "mode": "100644",
+      "oid": "a7cc99297cf99a58a97eeea96a44556bb22a8028",
+      "sha256": "8cc0409671f8343df17d09b608a18363f0b1da39a019ca765a0814e7c5cccc1a"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/settings/security/PatternActivityTest.kt",
+      "mode": "100644",
+      "oid": "17816d083d05b71fe347dd636f5e5b8519f9ac14",
+      "sha256": "c23fe59e67810a7797291ad03cdffbc919c353b664f0a88f04821a4cd61609cb"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/settings/security/SettingsSecurityFragmentTest.kt",
+      "mode": "100644",
+      "oid": "08b0f55d262e491b12d43d7ef22e41bc91aa90a1",
+      "sha256": "68b3589e925d7652f6fe91320b37b19cb48f5027de1d2ac29b245b1a8371ec11"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/sharing/sharees/ui/SearchShareesFragmentTest.kt",
+      "mode": "100644",
+      "oid": "676a0ac8a38103da8972702dd8d9f6d299157916",
+      "sha256": "4ade316fb122f4a5ce660bbf867fe89f9d7fe7c57a27f7d26b2b780deb1c9f6c"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/sharing/shares/ui/EditPrivateShareFragmentTest.kt",
+      "mode": "100644",
+      "oid": "59a5629efff498427421e5e9221346f90be9d97a",
+      "sha256": "f75052f73c827992657218d759b32fea30ac6b57667799d1b1e4aef9fc512d3c"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/sharing/shares/ui/PublicShareCreationDialogFragmentTest.kt",
+      "mode": "100644",
+      "oid": "73fd9618c3345de3ebe680b645179416e0b9d7ab",
+      "sha256": "9245dd1eea810f83ff97e90edff03cecb68d072666ae25be22fd7d09cb7712e2"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/sharing/shares/ui/PublicShareEditionDialogFragmentTest.kt",
+      "mode": "100644",
+      "oid": "19aaed59a3fb2763ad522ff64ba38df32c819216",
+      "sha256": "5731031ac9d38d9ae4f6189612927d34295c016c6bd0e20b9dbee039df1397c7"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/sharing/shares/ui/ShareFileFragmentTest.kt",
+      "mode": "100644",
+      "oid": "bf774ce936966a0629dcdf6a67c990f6820b4aeb",
+      "sha256": "b334ee2b6de76a02a357ea38a77480e8afc3c0f8fc02716e9e1a4de855336b76"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/sharing/shares/ui/ShareFolderFragmentTest.kt",
+      "mode": "100644",
+      "oid": "f223ac2f02ee14e46ff751392ec022af114cf5a6",
+      "sha256": "1477e3d09cebc2b6c3059b1ea842b75b9b9fae9f6e9dce7a020f1324903eac93"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/sharing/shares/ui/SharesContentProviderTest.kt",
+      "mode": "100644",
+      "oid": "0df0467c3c0c3ba7bd7748f985c2368bc6ebf73a",
+      "sha256": "598fefb127dbfa2213049133fd14a10dbdcd7fa5694d784e0e88734ac795e448"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/sharing/shares/ui/TestShareFileActivity.kt",
+      "mode": "100644",
+      "oid": "e528cd226712e08bc9a6a8e44b790c43c149f2d3",
+      "sha256": "3659ac273fac72a8dee8fdbded04d78cbaf98213ce3f61254f4513057fc27ef8"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/ui/activity/ReleaseNotesActivityTest.kt",
+      "mode": "100644",
+      "oid": "e279025e5763cb813052855a7a37a3f64cec24ef",
+      "sha256": "199309250fe35ec82f31f6a2e3f694375dc73fadecd2d0da66e93749564dc52d"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/ActionsExt.kt",
+      "mode": "100644",
+      "oid": "1ccaeeb8b2315104c80dd1eee284b410144a4599",
+      "sha256": "17bc795d73210bb4050c41072684cc3dc72c39fd55ec2953469526eed919c31f"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/AppTestUtil.kt",
+      "mode": "100644",
+      "oid": "99fcb96996324604c4fdd85e380907a4c878d99d",
+      "sha256": "ee0e53ce27d8a7bfe839fb66b69854dced06d1238e153bef929e1f3719a0d90f"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/IntentsUtil.kt",
+      "mode": "100644",
+      "oid": "e7262d9490f09e32a4924cce61dfb8b5b5d1eeb1",
+      "sha256": "a3fcb7723f521b7c1a665b8bae38fc2153a7ae8081b0eef2f18b9eaa1a786e22"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/OCTestAndroidJUnitRunner.kt",
+      "mode": "100644",
+      "oid": "3c8820dbc045278de54e83e16287fed4ae23ddcc",
+      "sha256": "69272e9a265c05369825ce18a20747c0328340f8d30e48a1babcf0849287cbf0"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/Permissions.kt",
+      "mode": "100644",
+      "oid": "990111df49dc2b58113448634c87b331285cc4f1",
+      "sha256": "00c1f3cf661d8d302bfccc006181c4371851e95868699e581f6174ca2ded102e"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/ReleaseNotesList.kt",
+      "mode": "100644",
+      "oid": "f0f94764a0f5843859157d9267ba19d461d8c9d1",
+      "sha256": "4da35fae7d88aa192f9c7b6e407ecf2dca1d3ef56a64baf91cf52d57a62639a1"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/matchers/BottomSheetFragmentItemViewMatchers.kt",
+      "mode": "100644",
+      "oid": "75b5d4b7260c436c5570bb2d66c6b3aead1a27b9",
+      "sha256": "77d5fe1def810ede55968dfe5d7eb917f4a481af0fd1c51a35525865c75f225b"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/matchers/CountViewMatchers.kt",
+      "mode": "100644",
+      "oid": "84b60d4b5e33c7384ed2a6b29c863c5e6cbd5070",
+      "sha256": "24a04984272d43a63ec62d3cce1970e842fe87718c0ee9ddf5502a4b7d99a0d3"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/matchers/ImageViewMatcher.kt",
+      "mode": "100644",
+      "oid": "f64da637ab6ef8653ffa7ebc97a2b0bfb0774e32",
+      "sha256": "adf378f99724ba9fd0ce33564b97704384cbcf00ceb52ad8484fc5bc383a60a1"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/matchers/MatcherExt.kt",
+      "mode": "100644",
+      "oid": "51f4feec185c3770caf562838364484cc6aa0b47",
+      "sha256": "92b62eed7ba608e51ef2f3566dc7babed8737396bd78f0c1d0e0a65a52329edf"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/matchers/PreferenceExt.kt",
+      "mode": "100644",
+      "oid": "6ef6b5c41de4ac23b63c062134f846ea3597669e",
+      "sha256": "8eb0c37c769f0880411503132653523ceee6cea7e41bdca0ff88a2647f74b956"
+    },
+    {
+      "path": "owncloudApp/src/androidTest/java/com/owncloud/android/utils/matchers/TextViewMatcher.kt",
+      "mode": "100644",
+      "oid": "bfcbb38fce73e920975dfba75a5840a810bae3dc",
+      "sha256": "35edcb4a51ca655b92acb56aa7eb9371d96cc9d6cb020ef1d2a031ec08434fa9"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/DrawerViewModelTest.kt",
+      "mode": "100644",
+      "oid": "573bf6c7766d437bed4c55adef13308480167362",
+      "sha256": "88ff4c2c9df9101110d8343ca9e949f78094f9a78d6f2eaa3cfa747c4a1450f8"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/ViewModelTest.kt",
+      "mode": "100644",
+      "oid": "dc5e470720d85d0ed480ed77839bb7a56ae4d28c",
+      "sha256": "d248d2314f5a4a5a5474d76348452a9f0a9c8b76c739075d891315ecd0c54433"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/authentication/OAuthViewModelTest.kt",
+      "mode": "100644",
+      "oid": "1608670695c29c1271f7db77131f72fa396d426d",
+      "sha256": "9f0a98c336e8d12b0ae61b9e380e2af4214eac05987e4b0bffd5644d81290441"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/authentication/OCAuthenticationViewModelTest.kt",
+      "mode": "100644",
+      "oid": "013e44b5b406ea28cc1746359405ad5df0667ef0",
+      "sha256": "82119c9176cfd7911396613e5c084bedb7b949934fcf9057ae5eb661419c8d44"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/capabilities/OCCapabilityViewModelTest.kt",
+      "mode": "100644",
+      "oid": "de3b767c94fbc018630a2207213d2b0eee09c137",
+      "sha256": "8f7290182e4800ce1f4b1613f586fd4d2de0b550b47584694554290e28ac4f5f"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/security/BiometricViewModelTest.kt",
+      "mode": "100644",
+      "oid": "9a2b8872c74e9defacf0a940ce569f0a9ab0c574",
+      "sha256": "244c82733f1874af404efb4fb0bc32eed5a81a210396a0e1b08bf0910ca6d2f8"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/security/PassCodeViewModelTest.kt",
+      "mode": "100644",
+      "oid": "ad7bf58defd5c653d0d3bb40dd9680cb290a6dcb",
+      "sha256": "a7b323d9acb0298f38846728f960f65bfbb6ca0e833e9e615d09bf1a226b0007"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/security/PatternViewModelTest.kt",
+      "mode": "100644",
+      "oid": "2d5fff9a4e041aab6ed5828a95d3ac4e7b3c54c6",
+      "sha256": "5a0e063dd44416948f81aa965915bc97033fcccf3fea3f3ab55889b4e8ebb2e2"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/settings/SettingsAdvancedViewModelTest.kt",
+      "mode": "100644",
+      "oid": "7584e735a15563a6bca5a00d47de9660ed8197e1",
+      "sha256": "85242dee84420c14b9929c42536e3fc32f44eeee4b8fb301a0133be2b38e9c6d"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/settings/SettingsLogsViewModelTest.kt",
+      "mode": "100644",
+      "oid": "5df7b9c3f7ade7680ea3470726aa918d791bca2b",
+      "sha256": "b9508fdeca543cc6d344039eb1d5e3ce94d1e8c3ee853632c814f07041743788"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/settings/SettingsMoreViewModelTest.kt",
+      "mode": "100644",
+      "oid": "57fe1680c31dfd0163f3842f00ded33e3f5bc9a9",
+      "sha256": "961739ada2499a06580f97057267eb3a0b9acf6442d2223ebfbd2c8f6b4c89d0"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/settings/SettingsSecurityViewModelTest.kt",
+      "mode": "100644",
+      "oid": "baf4bb5f2c362ddc4563efb602814145c79ef586",
+      "sha256": "e3b2e89d30c6a9adafb2262dc429db1b870e9c50ad48a98d6a4141b59942282f"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/settings/SettingsViewModelTest.kt",
+      "mode": "100644",
+      "oid": "986de024aedcfa5684c7146bff80d7ce43d9650c",
+      "sha256": "e61939e269aeb179379d89544c95da67aedbbda191395d41497480b0a9d189b8"
+    },
+    {
+      "path": "owncloudApp/src/test/java/com/owncloud/android/presentation/viewmodels/sharing/OCShareViewModelTest.kt",
+      "mode": "100644",
+      "oid": "c93c0c5d0bf8eeead3a1cb6907b6b5297e430354",
+      "sha256": "c929a8881ddee7368943ed1843002ffeec23a1cfc74c9276138ab1602cbc81bc"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/authentication/datasources/implementation/OCLocalAuthenticationDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "e30a8fb3b16882b6f345f79e0ae39e772d08bae1",
+      "sha256": "f9467fdb27d72ac0f94dba8e2f0aa9b20709bd97daa50336218b63918813e16e"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/capabilities/db/OCCapabilityDaoTest.kt",
+      "mode": "100644",
+      "oid": "4bbf038e1db139c955f6e47b0bdf33161bf61f41",
+      "sha256": "f87d10705e0d1c86d290d044cfb0108971aeba97315b487e4b3035f9c5007b9e"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/roommigrations/MigrationTest.kt",
+      "mode": "100644",
+      "oid": "6dfc76a7a0c5f04bdcd42b127be650121701764f",
+      "sha256": "654996f52aaa426581772f7eff5c3faf90ee75f99926a8428a29eb29238c3019"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/roommigrations/MigrationToDB28Test.kt",
+      "mode": "100644",
+      "oid": "dba340f61acf3e6d0be2e55d7cf2cac6efdcdfae",
+      "sha256": "be896864f284318700d7cfb5bdcf5467b07e949acbdb538b5e44d3ea4b0cbfc1"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/roommigrations/MigrationToDB29Test.kt",
+      "mode": "100644",
+      "oid": "5605ee2bee642ec0c9d2e1d557c02eaa5cf4e9b9",
+      "sha256": "5247180bdf96371111a986b9afcea1fe261fc15fe54fd4d758d32a9e6b0cbcd0"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/roommigrations/MigrationToDB30Test.kt",
+      "mode": "100644",
+      "oid": "3123e66d8f5630fc52ce43cb97b713ec903ee280",
+      "sha256": "9085da1fa3b788d3a731714cdd135028f0a96483d75ae7e518eccf2e15b352f0"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/roommigrations/MigrationToDB33Test.kt",
+      "mode": "100644",
+      "oid": "19a6c8d8fbc40ad5f569362410447e0fde53127f",
+      "sha256": "a4213835d0b4d4b4a710d6462bfa371ca8d87b451ab442dceeadee0da4f2a9cb"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/roommigrations/MigrationToDB35Test.kt",
+      "mode": "100644",
+      "oid": "79ed539ae607c00e186660aaa6522acd9d8814f6",
+      "sha256": "2121102e2afd3d971d18d1c5bf65c081650bab5665871805fb85d0be66fc4846"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/roommigrations/MigrationToDB36Test.kt",
+      "mode": "100644",
+      "oid": "da319b235922b0409a1a9b96de8b416eae40d645",
+      "sha256": "8cd00c6828d6d786a8d67bc8b2d8a0d8b50312dd4fe08d71f101245c0be5fe2f"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/sharing/shares/db/OCShareDaoTest.kt",
+      "mode": "100644",
+      "oid": "556ca10274efe15aab6d7696f42afd17400adeb1",
+      "sha256": "23c9c3f8798c66f49d385b3e00cf60942fedf3829a03b353c6fe7633474ba307"
+    },
+    {
+      "path": "owncloudData/src/androidTest/java/com/owncloud/android/data/user/UserDaoTest.kt",
+      "mode": "100644",
+      "oid": "98aad4d8ea97dadec4287fb132ee936dac7708eb",
+      "sha256": "df9ed9fb3474f5648d8acfe9771d5e78b068f4a73cd05f2ac50b811d947a5154"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/authentication/repository/OCAuthenticationRepositoryTest.kt",
+      "mode": "100644",
+      "oid": "0b236d59a9736e6b78601ff68211657e61a32b12",
+      "sha256": "0f5acd395019ae03fd23a6fa6aa695b27f04d828bb13c39a50d00ee609a53764"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/capabilities/datasources/OCLocalCapabilitiesDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "be924bf8f6c0761ce7385e2f4985ddf002f44a5f",
+      "sha256": "b876cdc1d3597d07d313045306b44b7ad0b7fcdd2443f9aff54e29881857ad9f"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/capabilities/datasources/OCRemoteCapabilitiesDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "a66d45f42dfd3c2440fa07471b28a4e10610ccef",
+      "sha256": "4fb6752109b5da58268b3279586f30d79069ca3731bcff991ee23a10ab4944ed"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/capabilities/datasources/mapper/OCRemoteCapabilityMapperTest.kt",
+      "mode": "100644",
+      "oid": "c0bf617e86c76390995f72e2b1eb3476d7c5a15f",
+      "sha256": "618a26804bc5d5d48179b247b73c34c8d0fac50b448a7076326525d36db51aa9"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/capabilities/db/OCCapabilityEntityTest.kt",
+      "mode": "100644",
+      "oid": "50535e094c6c57397cc73f71fc0fa63f0e3923fd",
+      "sha256": "af2bc6a75fbbb282dc4af1ea0d8febc19b1583bac60dd0839b70023f8ead70fb"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/capabilities/repository/OCCapabilityRepositoryTest.kt",
+      "mode": "100644",
+      "oid": "65a4f08fc653d872d655c9c562398955cf9f228a",
+      "sha256": "76e4e8db37b17f26e6b687ea42b70cc1aba4f5d71d4ecbdf4683818e014f88d1"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/file/datasource/OCRemoteFileDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "03617ec1325fc599d6569dc1c94690371bd2b791",
+      "sha256": "4d749efea5adddc56d0e712cc9bdb00b47306e903843decece30156ccfbe78d2"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/file/repository/OCFileRepositoryTest.kt",
+      "mode": "100644",
+      "oid": "cf3e245afa71e664006dfe42d8dc57492de367fb",
+      "sha256": "9a28020855a4fc4183b41fa0400dbd30b60c05af980ea26125817a60d56e606c"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/oauth/OAuthRepositoryTest.kt",
+      "mode": "100644",
+      "oid": "acaf7cfe715238c1f7ab539467a6e42bc714e515",
+      "sha256": "56d2712602c5b5acd113761bd6c6309bb6a0742ed8afb266a7a4bcfdfe01a49a"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/oauth/RemoteOAuthUtils.kt",
+      "mode": "100644",
+      "oid": "f0d277027b48bef76665acefcd0a33df3454708a",
+      "sha256": "745b162c27fffa4ab5880a92e195a384ae6b1669c9c8c7cb120b859ccf450b6d"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/oauth/datasource/RemoteOAuthDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "9e171267120b62a9d6f22f6314c9ccea2a52fd3a",
+      "sha256": "d892363fce89fe23b45067caad8cb3beb4c197fd07c123c134ba390ce914f655"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/server/datasources/implementation/OCRemoteServerInfoDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "2059570e30f9cc5c496e4788df62915112f72055",
+      "sha256": "2afe66d0cf939dc2587c4d8e4e45fb3288838865d62d282d3f52e344c02740c1"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/server/repository/OCServerInfoRepositoryTest.kt",
+      "mode": "100644",
+      "oid": "5249baa290be21375d5a2aa4b0f4b268875dfbe8",
+      "sha256": "0a4bd73ef7f0514ac634d48e8564e766787ee65b508fad0e758a8c617e6c0f87"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/sharees/datasources/OCRemoteShareesDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "e84fb373e7856120286c65c284e4cc7cbd1c691e",
+      "sha256": "4831d4c870f48b9b847d4303c306e7590092349f34bfd006e07cd67c94578fa7"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/sharees/repository/OCShareeRepositoryTest.kt",
+      "mode": "100644",
+      "oid": "7e8561d4b108a5319c0b5ee0ac6acdac27388fbf",
+      "sha256": "74a33fbc1cd6c2ba414755658f09b73f87b4ce4bea28171e19fae13b7443de26"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/shares/datasources/OCLocalShareDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "65660d44790d09e7ddc2546185c2b5601676caba",
+      "sha256": "e5737fcbd6c3cf6f0ededdb6e0407a47ddabd128b9009bccbfbc6f7d31eb5ca9"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/shares/datasources/OCRemoteShareDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "d0cfd614e41732839660c8f5502e7532c476e6a8",
+      "sha256": "d4a3d0e5ca4cff150649352940d718dfe896ee6f5cc1210c77f532caaebcbe6d"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/shares/datasources/mapper/OCRemoteShareMapperTest.kt",
+      "mode": "100644",
+      "oid": "87012c35bddc747190a4579f5a12f3ecb2e27b62",
+      "sha256": "dc1fe8b618163eacca67aaa07d843792a4f407f9bf8d5efd6231755a3cfefbe9"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/shares/db/OCShareEntityTest.kt",
+      "mode": "100644",
+      "oid": "e9ddf0221d5c7d033ea43447437429ea09028887",
+      "sha256": "4debcdc72436a316e11602be76f0b091e083f7ae02fa42c14e55411fc154ff56"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/shares/repository/OCShareRepositoryTest.kt",
+      "mode": "100644",
+      "oid": "0fc28008cb81cb6abdc6c32762daa180535bc318",
+      "sha256": "2c20af6a1ac73067850033f65a3371d9b5d5d0081bf519c434fffcc6a8985942"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/user/datasources/OCLocalUserDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "accd0175d5a35afc00f2f9ca1cb1e59f3e0717e8",
+      "sha256": "5eb8d30d26114f0078a5eb361a11cb3278c629cac3b64ab88580f51c76da811d"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/user/datasources/OCRemoteUserDataSourceTest.kt",
+      "mode": "100644",
+      "oid": "fb8fcf2dcec969ace40f2083db660f170d54e595",
+      "sha256": "3df0c9529442c6ef63321eccc8eb420488e688471de294c2e1ced116e2e0380d"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/user/db/UserQuotaEntityTest.kt",
+      "mode": "100644",
+      "oid": "74e0b277ffa2557a3c294fbee44603635e7ba687",
+      "sha256": "863fb11cd87cca8bf50c84af514152b2ed6f00ea486909c687e5547e7e2ff288"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/data/user/repository/OCUserRepositoryTest.kt",
+      "mode": "100644",
+      "oid": "1041f5f0c68fbab720f7c326c35df0f0a8ab626d",
+      "sha256": "1c854b5d4b10e95e40686402da13ca22471322879f6a53f2611462b34dc330ad"
+    },
+    {
+      "path": "owncloudData/src/test/java/com/owncloud/android/utils/RemoteOperationMock.kt",
+      "mode": "100644",
+      "oid": "a6808cc5d4a55503f92fdbeb4e22ccc5cc76933f",
+      "sha256": "ac49840c87396be706b798ca4b3779b6ec9a0e2768a4f7f63b52bd200366430e"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/authentication/oauth/OIDCDiscoveryUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "e04df36af3d0472366ce80975d405256bcaafb1c",
+      "sha256": "a73100662e8a5c28b4b06f63bbbf31d92d46451109a285bc5ba6ac4c77b10196"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/authentication/oauth/RegisterClientUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "2f37ae1ac1d216e31c00b5a58e8ce69df5e24852",
+      "sha256": "a8744fa74412927797baf8072c9242554eab25f9f5f06704a307c480ff4bc30c"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/authentication/oauth/RequestTokenUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "7b0a7f4c5071cefb65ae81f973aa00d79eaa48ac",
+      "sha256": "da68185d8ec39e4f4f8a8fb0a9e5e1c393a2d10d556aeef74a9a8e8f4169d913"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/authentication/usecases/GetBaseUrlUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "5b8e9a316fa0ea6d313afaeee5eecc735768d6a0",
+      "sha256": "377e760146db84b2117ab64470649c1665290c8ae9450ada6115c7f6c220a400"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/authentication/usecases/LoginBasicAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "dae58c82f9a3e60db00d7486593a30d9f877f31c",
+      "sha256": "ae24e0789fe112aa2c3ccae063e7145ea71fa6088ac4890c7c89b20cfdd8fe83"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/authentication/usecases/LoginOAuthAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "885bc95d1fab67606416db1c9494b36f2b21fbd3",
+      "sha256": "9096547caeabde0203e935ce8fa391eacd0b5537516e43f7d1e6a8e7e8671150"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/authentication/usecases/SupportsOAuth2UseCaseTest.kt",
+      "mode": "100644",
+      "oid": "a02b2704c1b137fe44b5bd11be7b8379e94fc866",
+      "sha256": "b0a9f5759aac484f04e550589c8f023c88aa6bb8eb1f523255b583a656ad01fb"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/capabilities/model/OCCapabilityTest.kt",
+      "mode": "100644",
+      "oid": "aeffaa310ec6766fcf6c9b99429f32edd661d90c",
+      "sha256": "8ef9a122b371b787affffcd354db82107515bc187655780ba3967e8ef56c2a42"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/capabilities/usecases/GetCapabilitiesAsLiveDataUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "113346a3c681654c7496d3a9bffef1d312f8c5e3",
+      "sha256": "53f86a03a676a64405c2dc35689047ccabe1976ed40dac91e435644986e29406"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/capabilities/usecases/GetStoredCapabilitiesUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "b46c2502a3ba4840edc8b148f11b056760e69202",
+      "sha256": "7902b7f2631acc33a566cb989ff6be4665a7151733c3ce65b935333b85e69de7"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/capabilities/usecases/RefreshCapabilitiesFromServerAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "67943d38801855ccb9af338d8fa600f0d54e152c",
+      "sha256": "039cf3d7f73d05f2a792db74d374f492d9f5992c00d9a845438dff32e9dbeaab"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/server/model/AuthenticationMethodTest.kt",
+      "mode": "100644",
+      "oid": "e0c6d17b2b1ace8f762f552d3dcad4fa1415f6ea",
+      "sha256": "fe28251efcc398806725aec0ddbc2b514d24c1823b963e44eabe7d52a1ed4e96"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/server/model/ServerInfoTest.kt",
+      "mode": "100644",
+      "oid": "9db07c5bf59205d82107a17a3eb3e0fe59d3fbe9",
+      "sha256": "6c5e7068d5156a382a83d5971af9ff055228060f85dfa6a6d6b211af5d7f845e"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/server/usecases/GetServerInfoAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "efa283f5922986ba3ac33a69111feb46a57ffbfb",
+      "sha256": "6b5c5de7185d917a000ef236c71caf8d808a72c2b37c99450603bbfa545d08c0"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/sharees/usecases/GetShareesAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "2cfbc0d24fa675f7cc033034616dd83593c0eb8c",
+      "sha256": "721ed0a8f5c26195831f0d4173e48ae2e0ed6bb03be5cee2e28ceb346aba5c7a"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/shares/model/OCShareTest.kt",
+      "mode": "100644",
+      "oid": "940dc1d4cf9e7963cebd9587c13da7648d7b415a",
+      "sha256": "e5824b404e4052b4ecd408cfcdc0624c87921014218f844c195c7d2debf3c1b7"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/shares/usecases/CreatePrivateShareAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "9813522c87c1b80275d8b5bee4ce76958972d702",
+      "sha256": "757f166e627a68dfd6c12a58eca51fcf8f192aaf9e30d162d78d07bc87c91536"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/shares/usecases/CreatePublicShareAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "7df4cfddb99254e1d61f29e8f998145399c47a1a",
+      "sha256": "eafa34b9748690649d246abef800011deb37f57f1209145973449b75b688eb3c"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/shares/usecases/DeleteShareAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "e582d94a618bd84a657c6ae545ff5b76ef0f7dc1",
+      "sha256": "da788820a938004d948a612a0f16923fa8c10c902ab9982a2b38a698c2ce5d67"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/shares/usecases/EditPrivateShareAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "92b0db02a46b429ea629dbfe7a92581e5062936c",
+      "sha256": "6309f6172d19f0b443b831594af847df90bd8a436eb77b625a0d0c7215d28f25"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/shares/usecases/EditPublicShareAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "6f83a18c2881c1e0f3aa848a892406b1346a23cd",
+      "sha256": "18f84aaac05c32ea59ae429b8cdffba98003e8b62df20d5d11f0e2f03f4bdc99"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/shares/usecases/GetShareAsLiveDataUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "1727377ddb256cbaa7f6643b830b899a6869b9ad",
+      "sha256": "7c868c88306e6d0daa3f51152d794fcb897208222d9f7a1d68b5c98487995207"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/shares/usecases/GetSharesAsLiveDataUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "3d40345750b40a6792cfce762d1c082effc9d1a2",
+      "sha256": "3f6c20bffee80ee8fdbb5aacb9f036818e0ff9b9f50487f007cf32be928d357f"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/shares/usecases/RefreshSharesFromServerAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "55a57c89c9f44cbf9a1be484d393aa4211116f3a",
+      "sha256": "00177642de832ce571cfc27f37250771577617002c7e5f10532fe1790a9519c1"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/user/model/UserAvatarTest.kt",
+      "mode": "100644",
+      "oid": "6b9f0f6aecb031c200f46348b2194f3e4282206e",
+      "sha256": "bbbe2bd9c39b628ee73beb4ddee43d6ddc9c97d273b97c5c632b87e05756a560"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/user/model/UserInfoTest.kt",
+      "mode": "100644",
+      "oid": "8990c14052ca82fb94742e84c7719835150a5762",
+      "sha256": "0a7a99040e1c494ccf90f24e8fd2cfb5ae518a51f0cb30f3448cac66d21b5004"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/user/model/UserQuotaTest.kt",
+      "mode": "100644",
+      "oid": "bb39f8f98c3f381044a40979a4412dfe2259b7ad",
+      "sha256": "fd2945bd3b3fd7b0f016cf94efdcdbde83d3e8eff419ac6f9092923f2faf68c5"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/user/usecases/GetStoredQuotaUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "4c5d8c9aa4dd2508f77487acca0c13005062e0fd",
+      "sha256": "adc969bff8ea2bdbc75917bb542f46a1c804de0acc4a0dbf892d2fff446a5bf4"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/user/usecases/GetUserAvatarAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "6c1e210a58ccf30f971e61f08c9f45eb20b9046a",
+      "sha256": "f1640f9d0a671d41975601e063d091f5cdd649046b93747f182bd132984c1ced"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/user/usecases/GetUserInfoAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "2e21dd6ec257e07e287e32eecfffc505c4dfc1a0",
+      "sha256": "41ee619e8e82f01f0b4fdb6f93404dab6d7e41fbf68a4e8ecd71c1c327ff6cd5"
+    },
+    {
+      "path": "owncloudDomain/src/test/java/com/owncloud/android/domain/user/usecases/RefreshUserQuotaFromServerAsyncUseCaseTest.kt",
+      "mode": "100644",
+      "oid": "ce6137d18ac1201f0a3382c9ca04e369fd466502",
+      "sha256": "c8019d788ce58300134f3685312f13aea34ae5139718de8be7caa16dbaa06231"
+    },
+    {
+      "path": "owncloudApp/build.gradle",
+      "mode": "100644",
+      "oid": "135e344e381b73bf81e85fdae9c1684e57cc1961",
+      "sha256": "ff58f242a9096410f37d1928d3699860b045d6d20373ecee5e4a078ec744fa3d",
+      "restore": "patch"
+    }
+  ],
+  "public_test_file_count": 120
+}

@@ -1,0 +1,21 @@
+{"version": 1, "width": 720, "height": 1280, "nodes": [
+  {"text": "icon ic_ab_back_material", "desc": "Navigate up", "res": "", "cls": "AppCompatImageButton", "kind": "image", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [70, 16, 290, 48]},
+  {"text": "[icon ic_star_border_grey600_24dp]", "desc": "Add to Favorites", "res": "add_to_favorites_item", "cls": "ActionMenuItemView", "kind": "text", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [70, 48, 352, 80]},
+  {"text": "[icon ic_sleep_grey600_24dp]", "desc": "Set sleep timer", "res": "set_sleeptimer_item", "cls": "ActionMenuItemView", "kind": "text", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [70, 80, 300, 112]},
+  {"text": "[icon IconDrawable]", "desc": "Audio controls", "res": "audio_controls", "cls": "ActionMenuItemView", "kind": "text", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [70, 112, 225, 144]},
+  {"text": "icon ic_menu_moreoverflow_material", "desc": "More options", "res": "", "cls": "OverflowMenuButton", "kind": "image", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [70, 144, 386, 176]},
+  {"text": "00:00:30", "desc": "", "res": "txtvPosition", "cls": "AppCompatTextView", "kind": "text", "color": "#8A000000", "checked": null, "selected": false, "enabled": true, "bounds": [34, 176, 104, 208]},
+  {"text": "00:10:00", "desc": "", "res": "txtvLength", "cls": "AppCompatTextView", "kind": "text", "color": "#8A000000", "checked": null, "selected": false, "enabled": true, "bounds": [34, 208, 104, 240]},
+  {"text": "progress 25 of 500", "desc": "", "res": "sbPosition", "cls": "AppCompatSeekBar", "kind": "progress", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [34, 240, 396, 272]},
+  {"text": "icon ic_av_play_dark_48dp", "desc": "Pause", "res": "butPlay", "cls": "AppCompatImageButton", "kind": "image", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [52, 272, 287, 304]},
+  {"text": "icon ic_av_fast_rewind_dark_48dp", "desc": "Rewind", "res": "butRev", "cls": "AppCompatImageButton", "kind": "image", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [52, 304, 346, 336]},
+  {"text": "10", "desc": "", "res": "txtvRev", "cls": "AppCompatTextView", "kind": "text", "color": "#8A000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 336, 72, 368]},
+  {"text": "icon ic_playback_speed_dark_48dp", "desc": "Playback Speeds", "res": "butPlaybackSpeed", "cls": "AppCompatImageButton", "kind": "image", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [52, 368, 353, 400]},
+  {"text": "1.00", "desc": "", "res": "txtvPlaybackSpeed", "cls": "AppCompatTextView", "kind": "text", "color": "#8A000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 400, 87, 432]},
+  {"text": "icon ic_av_fast_forward_dark_48dp", "desc": "Fast forward", "res": "butFF", "cls": "AppCompatImageButton", "kind": "image", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [52, 432, 356, 464]},
+  {"text": "30", "desc": "", "res": "txtvFF", "cls": "AppCompatTextView", "kind": "text", "color": "#8A000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 464, 72, 496]},
+  {"text": "icon ic_av_skip_dark_48dp", "desc": "Skip episode", "res": "butSkip", "cls": "AppCompatImageButton", "kind": "image", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [52, 496, 287, 528]},
+  {"text": "Player Podcast", "desc": "", "res": "txtvPodcastTitle", "cls": "AppCompatTextView", "kind": "text", "color": "#8A000000", "checked": null, "selected": false, "enabled": true, "bounds": [34, 528, 149, 560]},
+  {"text": "picture P0", "desc": "Picture", "res": "imgvCover", "cls": "AppCompatImageView", "kind": "image", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [34, 560, 143, 592]},
+  {"text": "E0", "desc": "", "res": "txtvEpisodeTitle", "cls": "AppCompatTextView", "kind": "text", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [34, 592, 54, 624]}
+]}

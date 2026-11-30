@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "purpose": "retain actual accepted original grading image; copy ONLY independent SDK/AVD donor directories",
+  "slug": "collect-form-update-mode-l1",
+  "source_accepted_main": {
+    "image": "efflora-acr-registry-vpc.cn-hangzhou.cr.aliyuncs.com/efflora/tasks@sha256:e5d472439433fe2676c45f011c08d9926a0a975b1f0d173d86e16b09cd0b9b1c",
+    "source_version_id": "65d65a90-3e50-4ac2-b77b-08033e5b6716"
+  },
+  "prior_capture_verifier": {
+    "image": "efflora-acr-registry-vpc.cn-hangzhou.cr.aliyuncs.com/efflora/tasks@sha256:273dd86b423ddb81141dccd0a59b2ad22191245e0ae971b28d8e73ab114b8c34",
+    "preview_id": "f1ac123e-e6b4-40ce-963b-b62f5f5ccb80",
+    "build_work_item_id": "660559fb-452f-4ffb-ae55-a268b2f02862",
+    "env_hash": "72647b709c2619ce71b93110a9508f9c642eb136b2a8a0888df4d62460b95f9f",
+    "submitted_original_zip_sha256": "57d5aa6d9a5c26452fcd6e7db17aa817c04df77f5f37b440337958927f37d4e6",
+    "cloud_nop_package_sha256": "62c733191e6553ca1491aee86187fcb3e22aabd19093eeef7ea4e72638b3f1a4",
+    "actual_status_source": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/groups/feature_contracts/runtime-diagnostics/collect-form-update-mode/r2-capture/status.json",
+    "effective_package_native_binding_required": true
+  },
+  "before_sha": "62395dd380091d22eb9d64b88ac4b17d695f73d9",
+  "development_git_head": "62395dd380091d22eb9d64b88ac4b17d695f73d9",
+  "raw_commit": null,
+  "source_startup_environment_unchanged": true,
+  "new_sdk_download_performed": false,
+  "new_runtime_starter_sha256": "0818b4336610379213f9d351b39c6c06512a25733e9953d5ec913fb6a9e9bf91",
+  "normal_scored_use_requires_frozen_references_and_valid_controls": true,
+  "source_accepted_grading": {
+    "image": "efflora-acr-registry-vpc.cn-hangzhou.cr.aliyuncs.com/efflora/tasks@sha256:febf35db0c5dae52bc8b802fc98bca9632eff62737bc71265c9556ea726ba992",
+    "component": "verify",
+    "source_version_id": "65d65a90-3e50-4ac2-b77b-08033e5b6716",
+    "source_version_record": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/lanes/collect-form-update-mode-l1/source-version.json"
+  },
+  "sdk_cache_only_source": {
+    "image": "efflora-acr-registry-vpc.cn-hangzhou.cr.aliyuncs.com/efflora/tasks@sha256:273dd86b423ddb81141dccd0a59b2ad22191245e0ae971b28d8e73ab114b8c34",
+    "preview_id": "f1ac123e-e6b4-40ce-963b-b62f5f5ccb80",
+    "build_work_item_id": "660559fb-452f-4ffb-ae55-a268b2f02862",
+    "env_hash": "72647b709c2619ce71b93110a9508f9c642eb136b2a8a0888df4d62460b95f9f",
+    "submitted_original_zip_sha256": "57d5aa6d9a5c26452fcd6e7db17aa817c04df77f5f37b440337958927f37d4e6",
+    "cloud_nop_package_sha256": "62c733191e6553ca1491aee86187fcb3e22aabd19093eeef7ea4e72638b3f1a4",
+    "actual_status_source": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/groups/feature_contracts/runtime-diagnostics/collect-form-update-mode/r2-capture/status.json",
+    "effective_package_native_binding_required": true
+  },
+  "cache_protocol": "private_opt_gradle_snapshot",
+  "previous_failed_facility_revision": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/lanes/collect-form-update-mode-l1/facility-r2",
+  "other_task_main_or_private_cache_inherited": false,
+  "previous_failed_fixture_capture": {
+    "preview_id": "ccc86ec4-e424-47c5-b32f-236d50ef0e99",
+    "source_revision": "facility-r3",
+    "timeout_XML_sha256": "f9649f50c0486f2045a237948d01a9bbe591e0a0866aa79cad4f3e6bfcbd52e1",
+    "timeout_XML_local_provisional": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/groups/feature_contracts/runtime-diagnostics/collect-form-update-mode/facility-r3-capture/provisional-state/timeout-collect-main-menu.xml",
+    "fix": "Launch actual exported SplashScreenActivity instead of package-random monkey launcher that selected LeakCanary."
+  },
+  "associated_collect_own_grading_base_preserved": true
+}

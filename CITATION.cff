@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: >-
+  If you use this benchmark, please cite it using the following metadata.
+title: 'Efflora Android Bench: Benchmarking Coding Agents on Real-World Android App Development'
+authors:
+  - name: Efflora
+type: software
+repository-code: 'https://github.com/Equality-Machine/efflora-android-bench'
+abstract: >-
+  An open-source benchmark for evaluating AI coding agents on end-to-end
+  Android app development. Tasks are built from real open-source Android
+  projects pinned to specific commits, cover feature implementation and
+  framework migration, and are verified by building the app and running
+  hidden JVM, Robolectric and emulator tests with screenshot comparison.
+  All tasks use the Harbor task format.
+keywords:
+  - android
+  - kotlin
+  - jetpack-compose
+  - benchmark
+  - coding-agent
+  - llm-evaluation
+license: Apache-2.0

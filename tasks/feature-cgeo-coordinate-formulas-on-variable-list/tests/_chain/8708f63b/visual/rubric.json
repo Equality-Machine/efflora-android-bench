@@ -1,0 +1,39 @@
+{
+  "allowed": [
+    "Optional integration of the new plain-Java formula classes into the UI is not graded: added formula controls, related layout changes and added actions are permitted.",
+    "One-pixel/anti-aliasing differences; elapsed device-status indicators."
+  ],
+  "required": [
+    "「everything else the app already does.」: preserve the existing numeric coordinate-navigation workflow, the fixed coordinate values and existing controls."
+  ],
+  "screens": {
+    "target_chooser": {
+      "steps": [
+        "Install the app and grant its existing storage/location permissions.",
+        "Open the existing public geo:48.201,9.117 navigation intent."
+      ],
+      "required": [
+        "「everything else the app already does.」: preserve the existing numeric coordinate-navigation workflow, the fixed coordinate values and existing controls."
+      ]
+    },
+    "cache_details": {
+      "steps": [
+        "Open the geo-coordinate target chooser.",
+        "Choose its existing <New cache> entry to create the fixed local target and display its details."
+      ],
+      "required": [
+        "「everything else the app already does.」: preserve the existing numeric coordinate-navigation workflow, the fixed coordinate values and existing controls."
+      ]
+    },
+    "cache_details_options": {
+      "steps": [
+        "Create the same local target from the public coordinate input.",
+        "Open the existing details overflow menu."
+      ],
+      "required": [
+        "「everything else the app already does.」: preserve the existing numeric coordinate-navigation workflow, the fixed coordinate values and existing controls."
+      ]
+    }
+  },
+  "pixel_checks": []
+}

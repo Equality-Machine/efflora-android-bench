@@ -1,0 +1,19 @@
+{"version": 1, "width": 720, "height": 1280, "nodes": [
+  {"text": "Please insert your passcode", "desc": "", "res": "header", "cls": "AppCompatTextView", "kind": "text", "color": "#FF000000", "checked": null, "selected": false, "enabled": true, "bounds": [34, 16, 253, 48]},
+  {"text": "", "desc": "", "res": "passCodeEditText", "cls": "AppCompatEditText", "kind": "field", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [34, 48, 74, 80]},
+  {"text": "", "desc": "", "res": "passCodeEditText", "cls": "AppCompatEditText", "kind": "field", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [34, 80, 74, 112]},
+  {"text": "", "desc": "", "res": "passCodeEditText", "cls": "AppCompatEditText", "kind": "field", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [34, 112, 74, 144]},
+  {"text": "", "desc": "", "res": "passCodeEditText", "cls": "AppCompatEditText", "kind": "field", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [34, 144, 74, 176]},
+  {"text": "1", "desc": "", "res": "key1", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 176, 62, 208]},
+  {"text": "2", "desc": "", "res": "key2", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 208, 62, 240]},
+  {"text": "3", "desc": "", "res": "key3", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 240, 62, 272]},
+  {"text": "4", "desc": "", "res": "key4", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 272, 62, 304]},
+  {"text": "5", "desc": "", "res": "key5", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 304, 62, 336]},
+  {"text": "6", "desc": "", "res": "key6", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 336, 62, 368]},
+  {"text": "7", "desc": "", "res": "key7", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 368, 62, 400]},
+  {"text": "8", "desc": "", "res": "key8", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 400, 62, 432]},
+  {"text": "9", "desc": "", "res": "key9", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 432, 62, 464]},
+  {"text": "0", "desc": "", "res": "key0", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 464, 62, 496]},
+  {"text": "icon numberkeyboard_ic_backspace", "desc": "Backspace button", "res": "backspaceBtn", "cls": "AppCompatImageView", "kind": "image", "color": "#FF555555", "checked": null, "selected": false, "enabled": true, "bounds": [34, 496, 346, 528]},
+  {"text": "ownCloud", "desc": "", "res": "", "cls": "AppCompatTextView", "kind": "text", "color": "#FFFFFFFF", "checked": null, "selected": false, "enabled": true, "bounds": [52, 528, 129, 560]}
+]}

@@ -1,0 +1,1706 @@
+{
+ "baseline": "54485ac007e95aa2723fb7e2d02498a0f2d3101f",
+ "tree": "84e700106726006a6ad560481abe7228bd5ecc09",
+ "raw_commit": "tree 84e700106726006a6ad560481abe7228bd5ecc09\nauthor Android Bench <android-bench@efflora.invalid> 946684800 +0000\ncommitter Android Bench <android-bench@efflora.invalid> 946684800 +0000\n\nstart\n",
+ "sanitized_baseline": "9186468513d0a9d5edf913db30e0987f5bf4e544",
+ "public_test_file_count": 282,
+ "test_dirs": [
+  "AnkiDroid/src/test",
+  "api/src/test",
+  "lint-rules/src/test"
+ ],
+ "files": [
+  {
+   "path": "AnkiDroid/src/test/AndroidManifest.xml",
+   "mode": "100644",
+   "oid": "93d63a7ae54734340b35cbff249fb8f90829360e",
+   "sha256": "ca89f2fe776565ec9bbfab73bd322b45a18bf66e5529754bc80ccdc5e3f24a94"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/AbstractFlashcardViewerCommandTest.kt",
+   "mode": "100644",
+   "oid": "3f0679ef1f31740880215ecd5c4df055b02e3a0e",
+   "sha256": "fad849385a81100c5633650f70e99c3eba22d4426e5bb495e96e7a73362a2493"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/AbstractFlashcardViewerKeyboardInputTest.kt",
+   "mode": "100644",
+   "oid": "43068aa802dbae4ecfa7ee70605a983c6b47e524",
+   "sha256": "b922750ceaca8507f4564aeed54a05e077a581ea3904ba624364fff13b8767f3"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/AbstractFlashcardViewerSoundRenderTest.kt",
+   "mode": "100644",
+   "oid": "562433e86817785a733d9318b88f8b3d8316294b",
+   "sha256": "cb76e0dfd10ce2b2d3910e5a92fa78a1a8b320e803912b55a9800ee050b18e7c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/AbstractFlashcardViewerTest.kt",
+   "mode": "100644",
+   "oid": "a127e0145f2d3da5b6fd62d8c1de20c3edad7775",
+   "sha256": "dd242a6bd89ee46afa492511da365b63261a03e6ba1eabf0e23e6966d04af52b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/ActivityStartupMetaTest.kt",
+   "mode": "100644",
+   "oid": "704f410d9b9d6637ca67bc91a53460fd0c5d19aa",
+   "sha256": "1f0d032e4e55cc5fda853d5d774629aaf9bd816ad35e81badcf5e74c05b253ec"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/ActivityStartupUnderBackupTest.kt",
+   "mode": "100644",
+   "oid": "63f2a8001c33a2272a135b8416885321affa701e",
+   "sha256": "7cbab38ee36bb1b257f38dcd5db0f25e8dcdf5ed5ef3afa96e5df7f4213c20a2"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/AnalyticsTest.kt",
+   "mode": "100644",
+   "oid": "617a2249338daa79161fbb20d738e128bb0b8ba9",
+   "sha256": "0004fbb011f148e74477b2b8cd8d04e1cf7e23b04dcc0c0f7fc6f2e1435d1e3d"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/AnkiDroidAppTest.kt",
+   "mode": "100644",
+   "oid": "59720524c5dc888872f8b8a025ec745c0de7e1f3",
+   "sha256": "4e74c7bd506602bf79c73a075c088b99902aa2d792b34349eae139a9d0cce234"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/AnkiDroidJsAPITest.kt",
+   "mode": "100644",
+   "oid": "e4ab8cc5ff5b7f2310fc47df56f26c0872a4a462",
+   "sha256": "244c4ce115795c08470cc7e955ac5122e6c85822597b4650b61862709f45980f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/BackupManagerIntegrationTest.kt",
+   "mode": "100644",
+   "oid": "74b867de3d950d61351f3643741564d0a859c25a",
+   "sha256": "9c374d8106357a4954cefe5f2962d70ef925457a458169689b2e929f593d72b3"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/BackupManagerSimpleTest.kt",
+   "mode": "100644",
+   "oid": "7174f430585146fc14ba015e5e010f6452e65910",
+   "sha256": "8ee8f7a766e57c7c6a08513e58e15f478cd69ebe6579aaca8eb7ab94fc8f21db"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/BackupManagerTest.kt",
+   "mode": "100644",
+   "oid": "1379cc0f946edbd2c6b52385069c38eaf51c86c5",
+   "sha256": "8ef5c48c461be710aaafee42d2123c9c51f22cfb7c1555a02d1d82d22c4e8b5c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/CardBrowserCardCollectionTest.kt",
+   "mode": "100644",
+   "oid": "b588ce4031f33198af8827133198e04c23f61197",
+   "sha256": "96df5d4eab6110588ed9119b5e1f6c2503e63c068cdd839e89b34f591f73a6df"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/CardBrowserNonAndroidTest.kt",
+   "mode": "100644",
+   "oid": "e5a6b6afc8392a34836d16e4c3c28a6fadae1915",
+   "sha256": "e44613baf196fda6050ec99801ee6d5c21887c00f79b0ed6cc914cd93fd5d72f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/CardBrowserTest.kt",
+   "mode": "100644",
+   "oid": "656c554004fbfb13221da2bf303d9187b85faaaa",
+   "sha256": "2f9f230a1f5d0f96120a95a9089b407872428dda8ec904087fb3d5208cf7af84"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/CardInfoModelTest.kt",
+   "mode": "100644",
+   "oid": "97f095bae9ebb3469ac75a724e2361027c39cba0",
+   "sha256": "eac8e1f88e900029e5605cfe825316d6e8231224aa4bf2e0323ef49e0e3ade01"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/CardTemplateEditorTest.kt",
+   "mode": "100644",
+   "oid": "fda83c759de1a5cdab18578d31c2e579219ba820",
+   "sha256": "fba85b41fc2175b7250625a2ed6741ee6b59b709dfded0c846a4cbe28024b935"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/CardTemplatePreviewerTest.kt",
+   "mode": "100644",
+   "oid": "8ad6a9a4d3335631730d503062725c6177e1c3dc",
+   "sha256": "9f213b7a103acc1f44dadb255de9e001f9715cd28b63386900665d76c32cd1d9"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/DeckOptionsTest.kt",
+   "mode": "100644",
+   "oid": "d42033887dada4bc8c2c12e583a21da71066df9c",
+   "sha256": "57a110cc06e137e659ff6de632a9dcfcd01bdd94b8ba00dadd47da803dbc3cf3"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/DeckPickerCheckDatabaseListenerTest.kt",
+   "mode": "100644",
+   "oid": "862eef895845381dc8d47daf5ca728879d5065de",
+   "sha256": "32c22fd7f75ad30cdef91a383c0cae3150da60ce9a781c55401ed40f486c43bc"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/DeckPickerImportTest.java",
+   "mode": "100644",
+   "oid": "c24b2a78b10adc9307c9d978eeaee6e72be1fc30",
+   "sha256": "4d0a85470cce11b6601eb8afa3e18f17123bcf72375946a3c527b2157d69d9d5"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/DeckPickerTest.java",
+   "mode": "100644",
+   "oid": "91e76d89e33f8ca406af68599fcdfce648e93b60",
+   "sha256": "f711334f128934c89808060e51de9c4560f95dc42688a08620e3aee69e115e96"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/HandlerUtilsTest.kt",
+   "mode": "100644",
+   "oid": "caa52ab43f07a14a2073e49cad24ee8ceee2bc9b",
+   "sha256": "25ce9f8f56f2454646feba9a02a8bdf4557295e2f32687062a0660d55e2945c6"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/InfoTestNoOnCreate.java",
+   "mode": "100644",
+   "oid": "f5ce248160ab568c9fd0c5e6c0ec16074da65e4b",
+   "sha256": "87254a33c4882ece72cbd9855309db6ee693984356dc73f060f2a129be28a1f5"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/InitialActivityTest.kt",
+   "mode": "100644",
+   "oid": "d0cfd7bd51b2d8ea0dbe3f3b605857e6587b535d",
+   "sha256": "c52f4242cef2b19e1df6c5a5a5e6d1500b4fd509ea52d330517ee43ec0c09b86"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/InitialActivityWithConflictTest.kt",
+   "mode": "100644",
+   "oid": "80507fa292c800fc68544b9509c71d81cdf8180f",
+   "sha256": "702a5e98eeee8b364735ef3c37eb3ff72aae93562e289209e33f4afe037be482"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/IntentHandlerTest.kt",
+   "mode": "100644",
+   "oid": "820ecc762a8c1a89050aca72954b6254e1549467",
+   "sha256": "bdb562b114b10094ae26185c3dfc654771cffbd3c10d1a2ee4bc2701f82e6f87"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/LocaleLinting.kt",
+   "mode": "100644",
+   "oid": "ba00eced66510772ef2afaf6e9f3e4d19a34ffa6",
+   "sha256": "f39829f8443133f2ed7458cda719db56127db8c2b692a222900173aa62081e68"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/ModelFieldEditorTest.kt",
+   "mode": "100644",
+   "oid": "6df17fbe47a05f6ec7799d5c7e9520ac07c15845",
+   "sha256": "6734e74ec8b381fe5cddb4a5b16f4a922475d98daa0635168ffc67bc8ee9f289"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/MyAccountTest.kt",
+   "mode": "100644",
+   "oid": "cf1bcc77ca93e3b5e5cb3f155fac958fde1c93d5",
+   "sha256": "56b4d4116307d458a1dd5758ee0506e132f38a9b38c99e01d16be86fc4fbf8db"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/NoteEditorTest.kt",
+   "mode": "100644",
+   "oid": "e23248a8ac7193b2ef1ca2b43fc06bf6c0c29585",
+   "sha256": "b16b6af0a80da0f0a4404ebf8dcef92611a643e7c15e2c323cbc3385e63ffc0a"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/OnboardingFlagTest.kt",
+   "mode": "100644",
+   "oid": "6c7ba46bdfbd16a4d863668da96347fe7fed8dee",
+   "sha256": "2f3fad96915008de3700edf7480da2d569fa3d92076fb406240472b2af3a797a"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/OnboardingUtilsTest.kt",
+   "mode": "100644",
+   "oid": "f713b429eb151253419ca2faeee01f4a14cafa4c",
+   "sha256": "551e78366f885857f8c61a3409839cf35be78070388caada54ba60620bcbedd3"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/PreferencesTest.kt",
+   "mode": "100644",
+   "oid": "f082ace91d3b7f1bd757c3d929750cf3f30cfa61",
+   "sha256": "3a3d7c89bb076f0f10ccbcf37f5016d449dd26dac2cea3b7b3f4f7ee9d3d8472"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/PreviewerTest.kt",
+   "mode": "100644",
+   "oid": "d45c94ca21f8f1aa2b90d84efcac595ffd8f3582",
+   "sha256": "c00267793d6fff8bdd64eef6503d8561a674ff869e3af57f4267869ff32b84f4"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/ProductionCrashReportingTreeTest.java",
+   "mode": "100644",
+   "oid": "c7dba30e6d59f462cfae353c194685a109f39825",
+   "sha256": "e8f7facfb57495b44afe7faacc010eba5d17428260c4a491eb1fc9eb8f058728"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/ReadTextTest.kt",
+   "mode": "100644",
+   "oid": "7f1c2b49f5697b464c9579fba0f954e80d9abd80",
+   "sha256": "0aaf77e8aa014a0d07e17a38079fe1d3325aafda4871e27a8a853b0235505799"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/ReviewerKeyboardInputTest.kt",
+   "mode": "100644",
+   "oid": "322337121e3257e9bf4a7059e1fd96026fbe0bf3",
+   "sha256": "7d700a6a5e4c10fd42e5d9760f8c3ac64bd7b90d8044e925020f60ee3387c542"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/ReviewerNoParamTest.kt",
+   "mode": "100644",
+   "oid": "15bdaa3a8954a06b265f04b978b9cb5837c4336e",
+   "sha256": "43813de64e9ab7ebf03ff1fd608f84936b02e8210a3c05b14b159c96bbc818f3"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/ReviewerTest.kt",
+   "mode": "100644",
+   "oid": "acfd67ca78bcfa0c407a1da29b0c05b1f35de16e",
+   "sha256": "75d28cde6eb7b817f94f1742c6d879d6be2a68a6aa317ce4edf6f42060a206d0"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/RobolectricTest.kt",
+   "mode": "100644",
+   "oid": "174d0e442c7d1064befbdf681e9bc9950bd5f9b2",
+   "sha256": "2c20266879cde7935aef2d0019a48eb9575e94bcc4ac1aaefe46239b31745c12"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/RobolectricTestAnnotationTest.kt",
+   "mode": "100644",
+   "oid": "cd875e3070c77da321725248152ea61f37cb0200",
+   "sha256": "aaa7004fb71ac2772d661ab6728904e060dc034b8cab0ee2c5b655b4914905a0"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/RunInBackground.kt",
+   "mode": "100644",
+   "oid": "7678f4b792273f5fff68453338ff2f0fb18e0a29",
+   "sha256": "4df25fc61ef7f01598e1ed640e2d1a860ba96a8795f3827acd4f2129069b9635"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/StudyOptionsFragmentTest.kt",
+   "mode": "100644",
+   "oid": "0ff7086f9b753e01eaea1149d57fd9ae5fb5d809",
+   "sha256": "817cca450641fdd50eba8823a05c45ea03c97048105ad3cf945a82d802d81553"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/TemporaryModelTest.kt",
+   "mode": "100644",
+   "oid": "53967f952f2483f3ab35c46f37e057018ed7dbe2",
+   "sha256": "3b2b093eab89da2be0d39aad9047e48700ed6b7f7b97340cb66a834ffffdff86"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/TestCardTemplatePreviewer.kt",
+   "mode": "100644",
+   "oid": "77c75ec81f185c8b280942a5477fe5e17d3216e0",
+   "sha256": "694a854132e99442a651db813e41058d5d972210dfae243cd6fe7c2d8236843e"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/TestUtils.kt",
+   "mode": "100644",
+   "oid": "20e8209c23b07caab5667ff74424f066ab9c2e36",
+   "sha256": "c1fbe066a98e34aa42922b0100220fc4fcfca3eb85f2375d9c9fba767c1adc87"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/WhiteboardDefaultForegroundColorTest.kt",
+   "mode": "100644",
+   "oid": "bf5715c86ed2e9f473a8cd9f6063b256e79b0dfa",
+   "sha256": "decfb21f42c31acb511611034c6c43798914556ba595035c516bbcf91ce1a62c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/analytics/AnalyticsConstantsTest.kt",
+   "mode": "100644",
+   "oid": "f3d8122439b5a9ec0b958f456cd9a54a863561ef",
+   "sha256": "4b27a96baa2c9438d125bf2f67e46e6999e1038279225aa3715c84eb85cbd934"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/CardAppearanceTest.kt",
+   "mode": "100644",
+   "oid": "0900a3e6f8d661df4c172479b7e5a6ceac9f25f8",
+   "sha256": "d8402c7c490f2c74e11a3bc733414deaa630055e51b00a0685a957e609d19d47"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/CardTemplateTest.kt",
+   "mode": "100644",
+   "oid": "b9ac081a9fef1f77652aefedfd31ea03e90a40d4",
+   "sha256": "0bc014c01277e64b670cfa22fdb36bd4c0dd162d72f8c6fe3f9d7434cb459fba"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/GestureProcessorTest.kt",
+   "mode": "100644",
+   "oid": "e849458cedf6b3cf117c477890cd75ec12f82c3b",
+   "sha256": "b7d26c752f384bacb49a629a2a7104d0ac23af98d8af75bde9939d28972b9680"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/MissingImageHandlerTest.kt",
+   "mode": "100644",
+   "oid": "ad2bc24f9fb1ef588c65b9248892f769536861c4",
+   "sha256": "2525e8496ed5b33866c9890fc5e3bf19b5c36c0fe1513b5cc4f5ba7dc5f96dae"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/OnRenderProcessGoneDelegateTest.kt",
+   "mode": "100644",
+   "oid": "16438df9226a4cf037901beb857aa215256b3f39",
+   "sha256": "4fb3c660eb1c03095ae1df01e24a7fc5f529abb0ff324dc0cd2cd7038478542d"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/TypeAnswerTest.kt",
+   "mode": "100644",
+   "oid": "0cfea110c61ff2fc8b1445715a5236ae7fa24fe4",
+   "sha256": "933c4f794c42ddc1d2344719f095e92ce32069fa470a5c25bc8e609aed319dad"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/cardviewer/ViewerCommandTest.kt",
+   "mode": "100644",
+   "oid": "57fd2bb9f1de69f5ace1e65de181f73e2626e1cd",
+   "sha256": "f57218197abec17f88d79740f2db77f86fd2cf05df8ff757ca5339804fc2ba0a"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/CreateDeckDialogTest.kt",
+   "mode": "100644",
+   "oid": "e5799ae834020e118049b39595289df10afc1eb2",
+   "sha256": "a8adb6040c01826dc280e7220f3401e63fb32c0df1cd0818096c970f3c66892e"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/CustomStudyDialogTest.kt",
+   "mode": "100644",
+   "oid": "b19f93cec5461ef20c19df8504060f3493784e55",
+   "sha256": "41c4e482347e6fef9dc504d9e1d032b32c9d30416205df05793bac41b560c1d4"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/DeckPickerContextMenuAndroidTest.kt",
+   "mode": "100644",
+   "oid": "8d2362508890fc71e60ae95f8a760095ed1eec14",
+   "sha256": "2c871eefc09f7ee5756b8332422a98727621529fbfcce5924f148cb904cdc2f9"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/DeckPickerContextMenuTest.kt",
+   "mode": "100644",
+   "oid": "de49f8041e0175d5014c3a612343fcdd0b1c5b43",
+   "sha256": "ab9b61291e1c6550d3c5dc9f356ce1d990aecc7a1a88af76861ef9b0732c2c4b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/DeckSelectionDialogTest.kt",
+   "mode": "100644",
+   "oid": "69ff21e9be4a7d715fb5e4e7f20ce947b55b7b56",
+   "sha256": "b7b02c486dc446839ea49963fc77c4525c6e7f1632ff96312d73681e61627d1b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/RecursivePictureMenuAndroidTest.kt",
+   "mode": "100644",
+   "oid": "4d3b205f3a4456030030b2b533323640b7a74b61",
+   "sha256": "5954fc314fbf35a232366ef42b589328f95b620cbbca1ae05cae21e1bd356a92"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/RecursivePictureMenuTest.kt",
+   "mode": "100644",
+   "oid": "64eba0491f222a5171b89a5c07c5a9b2adc03dcd",
+   "sha256": "0e56d42c1b72077889e02c725bd4963089d63c49755e146ac3567f469cbde8a8"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/RecursivePictureMenuUtilTest.kt",
+   "mode": "100644",
+   "oid": "7845d9f8e154ed9f65e0a0d19cef6a4dd5a363bf",
+   "sha256": "69002f89c128e9bdbe805b60244cf295d61457724264f3bb9e76105ecc475d97"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/tags/TagsDialogTest.kt",
+   "mode": "100644",
+   "oid": "83806bd27019dfe7f27bbc360bffc7ac8c871fba",
+   "sha256": "2011e80740440ed7009289910e7bb4af7aa9587252b10437775fe713e686a497"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/tags/TagsListTest.kt",
+   "mode": "100644",
+   "oid": "273bcd53365df7603fc0bdc5bf84a041a56a8b26",
+   "sha256": "e65b78dcdd279158a7d5839f7a451855d606520f785e40d613f8a2e5ccfb01d9"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/utils/FragmentTestActivity.kt",
+   "mode": "100644",
+   "oid": "71802c20f7f390b1f3d077100953e30ca02b7851",
+   "sha256": "65cca1101bb1ae9a7d75ef097574ff5ee08e8e573842b86efb79e2f8a715b7a4"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/utils/HelpDialogTest.kt",
+   "mode": "100644",
+   "oid": "5ffb60ec7a7cedf8ad271ada2d22bae60e569eb3",
+   "sha256": "b8c692bf0609495a9e1557a45bb23fb311e78257b014b63f615d37a38add10af"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/dialogs/utils/RecursivePictureMenuUtil.kt",
+   "mode": "100644",
+   "oid": "e774a057726cfdca8e8671c8ee171d5bff9ce53c",
+   "sha256": "234477f78277cee9647d6ea3d7105a2866955d8db299d3977c8a7c94a85b42d5"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/exception/RetryableExceptionTest.kt",
+   "mode": "100644",
+   "oid": "6f066205c0dfc752bf7300752be8e767951cc000",
+   "sha256": "4f5ae9ac3e63b4981276cfec28f15690e898d16cefa5b3e9a6b0178e04d053d9"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/importer/CsvMappingTest.kt",
+   "mode": "100644",
+   "oid": "af2f6f25888e702d949908a89a8997609d81c04e",
+   "sha256": "bd3d361105920abf72ae8a81dd1e5c65d59e7f512fe3ce75c93b83ce607a6f40"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/jsaddons/AddonModelTest.kt",
+   "mode": "100644",
+   "oid": "c250dbb356053ff8953f700220cc21457f70c4b7",
+   "sha256": "2f84299121fb927ddab216d84a7e6355ade4b62b5972f1d8c5ae542b679c7566"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/jsaddons/NpmUtilsTest.kt",
+   "mode": "100644",
+   "oid": "ac8bb2a3c2857364ab483d0df5dad67e9f56265a",
+   "sha256": "b43d975da1fd37ff0ae4a092b01463a29919e88806dbb3d25bddd3d14a408e21"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/jsaddons/TgzPackageExtractTest.kt",
+   "mode": "100644",
+   "oid": "690f832965e0855c9a63e7b9da5133ec8ef60cbb",
+   "sha256": "1f23916076d347df592f4394e490b039e754ceb4f3ecad27b1da8281e4928cd3"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/model/DirectoryTest.kt",
+   "mode": "100644",
+   "oid": "bd517e5a5ba00b652783ee426b6b4a384a541c85",
+   "sha256": "e5afcbbee8a8e8ccc7aef56e707b878666d0d7027d263cd59d5843da0ec1e471"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/model/DiskFileTest.kt",
+   "mode": "100644",
+   "oid": "6711edcd3195a4efcdfcf3ae953c64b091e78ee9",
+   "sha256": "3e0bec537f9914428aadc550642bcaf36c47a4bfe7a4faf42fcdfb466b0a02c8"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/model/RelativeFilePathTest.kt",
+   "mode": "100644",
+   "oid": "039b764ca00757394fec7b63faef6eb7e0f34867",
+   "sha256": "7bdb271af0f587a7649441a6c2949af55736f5511496e12e5920b94119f7c915"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/multimediacard/AudioPlayerTest.kt",
+   "mode": "100644",
+   "oid": "05d0e9f32272b57b850c7017bbf99eca0ed47191",
+   "sha256": "e233cb546193386265b4ec9bcf3eb1d52754dbbeee10bdcee47e9cee68e92c90"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/multimediacard/AudioRecorderAndroidTest.kt",
+   "mode": "100644",
+   "oid": "791f1e2b0063d8d86189e6e0de3efe47c7d952b2",
+   "sha256": "0060ee6fa90e63838131d5d1bea7291b7937b5bdcad29259dd0ade777e801622"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/multimediacard/AudioRecorderTest.kt",
+   "mode": "100644",
+   "oid": "b04a8eaf8158def124094f401e8c03608586af6c",
+   "sha256": "67b60ee263c2ae0fccaa0a1d7cf000082cf6e8b03dfc1db0be8b4a90e6c1adf8"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/multimediacard/activity/MultimediaEditFieldActivityTestBase.kt",
+   "mode": "100644",
+   "oid": "6b3b1959397fdacaef45f66a37cf805333658894",
+   "sha256": "6d882924597d061043e7dc83c6e0c696abbcfe778f74969838d10cc5f2c3290b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/multimediacard/beolingus/parsing/BeolingusParserTest.kt",
+   "mode": "100644",
+   "oid": "ac1e03e42209c47f6479c0aece909baed0f73a14",
+   "sha256": "eb4f7babbb7f520c981a3b608fca8544c35962df0ed35e17532a2719fa37d474"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/multimediacard/fields/BasicImageFieldControllerTest.kt",
+   "mode": "100644",
+   "oid": "a5f7549db08f6c875583c9b4f9bf51a19d460267",
+   "sha256": "9f019752530abb4abb959455518e1ee100de3975d9e1458ba8c0b7b2eecb6274"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/multimediacard/fields/BasicMediaClipFieldControllerComplexTest.kt",
+   "mode": "100644",
+   "oid": "386279b88decf3089a27c3e81053e8e1fe966df4",
+   "sha256": "676f0b6dbfe798f272647ff4a740cbc0a9a5f1712871f0d4ac148646a4067d53"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/multimediacard/fields/BasicMediaClipFieldControllerTest.java",
+   "mode": "100644",
+   "oid": "6c969a8c8dbd0c50bab47fdaaf41be1356dbf6e1",
+   "sha256": "898dc88befb6472851a48102c5840ff292ba43e0e9e1d6c97ffb5eac3eb12e73"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/multimediacard/fields/ImageFieldTest.kt",
+   "mode": "100644",
+   "oid": "111175f4dd00d04cdb16adabe41f50a0188a6e6c",
+   "sha256": "8e88659fd47b24566164cf7f74730049fb5b601a7cf98315aa2c3f66f565befc"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/ActionButtonStatusTest.kt",
+   "mode": "100644",
+   "oid": "0a0ed52151e2e1e7228706a5cb6e6c9f35714d57",
+   "sha256": "ad0ed056518e864233b21d5bb4a927775fcb24a8ac919f64932cd8f3ce85f447"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/AnswerButtonsTest.kt",
+   "mode": "100644",
+   "oid": "ad6835dc304b8daa13bd8ed94822a59769d53e3b",
+   "sha256": "43a96fab7351aad6f472a9bd176c60d40170d75eb906c36d03f0b1f0ee89c1c8"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/AnswerTimerTest.kt",
+   "mode": "100644",
+   "oid": "ac6ea32310c9a89079e7f7a383ec24320ef28a65",
+   "sha256": "96add0cc93d1fea8990f92a32243f32584c2a7f8095f3a5ee39af400e8792195"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/AutomaticAnswerActionTest.kt",
+   "mode": "100644",
+   "oid": "bbf300dcfc23b737a51c7afb76e3d48c966c7c40",
+   "sha256": "58ae2b3986e80b225b0e7a1549dbef01f997dbc700764662131bb596b766cacf"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/AutomaticAnswerAndroidTest.kt",
+   "mode": "100644",
+   "oid": "12d270906dea34b7af44246ddc5cc3d2d89be034",
+   "sha256": "4475c0e270dbc38396686774e5670cce17a836fdb7f1af5518ffb0b6276d7ead"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/AutomaticAnswerTest.kt",
+   "mode": "100644",
+   "oid": "5619a0ad88c6f390293bd8f9f4242363c9f43dc5",
+   "sha256": "7f5b1cb3e1bbc38d3dfed5610f959c7d62d93bcacb708fabed11d1d07096f11f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/BindingAndroidTest.kt",
+   "mode": "100644",
+   "oid": "62dc9feffe9552075db92d0eb16faeaa89136c2b",
+   "sha256": "6b6116d44463bb2d2920a5bb9befc13511cda2fd78ef914c83570d56f03e4dda"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/BindingTest.kt",
+   "mode": "100644",
+   "oid": "2c0bcbd2c83bd63822991b193bfabc650683cf1c",
+   "sha256": "b0283b71d7cec2eabbd59e8e76c2c3f333b7995160f2d5c0df39a2da87210024"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/GestureMapperTest.kt",
+   "mode": "100644",
+   "oid": "5cdb76f2bfff641be27d32e233ca57d680137b4f",
+   "sha256": "fe7b33353ea274fa6ea32229a8453b74ee79c7f5166290af574ae4682f887a43"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/KeyboardShortcutIntegrationTest.kt",
+   "mode": "100644",
+   "oid": "22f1d59267b54050be365e146b6a3058f2d90d6e",
+   "sha256": "0c36e028644f09f7cd792029459796d745c8aa171861e6b76e593a74099e7867"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/MappableBindingTest.kt",
+   "mode": "100644",
+   "oid": "50835643477ac2fcb494c79d8f3cf1c0a2bf857f",
+   "sha256": "cbb1c41fcd4505d4b173cf5c2a516b1713e5006a6ca0d0d58eac18eca51e76f2"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/reviewer/PeripheralKeymapTest.kt",
+   "mode": "100644",
+   "oid": "c130e27dbacf0fec56ed0ae305b54f091adab8ba",
+   "sha256": "6fc9f6fd7e4ff035b12a0c7f8b1bcb3735ebb6cc2b2ee230c720aa2ee466ce7a"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/ScopedStorageServiceTest.kt",
+   "mode": "100644",
+   "oid": "25ccb00915fc1f2d51af18d1e00ad79ef35c6ff5",
+   "sha256": "a2a286cc231aa7eb57e71a6ed74ddfb7997ef8a21f782677dcbb1a56a398fa2c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/DeleteEmptyDirectoryTest.kt",
+   "mode": "100644",
+   "oid": "6079b16977715cc57294114f8258ba27970a8318",
+   "sha256": "8764c55087e0049695a00088e5dcd35c146f9e66e2f7569b0ed8506cecae7eaa"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MigrateEssentialFilesIntegrationTest.kt",
+   "mode": "100644",
+   "oid": "6857df0768e8f7f1ab257751264935a8a26ccf3a",
+   "sha256": "94743a382a5f2a494ea6ffcddeea84c86a5c37d2e122212bab0c0c575f8db848"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MigrateEssentialFilesTest.kt",
+   "mode": "100644",
+   "oid": "94a7aa2626346358e9dbb6b923692e9659224620",
+   "sha256": "2179e6b9697a284d4554a84007ca6a5d857c9ec910d02458a156af989c71b455"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MigrateUserDataJvmTest.kt",
+   "mode": "100644",
+   "oid": "584103a2aec299710c3d5657eca61f4d6ef554c5",
+   "sha256": "ba1645c5540954bfd4fee8660a144d472dae9089c899814a1f6d47e1a492e287"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MockExecutor.kt",
+   "mode": "100644",
+   "oid": "bb81ec4a6dd3879c2722e267136a9d8a5a138c70",
+   "sha256": "a70c3d93329761901b79853c5dc23fba8b296ebb0b9fa75ff82d802a3b675898"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MockMigrationContext.kt",
+   "mode": "100644",
+   "oid": "59810ae709f07577ffd68845bb605339efd88892",
+   "sha256": "936ee92a72b0d84df8b184ac11e0bba77ebf9e5eff3f9588a0f66e592eac045c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MockMigrationContextTest.kt",
+   "mode": "100644",
+   "oid": "f56097b2c1428518257c46788bc2d0ae5c1cbc1f",
+   "sha256": "333ca6cdf1a5bbc0c540e81767078f5405a03f846f51b0e20bcd78b81ec89243"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MoveConflictedFileTest.kt",
+   "mode": "100644",
+   "oid": "71ed14fb63f538b7e2267a7d10125cec557869be",
+   "sha256": "21cdbc30876be16671db0e7c7fe8d8be0507b2a1bc67b72ed18e939eeb45be52"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MoveDirectoryContentTest.kt",
+   "mode": "100644",
+   "oid": "afc10986c279ce9a7570ae4025aa6b1977eb3ff6",
+   "sha256": "196a25b241d5b5ab35196142c8ac567c5fd4e0c77a401f3f4f4020fb34715259"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MoveDirectoryTest.kt",
+   "mode": "100644",
+   "oid": "e4abfebc8c6879bfb81a7a54d29f7253bdcd2030",
+   "sha256": "d1bd1836570c668b246c29c4f6c87a7363b187a160dd61f4b23ac838e0204e13"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MoveFileOrDirectoryTest.kt",
+   "mode": "100644",
+   "oid": "d4fd197e5311dbeab851384c757fc596be72c854",
+   "sha256": "858cf3e32397e65b03373c1013b18098dfd9a5e745e0d501014433900066eeb8"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/MoveFileTest.kt",
+   "mode": "100644",
+   "oid": "e67aeef727d6b307a7b9b3f83b093e78f229f3b8",
+   "sha256": "e368e4ece66fdffce5cd1dd7a36e2a7dadbce242378e04de8dded54d693f9990"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/OperationTest.kt",
+   "mode": "100644",
+   "oid": "699c0ef389f8969ba1b414a7904088e221608ac3",
+   "sha256": "300c1c69b4dde0027d287a9bee05e8bfc32b8a5674c18e37e7d448bd4ec5c8ef"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicelayer/scopedstorage/Utils.kt",
+   "mode": "100644",
+   "oid": "9d3e1353674e7b8f9ba56426df7d80842e38917a",
+   "sha256": "487ec2c180b4e801238812c34a642388af603a2226086b1d0ad4c9099357ec36"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicemodel/PreferenceUpgradeServiceTest.kt",
+   "mode": "100644",
+   "oid": "8aae0fdac633bfd6c9b1ce88412aa24cc39df86e",
+   "sha256": "d61913b6e75d66a94b2b9ff3262d7434d982d04f91c97877ca92370fa7c33ae1"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/servicemodel/UpgradeVolumeButtonsToBindingsTest.kt",
+   "mode": "100644",
+   "oid": "aa3d050143513d97b58b8999be32e79043e8a9cf",
+   "sha256": "02fe77fe79cee8295f977b8d06bc2556d95f13b93e574a091de82a6c7d1aed9d"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/services/NoteServiceTest.kt",
+   "mode": "100644",
+   "oid": "3e5399cd085e96cd436760be7c85228fb595304c",
+   "sha256": "db43e2b230bb17d38318ef123ef86603443548f2557cfc8d2a2a53a071f44497"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/services/ReminderServiceTest.kt",
+   "mode": "100644",
+   "oid": "f1bc2d2868e0692454c700a5940af727c1df31b7",
+   "sha256": "f443a5b39aa4e2a30029ba0ce4b254870b33de8d195b580e21ea9ddd232ea000"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/stats/AnkiStatsTaskHandlerTest.kt",
+   "mode": "100644",
+   "oid": "cbbf19c9d54751da6fdd45b90575771599dc5706",
+   "sha256": "0e87639d56d3ccf91a8d6c880bc24dad9872685ed93eac133f2e09c7a3608f7f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/stats/OverviewStatsBuilderTest.kt",
+   "mode": "100644",
+   "oid": "9c6489ffe94157ceef2343752b1181702a954573",
+   "sha256": "d519614fe0d38a0d65e347e561b429af76fea7caf06ea3fbb022ca08f4d6dab8"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/anki/web/HostNumFactoryTest.kt",
+   "mode": "100644",
+   "oid": "946f261be191b515ad53fc9a58218e1ca5737487",
+   "sha256": "ea7c3bbbcf19f75dfdd552c27c7e973f79eddb9c912cb8242aa36f2372a8f66a"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/async/AbstractCollectionTaskTest.kt",
+   "mode": "100644",
+   "oid": "66fb0203d9afde84ea76cf186a1bc1bd128f2a7a",
+   "sha256": "9d59a609d76a5d0035e603bfadb171e7d8317f1241030aa7082514fb64dd1366"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/async/CollectionTaskCheckDatabaseTest.kt",
+   "mode": "100644",
+   "oid": "f0f888b3af819a5eefbb908130b097a7aa6ec67d",
+   "sha256": "9d5f7c036663c550f3fd67059d7ba923dab6ab4f23557e1779b713d40a24ba1b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/async/CollectionTaskSearchCardsTest.kt",
+   "mode": "100644",
+   "oid": "7c2c4223117edfaf66224e85357f88292b804dbb",
+   "sha256": "1598a198cc8fa4524b0793a6e1cda50a17fcb36b7d6d0e84412bba8f336f4642"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/async/ForegroundTaskManager.java",
+   "mode": "100644",
+   "oid": "b59fd9bb887b70b27407587fbd7d1ef8bb5eebfd",
+   "sha256": "f0a843e6012ca8a1a278e2c40159ea9cafb0dabab09750242541e97969a8d5d1"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/compat/CompatCopyFileTest.kt",
+   "mode": "100644",
+   "oid": "f21e9d95a456fa6df0045b13a84735cd64308bb9",
+   "sha256": "e80f71747c540bcd1e5233f088283cde537b54e76818c60167b2b04883dd63c2"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/compat/CompatDeleteFileTest.kt",
+   "mode": "100644",
+   "oid": "5af38d5cdd93115af0b0334a7ab4aa203d004dae",
+   "sha256": "a210beb617cc9855a6bd0b59ecd54fc1aa113e13209a47d5d8ff0007f9baafa6"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/compat/CompatDirectoryContentTest.kt",
+   "mode": "100644",
+   "oid": "aa372448b6182d0275d71f4b21602ac3cc723fc9",
+   "sha256": "aec69df3e69656e34caa32ca018fa0e4db4823fbf50dec7191c18544629fecab"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/compat/CompatHasFilesTest.kt",
+   "mode": "100644",
+   "oid": "cb59c0bdfc05957ef7f55ad236dbbe4c816bac0d",
+   "sha256": "815a04ec404e1cea4e6ef9af3d64e95f33086b1bb8d99525da868694b26cee95"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/compat/CompatSoundTest.kt",
+   "mode": "100644",
+   "oid": "ce759cfde2564483d682088bad32c493931ce1f2",
+   "sha256": "6d0088517d46d1c9cb7f4e88f2392e81fae37fbfc3eb78fc44d9dc2a26a907be"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/compat/CreateDirectoriesTest.kt",
+   "mode": "100644",
+   "oid": "7855aa15cb968596bd0be6c774d9bbf95557aee5",
+   "sha256": "46eb303395a363582ab4d4dea47c992f98b8d66a3bf3866c51144068ddb7dc82"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/compat/Test21And26.kt",
+   "mode": "100644",
+   "oid": "b853ec888794ab26ef820574e9ddf09ba6579f79",
+   "sha256": "5ce37ddd9afc1c9e874c813186d82d45a1f900887e518e7f749596003eda680e"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/compat/customtabs/CustomTabActivityHelperTest.java",
+   "mode": "100644",
+   "oid": "4e57b769968b0729c2a4a3a55bc076e43621cabf",
+   "sha256": "5a81eb529ff22a68f4f51c25868c98a6b51faca302f9fd960a33a7bc5bc2499b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/AnkiPackageExporterTest.java",
+   "mode": "100644",
+   "oid": "3ef91c85d30c27a6fecc0306d576159aa1afda7d",
+   "sha256": "a4d7cbde6f6f3bdafe0f7ddb05ea02fbb4f84eea7d564c1b627b64b003c0dad6"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/CardTest.kt",
+   "mode": "100644",
+   "oid": "205ddc36035631d7558051607d75b87a4acf18ab",
+   "sha256": "e9d43be4f6dc5210f9b926e2a44b5c19a24b97dd855b747b9475697947e12cd7"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/CheckMediaTest.java",
+   "mode": "100644",
+   "oid": "b666b708a8ba3d88da04f08ee0489eb21e58746e",
+   "sha256": "2917a6a0b206f86e424dbe14c0bd095755e7bf605386ba3d22d1d68f0a9e60b8"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/ClozeTest.kt",
+   "mode": "100644",
+   "oid": "a1421c6973f6aca8791ed541e67466e515cee30f",
+   "sha256": "9fd98a547995cbe132c301c767ebda3fba80203e8626648734f58786bc466605"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/CollectionPersistentTest.kt",
+   "mode": "100644",
+   "oid": "5041c4122ad4a07896cc8a537d146538fa0311db",
+   "sha256": "93c4cb14b7cc5638c6c333c977331bc987ef6d2170d5552b0629cd57e88b6989"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/CollectionTest.java",
+   "mode": "100644",
+   "oid": "0c280a4b090ba6653d2b7a84f1e36c35bf888833",
+   "sha256": "704165a4b9c8dea7e6ba9634524addbeb0521329ea182c28c25d81fe9d83863b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/ConfigTest.kt",
+   "mode": "100644",
+   "oid": "d32ebbe0a525bb1f7e0c32bc838f197eaa8755ab",
+   "sha256": "a51002b13ec88728ee1bff78d81f559f943b9acc6e5c701dc252cb92c69fb8fb"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/DecksTest.java",
+   "mode": "100644",
+   "oid": "4da812e3621a1d01757899a9f1db1acb5094cdba",
+   "sha256": "96b493fdb77244d0d3ef720419a50445ec950c86848d906a9024da738b406daf"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/ExportingTest.java",
+   "mode": "100644",
+   "oid": "e863759f5f60149e37ef91b0015704b2930cf002",
+   "sha256": "7c21813a2c77a1e67d5ac4c7b77ab48d6126627dcc577526bb3f3e5ccf32f9b8"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/FinderTest.java",
+   "mode": "100644",
+   "oid": "19df4234ea58ad2d042eaf69d4ee96ac82bf3a29",
+   "sha256": "71dc323b6b355fc61883334ba5c3f0e96132a284c97a65b665a1e28aae546200"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/FlagTest.kt",
+   "mode": "100644",
+   "oid": "07a7ad5901662608b414d541ee1f91224e0a9ce0",
+   "sha256": "68007753a32cd8645c5be0e53cd29fb1144c55d7665da1bbfabf7f372f82dbec"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/ImportingTest.java",
+   "mode": "100644",
+   "oid": "95e0a9305c9c73dfe6e350992e8f060ff2469c03",
+   "sha256": "8ab23c8417942428f72a0be10c054104a05adeb49c7842b38b48ccff83ef6c67"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/LaTeXTest.kt",
+   "mode": "100644",
+   "oid": "0944bce0c2bc576b5896b452543cda6eb5b0fdda",
+   "sha256": "ad0a8a7577ecb071d56ffb0dce5beed56a75d283841fc73fade8cff5f4004c8d"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/LegacyDecksTest.kt",
+   "mode": "100644",
+   "oid": "99324b1a2a1bf35960e503fe4df4eee7ba810427",
+   "sha256": "3f4f419c5f379babc64a57402d6d49eb30c02a26a759a8f168be720e1567cdeb"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/MathJaxClozeTest.kt",
+   "mode": "100644",
+   "oid": "42338caae25457ed57782b1ff4e36aabc0782499",
+   "sha256": "025251211660e4f440eca2d044d4e0b843a8939a8e2d959cf909a2807d3d8109"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/MediaTest.kt",
+   "mode": "100644",
+   "oid": "df28f31f464d9b678d1bd99e3c273b51b67a452e",
+   "sha256": "d2790056536a4d040b344e48d0578f1b8dfcefabe230166f9171e073e778086b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/MetaTest.kt",
+   "mode": "100644",
+   "oid": "20f861f0295f284ec43b8e89be6d0fa4e887b8b5",
+   "sha256": "f69d4f0d62a6c6ffe848bcc8ebd6d2a5b66efc3660a5fbde814ea5881cefdc7d"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/ModelTest.java",
+   "mode": "100644",
+   "oid": "542e484fe47f8bbcdd7eef640c2b5d2320254c82",
+   "sha256": "67108cba4ddfa300766d1998976a5f36c9ae555ca676491780b35b4796498ffd"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/NoteTest.kt",
+   "mode": "100644",
+   "oid": "5846fefa793ddad69b77365ed231a06f2355d100",
+   "sha256": "3e64a1520534549eabe9ccadf3571647be592e5b2891d9ec6ae3afb348deac1d"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/NoteWithColTest.kt",
+   "mode": "100644",
+   "oid": "bd2129250e534a04d1434770c6dd90dc4c30fad5",
+   "sha256": "25c3a6366f1f7f70c00a200f4f0fa1c3567237fd3282573846ac5115988d8dd7"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/PythonExtensionsTest.kt",
+   "mode": "100644",
+   "oid": "053c973409bcb78a307d9c07e31477b43281ff5f",
+   "sha256": "f1b9c04e0e9b9ab5557da4f853ab30d09e049c95476254b635b3f36baae864ca"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/StatsTest.java",
+   "mode": "100644",
+   "oid": "480e60938376a24751f2237c254a7d777db707ec",
+   "sha256": "7a169b9bb7383bdabbaaad7fdec6476cb5a7d12f7df7608b03258122c85932b3"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/StorageLockingTest.kt",
+   "mode": "100644",
+   "oid": "6373a23f6568c3682e05f774eaaee693dcacb65a",
+   "sha256": "d7084d5cb68f87d1f66b7cf5b8649f7ba5fcac566a2427bda35904c07299479f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/StorageRustTest.kt",
+   "mode": "100644",
+   "oid": "37ae6e03771740b8e61dc4cd14ed864f88da0c11",
+   "sha256": "bd1bdae57357430d13906ddf087497ed375e93422a70638a823a6461eb2a6e99"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/StorageTest.kt",
+   "mode": "100644",
+   "oid": "995d1fa3f4b2e853d4e8846a21ace99a0eb3f144",
+   "sha256": "7f58cf022547cada7c869158c2049f0ddd2be01ec4804a745d9a41f1d8c7ca29"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/TagsTest.kt",
+   "mode": "100644",
+   "oid": "b1c2eddbc4cc3376cfd5080f5cbeabf2a5fb0a02",
+   "sha256": "f9fb761a259516872770829ee766c572b57a2a6396e92020f9c61842dab08c3e"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/TextCardExporterTest.java",
+   "mode": "100644",
+   "oid": "4c43be8bbc8f0864f412787b53f7d775ca0e63c8",
+   "sha256": "f9ead7ec1e2bb48477de05a01adb7a1ddc046206e47c552deaa486d2e23a7b0f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/TextNoteExporterTest.java",
+   "mode": "100644",
+   "oid": "c16156ab1895e3c56fb8589bd98a0b2686bea4b0",
+   "sha256": "4b763435bc0acd7a78da3c2bef4a1dd4b2e2160cef9d76d0f352fc2d214e5999"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/TtsParserTest.kt",
+   "mode": "100644",
+   "oid": "89ab719e43f6507e981aa0bdd88eb6c3ef69e33e",
+   "sha256": "872639bb3791cacd6754afb47c1db9dec174a06dd2823fc5706cc1148e6e9f0e"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/UndoTest.java",
+   "mode": "100644",
+   "oid": "62a8529368489809f30ebbe154b1e0596f6d2f69",
+   "sha256": "fd157a28a2ecde4bbfa7fbc2598c70814eb2118972d5f76849fe455d3e9cea27"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/UtilsIntegrationTest.kt",
+   "mode": "100644",
+   "oid": "c5f2810f12339ec6c7429d20eb77cb54d26a0e5b",
+   "sha256": "cf2849aea7580e5ad4aa91f6b489df3673101b580338a7cdd7e7d9956f25beac"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/UtilsTest.kt",
+   "mode": "100644",
+   "oid": "819e5f9c5bfe5109ae28080e634f6ea166e40b94",
+   "sha256": "b7b640a97bd28241c1a1747b8bde529d09a96494020f830fd0cdb7064f480444"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/importer/python/CsvProcessIntegrationTest.java",
+   "mode": "100644",
+   "oid": "ed22a4ac779d91c0ad7f4a20831df9dd4df06117",
+   "sha256": "d159e45e670f30eaab2945cc575bc2fa1b1c4256e9086bcd1bc1f1ff0259ac70"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/sched/AbstractSchedTest.java",
+   "mode": "100644",
+   "oid": "eced7f338c8db6374461dcc04d3142d983f45b22",
+   "sha256": "9a3bb6c8edd583984b1bd8f209417905627e34ceef2ed371ba3020496994e3c5"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/sched/SchedTest.java",
+   "mode": "100644",
+   "oid": "3f546e0c5bc1ad7211cd06dbbc0f0628f01626ab",
+   "sha256": "964b854da8a4b3a49e5908827cc8276648f6c18ade6ea0fb134e77b894ef2573"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/sched/SchedUpgradeTest.java",
+   "mode": "100644",
+   "oid": "73c52fefb51a6ddf653671225a5279888c16ea74",
+   "sha256": "82f9027d23bbd728b8806c7251e8f229916cb5fd9b0f2eb8c99ec65cce7b0bd2"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/sched/SchedV2Test.java",
+   "mode": "100644",
+   "oid": "03c07ca4c2c112a6f09591987bf0bc9d135d1658",
+   "sha256": "7c52ede196033dffa849ea0e886074735fa6a76899fadd8c97925b5ddf8e0a5b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/sync/HttpSyncerTest.java",
+   "mode": "100644",
+   "oid": "edf31bbe35a9b4312c78c5df75dcc0a0c3d3d909",
+   "sha256": "622d860deb40cad493db458b6c98208b7919d446acc7fd3a054a3d42ee7ddc6c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/sync/RemoteMediaServerTest.java",
+   "mode": "100644",
+   "oid": "6a376dcf7e0777c3cd57a721aaeb484ccc0a527e",
+   "sha256": "0b0150a2df26438ab2d90dcac9f74909a9a50c1a6985ce6ba7091b20012f87a6"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/template/ParserTest.java",
+   "mode": "100644",
+   "oid": "b7611a5678cad409a4270c394d6c773aea67f597",
+   "sha256": "9eb26fefbff3339492bae7ef57bdc466175432754cdb07cc8c818172fbe8498f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/template/TemplateTest.java",
+   "mode": "100644",
+   "oid": "953831564c6ca31d59743414205c85c9ba91ab13",
+   "sha256": "36d36bdd35ae5b61ecef025c82d91fdcbd17e84623e06fbec30bdae6fb2b1ecc"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/template/TokenizerTest.java",
+   "mode": "100644",
+   "oid": "85c752033463d72189880a41e33a59d0d8aaed80",
+   "sha256": "f46748cd012827babaf59406e18661ae821bd5739cd2d0457f3b87607911cfd9"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/utils/EnumMirrorTest.kt",
+   "mode": "100644",
+   "oid": "c63a257d546912a955dc7c40d326456b4a5d4996",
+   "sha256": "0a4d5a4864aa98dfc13b2ff09366633d0f1b2cdaf286d661861617d5ebccbade"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/libanki/utils/StringUtilsTest.java",
+   "mode": "100644",
+   "oid": "b97f6dd8cf0ff937398f4f88f550b952507cf898",
+   "sha256": "6a0ade2728e0ac6db3bcab0f31746709f9d371a100942b4ceebb64a15913f9c0"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/preferences/PreferenceExtensionsTest.java",
+   "mode": "100644",
+   "oid": "d35d788b37a7f66df537c89f0c2a52c6d3683cbf",
+   "sha256": "ca76c70cc0d7e1beb4caf32a4c7d2b92e17a8b349839eb56ef7442e908aaf7be"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/preferences/StepsPreferenceTest.kt",
+   "mode": "100644",
+   "oid": "5d085e1eb4f1bce79b85f647ca514c1358732f25",
+   "sha256": "a7455e35c6e131791e74ffd4ba63f6aff18f1d4d7ff4f0939376ea0a6b62e67f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/preferences/TimePreferenceTest.java",
+   "mode": "100644",
+   "oid": "8b8a01889e4a7cdbb9bb19b8e4d325f857163d6d",
+   "sha256": "66b909c6d76dc8c980cee7216c0dd39078852a83ceaeb98f5426887a93a31263"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/ActivityList.java",
+   "mode": "100644",
+   "oid": "945935bb7ff70e4a231619393997d0b3b0c4c740",
+   "sha256": "82bbcaea7d9390554c56257cc9412e12376f8a6b54911a37e5082be24b48fa69"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/AnkiActivityUtils.kt",
+   "mode": "100644",
+   "oid": "3d613e9db4e9ffe901ceac23e23301618a4416b5",
+   "sha256": "e3e4a7e6d9cb34f09b57634e6a2aed840764780a7b0073c9d1da755490f2246f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/AnkiAssert.java",
+   "mode": "100644",
+   "oid": "66bc530dc5650c4cb1cc799a7d4a2a4d28365065",
+   "sha256": "ae8679a2fe3534e29fe4a4d6e522eb2784f0e80eaa31b8d7ae950db73fdcec80"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/AnkiAssertKt.kt",
+   "mode": "100644",
+   "oid": "5e79425ca0b59cf0b8eacce23df93baf5f6096ec",
+   "sha256": "2c6e0bfe2a3c800aabc1d4ddc79242af026f127c9b519004871c30969880869e"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/AnkiAssertTest.kt",
+   "mode": "100644",
+   "oid": "922d7e9fa71bf089ea4c84b1bf66c1ec08e74a7f",
+   "sha256": "5094c0c035552c74b85508d9513c52296f5b0c7be66485eefc2ea14f4d94a696"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/BackendEmulatingOpenConflict.kt",
+   "mode": "100644",
+   "oid": "b53f134c279f3a6d26eeaa6918f65915d676714b",
+   "sha256": "092cae0fffd6ebcb7df78ed5bf9aa34d8b507d4256235e769713dff3bf4c64bc"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/BackendEmulatingOpenConflictTest.java",
+   "mode": "100644",
+   "oid": "6bbef3cb7381da47401a4da2fb5753e7056643b0",
+   "sha256": "bcfe0c037eeffbfa0a00fb4da16dde3eeb9855f609df6e5e77df0977a0565294"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/Backup.kt",
+   "mode": "100644",
+   "oid": "dac7eb964df58e658d296c174ee15da639db440f",
+   "sha256": "a6c4da1c7772d3465009020907a857fcea21386b69f1ead1e5e26da16b82c3f2"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/BackupManagerTestUtilities.kt",
+   "mode": "100644",
+   "oid": "47ea42834f4030e37e0678661f14a86d6561ec41",
+   "sha256": "38da1d8c8d901a47ffe8fac637f64e997b64d4ba8fd97dad739f5e17059a996e"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/CollectionDBCorruption.kt",
+   "mode": "100644",
+   "oid": "6594c21d779663031f05758ed66bb4769f0369e8",
+   "sha256": "7560f8d914eb282b83c4f5835636efdd479af7be75c09abae12cfa3500bc139d"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/CollectionUtils.kt",
+   "mode": "100644",
+   "oid": "ca9ace40cff51de03794991df761685e1f9f0510",
+   "sha256": "4c598a1bd5a8009fb0043343e7f94683890576c1c2fbdd6e86f0b7b34d852bd1"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/DbUtils.kt",
+   "mode": "100644",
+   "oid": "3bc7121efa4898d60da288d82d1564b1a667cc17",
+   "sha256": "963f2b1390292b6d4a71bfb2f4b2fd0ce06ba2b49140ee32419261e10f25a052"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/EmptyApplication.kt",
+   "mode": "100644",
+   "oid": "cbf636622a70fb2faea6450f0d6a3921a6364bc9",
+   "sha256": "954e6e92534153f942b60ed7c2efc8a4a528bb2651919cb4d44da9c3aa5049fa"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/FileSystemUtils.kt",
+   "mode": "100644",
+   "oid": "7e486502eea55b79c27ad595d0a201f746bac763",
+   "sha256": "4da9956ca4a35d24a7d13a9cf407e8aad93ba07eba25f8523828525f4698a739"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/FileUtil.kt",
+   "mode": "100644",
+   "oid": "48f73d6ee277a3310748c7629199f286648abe1c",
+   "sha256": "b2de9418b7d0c4e9595f748ac8c72d98dd0edef2dbb05c0243b854aadfb3fe2c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/HamcrestUtils.kt",
+   "mode": "100644",
+   "oid": "e73160f88b42d884eeac80963349adee08a4ed80",
+   "sha256": "7e477875b360dc75c58cc99120ad1d4f60054349633b1b817f0dc93f3e08b6f9"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/IntentAssert.kt",
+   "mode": "100644",
+   "oid": "3aa8df30061ee076206ceb4106a76199046ec93f",
+   "sha256": "d837e03d30355de98465c7c56ebd173b658167c19044f4b08a33bf9472b1dae0"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/JsonUtils.kt",
+   "mode": "100644",
+   "oid": "ee8eaae74bc2449b2113d559ae90bb65ab1ee7d1",
+   "sha256": "772fb44bc635776537b3abac608a8b1b86d6dcaae4378ebc7b540abae4e14491"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/KeyEventUtils.kt",
+   "mode": "100644",
+   "oid": "a20cee4e4aa7082b006e68a200605e4494dba75a",
+   "sha256": "b786c8f21b75beb2697ffaf627cd5febe59759ad8eee0b07079ad0d30c3accdb"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/LintTests.kt",
+   "mode": "100644",
+   "oid": "8e3bc0cb534857a4792521e29fac11db3bbcc7c8",
+   "sha256": "98dc21e91b2a4124e359113deb385fb76e74538126f07347a50db0481c504538"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/MockContentResolver.kt",
+   "mode": "100644",
+   "oid": "b982054e28a11ee1127730e1ef4b9355eb59e59a",
+   "sha256": "efe4c621d674458a5d0d48d9ee15f9b2704724ae8003e7f69b49ca34484cdb46"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/MockCursor.kt",
+   "mode": "100644",
+   "oid": "364bea88bf09bf521f7ebfe9d9d4250d26300839",
+   "sha256": "573ba8545ebfe14ed9b36fc67922c0ee7f8c8408d583a93c8cd9122a7aa6d612"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/MockFragmentClassLoader.kt",
+   "mode": "100644",
+   "oid": "44f58ea3e78447d698acceea72c1d9cc6fb5312a",
+   "sha256": "323362ed56f486da06bd95deea3164321d3b2fb6a29a9ff6aac2a6226c8498ad"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/MockTime.kt",
+   "mode": "100644",
+   "oid": "65b912eed5d3b30d498381ff4da816374bdbd577",
+   "sha256": "35e505cd3b62cc74aafd84f6f4c23a4aedd9f69246d13db0c0099103a8d94181"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/MockTimeTest.kt",
+   "mode": "100644",
+   "oid": "7fc9f0079c57a2bd456defb2f0fbbd6c49a0474d",
+   "sha256": "0f9fe555826fa4f3b067ed6eb5f1ff1a5aa0b37a0960ca61412084b0d8978c6c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/MutableTime.java",
+   "mode": "100644",
+   "oid": "fc32e129c0c78ced1daeee26613edc09f18d2f75",
+   "sha256": "5db17b0533b095ccd06c42720ccb77839796fdc6f4860050067b51148b469bbd"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/ParametersUtils.kt",
+   "mode": "100644",
+   "oid": "535a5104e83a61a4c594e5709cd1556b3f4ed0f2",
+   "sha256": "d16b9c57c3ebad1d0b07c8115c852faaaeee21bfd7ddf088275a6abc2a743adf"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/PreferenceUtils.kt",
+   "mode": "100644",
+   "oid": "ebbee2cd760e3084b8f5c5c3f7ec6bdead78ca0e",
+   "sha256": "deecb604c61b7e04f4d82218c133887e1e4d30f3125820448ad88e267b3f8046"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/RecyclerViewUtils.kt",
+   "mode": "100644",
+   "oid": "4c8cd768c6db6e26a0116d82f0fade788c163161",
+   "sha256": "9a97adcf533af20066edb5962fc3a1b42e45cdd86d455921ed36b6157610f59c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/ReflectionUtils.kt",
+   "mode": "100644",
+   "oid": "24b7168941d44188a4d5c8afabe41cbeb292d512",
+   "sha256": "3262de5cd12a912fefcf9aa48b8aed59ef78c27efe987a9177292692b3f02b8d"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/ShadowStatFs.kt",
+   "mode": "100644",
+   "oid": "268fe1ddcae368232101b754dff46bbfaa04afae",
+   "sha256": "be6a99e39e225d8e8a26f9130a6504e8071790a9f9b14cff1c7889353462f480"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/TaskSchedulerRule.kt",
+   "mode": "100644",
+   "oid": "55ddb82f1729aa3b7be110761df340d183564c77",
+   "sha256": "7d8197f6c88c596e05c175f6e4499f7f828f350e5f2a550b228729e5a57cd81b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/TestException.kt",
+   "mode": "100644",
+   "oid": "145350e86c9cf866eb0f9c6f63c4b891df9e76d4",
+   "sha256": "7a8ea157f9b69fada02e0142c729d45ff2b2312a80029612f2045564dc589def"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/libanki/CollectionAssert.java",
+   "mode": "100644",
+   "oid": "2d99bf9963751e6695f9ac8490aa569eb8db4cf0",
+   "sha256": "1b6f57669ae1bba780f989f7fbeaae11374eccfc37b1d35c759c87f1651cfdb2"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/testutils/libanki/FilteredDeckUtil.java",
+   "mode": "100644",
+   "oid": "be83ff6e1bc8e5250563b70317504f0352edf0ec",
+   "sha256": "31008c0fdf572870f0b9545412eac56fc09130f244424754443c0a0d0d7347a1"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/themes/HtmlColorsTest.kt",
+   "mode": "100644",
+   "oid": "39af64554cffc9751d92c49ac3692fc48376c395",
+   "sha256": "15bec393825d576b734edef01a12c60246f99ff6a6b651419b63ce3d19e4e177"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/ui/BindingPreferenceTest.kt",
+   "mode": "100644",
+   "oid": "c1103ff57b5312db1bb7122604c0cefcb8b343c0",
+   "sha256": "b21ac6ee25b9ce0433ef3c1951b3d9d1020207324b5f03dcb0a0c751eb68209e"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/ui/KeyPickerTest.kt",
+   "mode": "100644",
+   "oid": "8762589edcd6849a56dd7452655314d46ae9e0b7",
+   "sha256": "5bbbf134651ba278ac7fe93f7522a7cc3ae10f63da81168dcb6b983b553d0dc5"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/ui/RtlCompliantActionProviderTest.kt",
+   "mode": "100644",
+   "oid": "f86affa4edb89eea8b4a0c3e864a842623449539",
+   "sha256": "c60782803031660c7c0adff24a520f70281d3b25116ec2e72bc26a744b4cd817"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/ArgumentUtilsTest.kt",
+   "mode": "100644",
+   "oid": "f9a3d162abf501855e95b31f2c0ffe9a4f8a10fc",
+   "sha256": "707f08689825b69745c51a8863843de4f4d669568f849bccea3bb91c036c34ea"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/AssetHelperTest.kt",
+   "mode": "100644",
+   "oid": "82901eef918b99e38ad6b935fce0e35be3b97cbf",
+   "sha256": "33e2f0586a894e4cf493c14a5e9161c52a18b3e503c317970d764aab81d97edb"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/BundleUtilsTest.kt",
+   "mode": "100644",
+   "oid": "b6febf3892c3940f0c71d5d64a3f6a200570325a",
+   "sha256": "0dd051ca88b0e5b666c67567ec27d5c4500dbdd95462f88b2a8ea6ca486eb6ea"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/ClipboardUtilTest.kt",
+   "mode": "100644",
+   "oid": "26c636c4583ef58796c706008b20c14fb7cf9783",
+   "sha256": "28ad08e17c373d402f36b56b1821710093f023a4a8b93706757114aed530853b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/CollectionUtilsTest.kt",
+   "mode": "100644",
+   "oid": "112cdf3c04560add8abb70d0f4cb9677e210c758",
+   "sha256": "af9cbc537a6ee455e1e46568bc00af84381fe20884c1476a2c7ef4c2a2afeaa1"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/ComputationTest.kt",
+   "mode": "100644",
+   "oid": "c3365f49ddf4ebbf187f89b0cab81aca2331c4e5",
+   "sha256": "4be188e58024d32948c4763236e9ae060f44702f3c7011cadd7f43eb3b317e95"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/ContentResolverUtilTest.kt",
+   "mode": "100644",
+   "oid": "627fd1bcd370af865b40e56a04824b032ffc0d6b",
+   "sha256": "1c572e7acb7d2564ad4f211e539a24e84ec75f26afc8fa387e5eb6a92688fbab"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/CreateTempDir.kt",
+   "mode": "100644",
+   "oid": "f9ba566f1918d3a1bfd39ce155a901fada7470af",
+   "sha256": "d0e61e8d2c24e3311418b3a8af4a1d6e2fe9ca59195c84433494ea9c86bf2640"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/DeckNameComparatorTest.kt",
+   "mode": "100644",
+   "oid": "fefe7a2fd8aa6dc85423ebd330647035659d2e39",
+   "sha256": "db045c12a9d82d1c17c7bd29f3b339d6736e5019b42e9255e421a832bd6623a0"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/DiffEngineTest.java",
+   "mode": "100644",
+   "oid": "a4e91cab4db706f205ffd0e22c73ed1e6e5f1526",
+   "sha256": "57a79dbfd1c6d7363f28f8a50c10f9fa5473668050c33f594cef480b8026270c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/ExceptionUtilTest.kt",
+   "mode": "100644",
+   "oid": "af3bc5897e952c84d9003df5288a356f7e16199b",
+   "sha256": "18661706ff8a15df383b7f3538807ae1403679cd82680813458eb63be6ba8cc6"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/ExtendedFragmentFactoryTest.kt",
+   "mode": "100644",
+   "oid": "58f641fb8b7ed85bb498aa775d668002b33c6ca2",
+   "sha256": "655432e125dcd78ac59c6b36efd2d3cbe7778d0abd658d21e79724906ac5147c"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/FileOperation.kt",
+   "mode": "100644",
+   "oid": "5defcf9c5cc0d3a5fbd906dddca78fdf58e86cd7",
+   "sha256": "7c31013ca8a4ff60f82992f0ab0dea864c84b8865919ed41f7ef5f130fc29752"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/FileUtilTest.kt",
+   "mode": "100644",
+   "oid": "91fe24599c5ffd2e1d55035626cd0167f4b6040c",
+   "sha256": "265e01a3e420bd726e368b2d7e0317de1a5d2f3e3ceda48f47a1fa9c11ad9c74"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/FragmentFactoryUtilsTest.kt",
+   "mode": "100644",
+   "oid": "5bd4a51fa44655bea7ecf460c450af5ed12717a0",
+   "sha256": "db6703ebb6e5bdb4295779b77258ff70295f9005fe7b6f529f3bcf7efeb8173f"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/HtmlUtilsTest.kt",
+   "mode": "100644",
+   "oid": "f923591bfa456bc28406707b55ce5ec5d9cd5116",
+   "sha256": "b84503caef3f3ffbd3dd3b6671684afdd432792d6764bbcf3a517a3474237ff6"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/ImportUtilsTest.kt",
+   "mode": "100644",
+   "oid": "1557c2581f0e1555f52bb6f87daa1869cc318777",
+   "sha256": "d2dfbc03728f24417af0fc062240028ed26aa2e66729229d2b5bc307e419f2c0"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/InMemorySQLiteOpenHelperFactory.kt",
+   "mode": "100644",
+   "oid": "71c6a3a223a4ac4065953490ace026fded4c21fd",
+   "sha256": "6ad205dea41d503a270fb9e56c35041c372dd3e46b12760216ea79143dec1db8"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/JSONArrayTest.kt",
+   "mode": "100644",
+   "oid": "1dd54b4589d1da45873a6319e2aa60c1298dbf20",
+   "sha256": "16b4c23d1ddc4f185c1e6c88b569547c11a38bb802637789f717b6a45f795023"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/JSONObjectTest.kt",
+   "mode": "100644",
+   "oid": "33e75e784471c2941f9d532c044276f6d282f2f8",
+   "sha256": "dda187f0006ab921806e521a93f6cac31df99aacc25ee1fd7ecca6979ab98cd2"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/LanguageUtilsTest.kt",
+   "mode": "100644",
+   "oid": "a241222c96cec7fa3582530fd8406d6abb39e4e7",
+   "sha256": "3e014be69c3b566b783cf89c0f6212feb7c058823f6bada0594483be628b6d15"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/ListUtil.kt",
+   "mode": "100644",
+   "oid": "dad7ed8eaf6e7ba7b1662f4934e3ccb844777bfc",
+   "sha256": "0ebf196e8594bb03ef850a120a33243aef4404f29cdd78256d1a79ff543bff69"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/MapUtilTest.kt",
+   "mode": "100644",
+   "oid": "832fd7ba0672ed68548c2b0412fd8caff2125dfd",
+   "sha256": "b129b8e2bd1df69ecf6c11d498ba35795cff6327c4cc5a7ffc69ff40268ce6c2"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/MaxExecFunctionTest.kt",
+   "mode": "100644",
+   "oid": "6d5ee5c7aa8218fb0b30943040e92b02d8ea0abc",
+   "sha256": "119315fae77d12eadb0e4fef5e12796fd49a60d1a61802b8c2a783285f7907c3"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/NamedJSONComparatorTest.kt",
+   "mode": "100644",
+   "oid": "ae0fd071f0ad301084516ba8bdf9e3e7876afefe",
+   "sha256": "c329035cf8fa9b3a447b7f12088a39adccf596e51d7c4cf3f1a8c37ab1bb2221"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/ResourceLoader.kt",
+   "mode": "100644",
+   "oid": "d48112916fa56573e82682373229a85feabf6ed5",
+   "sha256": "2c5f829d6daa077a0041736e1c88b4dfa2f06089e0389c0d6a6b6d436cfa8b0a"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/SequenceUtilTest.kt",
+   "mode": "100644",
+   "oid": "5e648cf2d22837882973a2ef8d33fc42ed8fd4e7",
+   "sha256": "9e253f459676d34c6acef6a0766f5317d38e4ffa5a3f3148ac1378fc060e62a1"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/StrictMock.kt",
+   "mode": "100644",
+   "oid": "13fc3ee619eccf98e4ff748ca1b11dc9aa283ad9",
+   "sha256": "3f4e81bf59553002e216ffe5595ca4a943e523438a9ca5cba850f58ad3401436"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/StringUtilTest.kt",
+   "mode": "100644",
+   "oid": "89c098c4395809abc151a6110aa782fe7abc8af0",
+   "sha256": "1296fcb0b50c969ccb2f07590901fbef9b145cdda20cbe40c025b6983762c945"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/TagsUtilTest.java",
+   "mode": "100644",
+   "oid": "9b06c9aa9ed57d3ca24d20121fd83996a3f0dba7",
+   "sha256": "650a3968c00b519f118360258574ce90be6edee435977b9faae3d1ac3bc8d9e1"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/UniqueArrayListTest.kt",
+   "mode": "100644",
+   "oid": "016010ad1b880b72302c088ca99c71c15fbad424",
+   "sha256": "4731fd8367806c87b3293b58cf849636699dbcef6aec81cbb416b77422ac4c60"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/ichi2/utils/UnzipFile.kt",
+   "mode": "100644",
+   "oid": "bf3e2f7a45a4f0cf7cc25d9d9142a9d7aaa9557b",
+   "sha256": "0703d6c6e11f3a71d8a3e519a9a2378d1e94aa424d63e300243ad68b53e5812d"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/wildplot/android/rendering/FloatMatcher.java",
+   "mode": "100644",
+   "oid": "01b197de1f698a2be6ecbaae48b781b9e701fefa",
+   "sha256": "7bdc3cd3406bf0ab27b46c1b623bada87e9b9f675e73f8ee09c919d479f291b6"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/wildplot/android/rendering/PieChartParameterizedTest.java",
+   "mode": "100644",
+   "oid": "593ac00083b77a958916ba4b0c2e9b58c590c54e",
+   "sha256": "00adcdd7f4d1e43ce04c8d3cf2950d9c2e0bc161b24113e6fc4c463de4aa21a6"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/wildplot/android/rendering/PieChartTest.java",
+   "mode": "100644",
+   "oid": "805a50f0f9d5a24b550ca189bd6e8e301d56cc7c",
+   "sha256": "51b586e79e92cb572e8fec371d8a413a9c510013233ef61d886f25d2b6b3ee8b"
+  },
+  {
+   "path": "AnkiDroid/src/test/java/com/wildplot/android/rendering/PieChartTestParametersBuilder.java",
+   "mode": "100644",
+   "oid": "49a7590cdf7394437f322c7f10c5a149502ab80f",
+   "sha256": "55ab5ebc17541e7157a2aa501ceed1dd90b378b498d15ed55dd0f510ffe9e05c"
+  },
+  {
+   "path": "AnkiDroid/src/test/resources/not-valid-ankidroid-js-addon-test.json",
+   "mode": "100644",
+   "oid": "fdbe6fe9c7f5dc1d11a831d076ad97c0053acc53",
+   "sha256": "8e028f2ac989532c21e5e3368c7672296a1f6aac1e2721f09e36ca3077572e48"
+  },
+  {
+   "path": "AnkiDroid/src/test/resources/path-traversal.zip",
+   "mode": "100644",
+   "oid": "ad9bd111c94acaae83f2d364de01330cd0738c5c",
+   "sha256": "678b09080366f458052e1a0e340d98b2f6ebbef1a3f5ebc0df2a774d31aca736"
+  },
+  {
+   "path": "AnkiDroid/src/test/resources/schema16.anki2",
+   "mode": "100644",
+   "oid": "4dd516c851efbc7d639b5d4a833c36c17469f727",
+   "sha256": "84a51fd9fa834c772017e6eab3e623a82320cc541c8b91e46d0010f85da87c9a"
+  },
+  {
+   "path": "AnkiDroid/src/test/resources/test-js-addon.json",
+   "mode": "100644",
+   "oid": "271d3f56e10ff0b6a5e8128398d456f82cf3fdaf",
+   "sha256": "f9e5bc5ddcf9bda0c58993f0a1789df78da886a770451bf13e0a098cb056741d"
+  },
+  {
+   "path": "AnkiDroid/src/test/resources/valid-ankidroid-js-addon-test-1.0.0.tgz",
+   "mode": "100644",
+   "oid": "a5fd5294079868630032fbfd3b3af14950d072f6",
+   "sha256": "0eecedf7ae571d51c8a087fad8e20e324feaf864e78a7acb0a71bc2ff63c70a2"
+  },
+  {
+   "path": "AnkiDroid/src/test/resources/valid-ankidroid-js-addon-test.json",
+   "mode": "100644",
+   "oid": "91505cc75e8b4f9edd089dbb4ea56efed2771a48",
+   "sha256": "03912493f15952740024a7e3239bd1941faf3a0990f197d0774155c573a0ee60"
+  },
+  {
+   "path": "api/src/test/AndroidManifest.xml",
+   "mode": "100644",
+   "oid": "9e1264e13f236e04674b6c3f6be0919028b3dad0",
+   "sha256": "b517ecf0a9e30e1eb1f06f08d38c06da311902a956d28a82f0300aef98d256d6"
+  },
+  {
+   "path": "api/src/test/java/com/ichi2/anki/api/ApiUtilsTest.java",
+   "mode": "100644",
+   "oid": "9067f32e31a508cba7375995226c6410a081ff7c",
+   "sha256": "f63426918b32fc28d48ac33f640f33885aa135721b810cdaa1dfd7b9cc73a8d9"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/CopyrightHeaderExistsTest.java",
+   "mode": "100644",
+   "oid": "f99e5df974a4b9d707210bd07e4bb96c2e5c0190",
+   "sha256": "dce28c73f86c44fd1b8ca53881e3c104c3b672aac976b8d4672448adf7a7a50f"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/DirectCalendarInstanceUsageTest.java",
+   "mode": "100644",
+   "oid": "a98d05b080323a87e859afffa11f92e9e3ecd3f5",
+   "sha256": "8b4d29f93b5272525b8a1fb58f628fa0cb456a165f4ea4ea625252e76b363815"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/DirectDateInstantiationTest.java",
+   "mode": "100644",
+   "oid": "c1df6f05665941b7c9a32c337f2cd66fb0878ad4",
+   "sha256": "a5fbf10b39e0abe061dee87660bb1f8556f3ccce8a0e7c64f6c57a1f281df601"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/DirectGregorianInstantiationTest.java",
+   "mode": "100644",
+   "oid": "77818893fa100a3212f52f6673e8cfd7e017ef05",
+   "sha256": "904e561b529631e595bc8be92bd900d7187845d353566d6b8a97e10bf3fa2eb2"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/DirectSnackbarMakeUsageTest.java",
+   "mode": "100644",
+   "oid": "b25d0eeaf94ce37c20ddf28b9926eaee26adc68a",
+   "sha256": "766618414148e39425c768969c6b556a80dde4370b47fb9609f848cf606c36f5"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/DirectSystemCurrentTimeMillisUsageTest.java",
+   "mode": "100644",
+   "oid": "04769dd54ce845766a276906ae57c61bc1b98a1f",
+   "sha256": "5c8a30c755ddb8e1f70c0d87c935c009bdbb115cd8bb84df393f50328c466095"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/DirectSystemTimeInstantiationTest.java",
+   "mode": "100644",
+   "oid": "791bd3eaae2fdc4db73f5b1309fff991a8f4ce00",
+   "sha256": "24acb3ba59e64e18ce25eb419cc6946f05fc63774b0ea6b23bbdaa2ceea6f5e9"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/DirectToastMakeTextUsageTest.java",
+   "mode": "100644",
+   "oid": "af07e836b08d568e0e0eff68dac4a3d1273897bd",
+   "sha256": "cb56cd1bbd345ea68c766f5ddadd43dd996a59e6b219609b63983c394f12bbaf"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/DuplicateCrowdInStringsTest.java",
+   "mode": "100644",
+   "oid": "c1fc1b95ed6a9faa011c17b808f4824d4f68a7c3",
+   "sha256": "ca74eaad5c54d4acc789d40dd030651f659b0631ca3f7239e632e826bb227e1b"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/DuplicateTextInPreferencesXmlTest.java",
+   "mode": "100644",
+   "oid": "c91b22f827596f74e6bf2068565358ce0cb7ba1a",
+   "sha256": "6d60f747b061e480b4df667fcaa472048ef9533465d855b57171f3ede1ef9fed"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/FixedPreferencesTitleLengthTest.java",
+   "mode": "100644",
+   "oid": "9822fb212a67a20c683fb8c3c307fba7a26d8130",
+   "sha256": "d295d2acec89b1c6a05fce90cde13d71678be67e2350146065db78211899f8cd"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/InconsistentAnnotationUsageTest.java",
+   "mode": "100644",
+   "oid": "933c3d34480db0ba0ae65270e43e6d6fd3a3a3f5",
+   "sha256": "c4fe8cffc6d4b7542b54088a4a2d707871d599c5efa06e936ecc67de0b7b1922"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/InvalidStringFormatDetectorTest.kt",
+   "mode": "100644",
+   "oid": "abd65a95a5e4940ca8fb8cbad2dd05cf6b47bfd7",
+   "sha256": "59bfecd3e36241332a3d9e08b86ea26eb5b9570956528161d9ce95bd75022df1"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/JavaConstantFieldDetectorTest.java",
+   "mode": "100644",
+   "oid": "ca61f535bc99ef5d29ef6b95746f163998172d98",
+   "sha256": "181241502c8cfd616bb65a5b68c5e41c5f12ecd8277c435f57f8ed9781dfaf21"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/JavaNonPublicNonStaticFieldDetectorTest.java",
+   "mode": "100644",
+   "oid": "68a18ea9a14683d1f4b6af8416401d602ad90343",
+   "sha256": "9a2f5d08ef6ed2936bbce5558e6edbd0f017952b352fcce3291370b2581b54fc"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/NonPositionalFormatSubstitutionsTest.kt",
+   "mode": "100644",
+   "oid": "be5c19ef7ce7fc5146d597ef92a3a1f138bc25b1",
+   "sha256": "c8d3aa02b78346b033275c9027940ab61e9321eb999d5b94d914915471247c62"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/PreferIsEmptyOverSizeCheckTest.java",
+   "mode": "100644",
+   "oid": "9f40b4596bdb5635bf995895e2080286d2f43c3d",
+   "sha256": "f07d2ca0efab50618c551987425116218b61bb0390ded8354df7ca224fb21088"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/PrintStackTraceUsageTest.java",
+   "mode": "100644",
+   "oid": "d75b46fea86688f3eefeeacea4957f1d278ab50e",
+   "sha256": "097fb0fd96ca7033b59574c008e123c5181cca8371b63c358c7aedf9235c1513"
+  },
+  {
+   "path": "lint-rules/src/test/java/com/ichi2/anki/lint/rules/VariableNamingDetectorTest.kt",
+   "mode": "100644",
+   "oid": "d8af339284611d82291ed7bd78a9d52d03854fe3",
+   "sha256": "10dbb2762dad88b008c6c5900960bb76fd3719c3b8e891ee3681809a1cc0588e"
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+{"version": 1, "screen": "add_sheet_empty_list", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "Add to Cryptomator", "desc": "", "res": "org.cryptomator.lite:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [0, 1681, 1080, 1828]},
+  {"text": "Create new vault", "desc": "", "res": "org.cryptomator.lite:id/create_new_vault", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 1873, 1038, 1999]},
+  {"text": "Add existing vault", "desc": "", "res": "org.cryptomator.lite:id/add_existing_vault", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [42, 1999, 1038, 2125]}
+ ]}

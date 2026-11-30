@@ -1,0 +1,7 @@
+{
+  "app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/ConversationPagingNativeContractTest.kt": "0a198625653b0c77fa72e084136225854b792fc190824be7e5fc8df243c222ba",
+  "app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/ConversationPagingRecyclerViewContractTest.kt": "4e570b4b13de366c705a79e62d3457fec8648957410419f4791015c75f98c2eb",
+  "app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/NativeConversationQueries.kt": "5982970bb8ab70b104bf3fd754e032976b98fcb68ad60e9e288e04eb2adaa7de",
+  "app/src/androidTest/java/org/thoughtcrime/securesms/bench/paging/PublicConversationRows.kt": "68e97c7c32884d32a4d971ebdb396310e786aded5094d3c0bde0eea9ba1d125f",
+  "app/src/test/java/org/thoughtcrime/securesms/conversationlist/UnarchivedConversationListDataSourceTest.kt": "6ebd9a57c8c90e4b3c86f0ca29164069d8bd3361b5ea86443d242f29e32faa7b"
+}

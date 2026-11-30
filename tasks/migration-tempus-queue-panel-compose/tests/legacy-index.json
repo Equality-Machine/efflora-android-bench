@@ -1,0 +1,564 @@
+{
+ "api": [
+  {
+   "glob": [
+    "app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerQueueFragment.java",
+    "app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerQueueFragment.java/*"
+   ],
+   "kind": "file",
+   "label": "file app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerQueueFragment.java",
+   "paths": []
+  },
+  {
+   "glob": [
+    "app/src/main/java/com/eddyizm/tempus/ui/adapter/PlayerSongQueueAdapter.java",
+    "app/src/main/java/com/eddyizm/tempus/ui/adapter/PlayerSongQueueAdapter.java/*"
+   ],
+   "kind": "file",
+   "label": "file app/src/main/java/com/eddyizm/tempus/ui/adapter/PlayerSongQueueAdapter.java",
+   "paths": []
+  },
+  {
+   "glob": [
+    "app/src/main/java/com/eddyizm/tempus/ui/fragment/pager/PlayerControllerVerticalPager.java",
+    "app/src/main/java/com/eddyizm/tempus/ui/fragment/pager/PlayerControllerVerticalPager.java/*"
+   ],
+   "kind": "file",
+   "label": "file app/src/main/java/com/eddyizm/tempus/ui/fragment/pager/PlayerControllerVerticalPager.java",
+   "paths": []
+  },
+  {
+   "glob": [
+    "app/src/main/java/com/eddyizm/tempus/helper/recyclerview/NestedScrollableHost.kt",
+    "app/src/main/java/com/eddyizm/tempus/helper/recyclerview/NestedScrollableHost.kt/*"
+   ],
+   "kind": "file",
+   "label": "file app/src/main/java/com/eddyizm/tempus/helper/recyclerview/NestedScrollableHost.kt",
+   "paths": []
+  },
+  {
+   "glob": [
+    "app/src/main/res/layout/inner_fragment_player_queue.xml",
+    "app/src/main/res/layout/inner_fragment_player_queue.xml/*"
+   ],
+   "kind": "file",
+   "label": "file app/src/main/res/layout/inner_fragment_player_queue.xml",
+   "paths": []
+  },
+  {
+   "glob": [
+    "app/src/main/res/layout/item_player_queue_song.xml",
+    "app/src/main/res/layout/item_player_queue_song.xml/*"
+   ],
+   "kind": "file",
+   "label": "file app/src/main/res/layout/item_player_queue_song.xml",
+   "paths": []
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol PlayerQueueFragment",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "(?<![\\w$])PlayerQueueFragment(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol PlayerSongQueueAdapter",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "(?<![\\w$])PlayerSongQueueAdapter(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol PlayerControllerVerticalPager",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "(?<![\\w$])PlayerControllerVerticalPager(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol NestedScrollableHost",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "(?<![\\w$])NestedScrollableHost(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol InnerFragmentPlayerQueueBinding",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "(?<![\\w$])InnerFragmentPlayerQueueBinding(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol ItemPlayerQueueSongBinding",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "(?<![\\w$])ItemPlayerQueueSongBinding(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol playerQueueRecyclerView",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "(?<![\\w$])playerQueueRecyclerView(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol setPlayerControllerVerticalPagerDraggableState",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "(?<![\\w$])setPlayerControllerVerticalPagerDraggableState(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol playerBodyBottomSheetViewPager",
+   "paths": [
+    "app/src"
+   ],
+   "regex": "(?<![\\w$])playerBodyBottomSheetViewPager(?![\\w$])"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol ViewPager2",
+   "paths": [
+    "app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerBottomSheetFragment.java"
+   ],
+   "regex": "(?<![\\w$])ViewPager2(?![\\w$])"
+  },
+  {
+   "kind": "import",
+   "label": "import androidx.recyclerview.widget.RecyclerView",
+   "paths": [],
+   "regex": "^[ \\t]*import[ \\t]+(?:static[ \\t]+)?androidx\\.recyclerview\\.widget\\.RecyclerView(?=[\\s.;]|$)"
+  },
+  {
+   "kind": "import",
+   "label": "import androidx.recyclerview.widget.ItemTouchHelper",
+   "paths": [],
+   "regex": "^[ \\t]*import[ \\t]+(?:static[ \\t]+)?androidx\\.recyclerview\\.widget\\.ItemTouchHelper(?=[\\s.;]|$)"
+  },
+  {
+   "kind": "import",
+   "label": "import androidx.recyclerview.widget.LinearLayoutManager",
+   "paths": [],
+   "regex": "^[ \\t]*import[ \\t]+(?:static[ \\t]+)?androidx\\.recyclerview\\.widget\\.LinearLayoutManager(?=[\\s.;]|$)"
+  },
+  {
+   "kind": "android_view",
+   "label": "an AndroidView that wraps an old layout, binding or RecyclerView",
+   "paths": []
+  }
+ ],
+ "classes": [
+  {
+   "hashes": [
+    "10b9517190937a14",
+    "110e2946c3c339a9",
+    "133df853494c66bc",
+    "13de7758fa24fc74",
+    "1d04ccb34365eeeb",
+    "1f6a09de866d5391",
+    "1f9356f6a938b608",
+    "1ffc3b875bad8764",
+    "21cf33b78e1fdb3e",
+    "2203203b45520734",
+    "241d2b505aa3c1b2",
+    "34df0727eb4a166b",
+    "3cc42da576690e50",
+    "4d4ddab0c9ea3045",
+    "5df7191ce1829e0e",
+    "69081263250f9456",
+    "6da26c022d0826ad",
+    "7150f91b5e6ec91e",
+    "82568d4fb69ee49b",
+    "8cf9fd8dd284f84e",
+    "92b0847e8eb1d881",
+    "97e485d8f534fdbd",
+    "ab5102b120239e3d",
+    "b69ff3400be571e6",
+    "c08e2a7b8b674b99",
+    "c602c2c04595f39c",
+    "c6e198db4655001f",
+    "ccb48876410b8e98",
+    "d3b7bcd150de7633",
+    "da3179812ad22c50",
+    "dc77f9a22ff6cc32",
+    "e032f88b79927ef5",
+    "e86a52d4a8b6dfbe",
+    "ea734fba86627e20",
+    "ece96502b4f37094",
+    "f4386c45a68f5222",
+    "f8129210919aa9ea",
+    "f8790b634667f699",
+    "fb7fec819c95cd33"
+   ],
+   "kind": "source",
+   "name": "NestedScrollableHost",
+   "path": "app/src/main/java/com/eddyizm/tempus/helper/recyclerview/NestedScrollableHost.kt"
+  },
+  {
+   "hashes": [
+    "02ac397e313bbcb8",
+    "06eca99af3a1ad0e",
+    "12dc07952334ddee",
+    "248307752722de3c",
+    "2b1ac5d12c92b3b8",
+    "2cf063b76d1c9eff",
+    "2dfa7837b196d1d3",
+    "2fcbf4c5d93f2229",
+    "3132dd3d35c72de8",
+    "3ba4e8cec725a18b",
+    "3e9da3d609f428b6",
+    "4ad8f9ca27696231",
+    "52639244e9b0b901",
+    "54210f9ef0edd41f",
+    "58b9efedc582cc9f",
+    "61c415a7a9ed74a5",
+    "64c022b14735f293",
+    "68bee7a29b375d79",
+    "72f4cad2e8c8f39d",
+    "7d73b0adc0c35196",
+    "82701bf258e49fcc",
+    "8c962a4dca084042",
+    "8d1589e7514f113a",
+    "8e62d84cb4a9a9ed",
+    "99769ca614e14181",
+    "a196dc02aeeec924",
+    "a5a4116e73f41ce7",
+    "a99e930dc3efaa19",
+    "b0f966bd6b018b86",
+    "b8f3ad14c47202b3",
+    "bdcac71c254a6c84",
+    "c14351751e2253eb",
+    "c426c015e1b25c8a",
+    "d9e5832ad042f0ba",
+    "dd24efbea466cdaa",
+    "e4ebd9c31dba662f",
+    "ec8c39e5228623ea",
+    "ef77788e525ecef6",
+    "effdaf8e2b12c4fa",
+    "f6ee37dbf3c33068",
+    "fadbfdf155b8ead0",
+    "fdc0dc0821b6f1fd",
+    "fec14e33c5436818"
+   ],
+   "kind": "source",
+   "name": "PlayerSongQueueAdapter",
+   "path": "app/src/main/java/com/eddyizm/tempus/ui/adapter/PlayerSongQueueAdapter.java"
+  },
+  {
+   "hashes": [
+    "015f2fce88a3c317",
+    "0789f86a9a0242da",
+    "095d7b47c95407e7",
+    "0a16891b07bb9ae5",
+    "0a1db205697390ff",
+    "0b45ae6606a0714f",
+    "0b5dc38e14a9f0e1",
+    "1329c31afdb86b3d",
+    "141e902b46481817",
+    "14586a991b715d6b",
+    "183af5acbc4e683d",
+    "1df7bdb6fd211a8a",
+    "1e0e4e64793b0505",
+    "21095cb834dd6a75",
+    "232fd6ea11b7f337",
+    "248d9e52782c7101",
+    "2653b6b633c8a513",
+    "26d04ffad7fae487",
+    "27386c091f84d973",
+    "29fb437f5fac0ce6",
+    "2d690cb9a4dd77ff",
+    "2dfc8031b3cb47a9",
+    "2f363a02c696174e",
+    "30b74c55d6eb83aa",
+    "32631f645fd59883",
+    "33306644b6bbb93f",
+    "33a86838faa9e4cf",
+    "33c1ce016ffcc1d8",
+    "3569d62b12d7ff54",
+    "3619c08427dcb31c",
+    "38ced3fe330dbca5",
+    "3f2b39e11e3dff4c",
+    "3f73b424aaed9ad2",
+    "42ebf08b8f068f66",
+    "433aab818f2eb33a",
+    "43aa08531db90b90",
+    "43ab04e797e9f759",
+    "443297362d67a037",
+    "47100d15c10b8d42",
+    "47a461b64e4c875e",
+    "484927b84f758815",
+    "495eeb0bf714a18e",
+    "4997d37cea6e1ffe",
+    "4bcf75e21daa707b",
+    "4c51a6605636f4f5",
+    "4da696a643f16180",
+    "4ee25478046a750f",
+    "4f857573909103f4",
+    "50b12af4d44881cb",
+    "50fa0f4fe9c77d4a",
+    "52fac45e6ad6b492",
+    "53a61f52b2f4d8ee",
+    "53b8df2ec1e2d283",
+    "53cb6af6d544adbc",
+    "5543fb85873c5eed",
+    "556201f62534b892",
+    "5719bef67e79d9c4",
+    "578606082a55744e",
+    "59e3978989352e62",
+    "5d36b9b9e691b927",
+    "5d90c7bb3318bafa",
+    "5ff64cef81d74796",
+    "6024d014b5b1cf2c",
+    "620cbb1aa803960b",
+    "6220a46b4abe1fd9",
+    "6739229368028ee8",
+    "6a10c7d50cfb5a3d",
+    "6d83aa8e244e7485",
+    "6f1f3834973e7974",
+    "6f6da9a83a8124ae",
+    "6fe43ffc5727016b",
+    "7493c8091f76ced9",
+    "76880721362d8929",
+    "77369977cc55e558",
+    "794b5945ddea020c",
+    "796789f27fb9eb87",
+    "798444c0b171238e",
+    "7b00d2f30ed143d2",
+    "7c23d8ac22b39d06",
+    "7cb71a13f898e3b2",
+    "7cba9cc5ee90bbe2",
+    "7cd336b4df653fc1",
+    "80d33954ea91ff5d",
+    "8214f879410d18b1",
+    "8431d5d06f7b8400",
+    "8846b1c394a16741",
+    "888eb539bfa3cc1c",
+    "88d611a1fd5f20da",
+    "8ac8c1dd343814c2",
+    "8b42072c3a3cec3f",
+    "8c347ef6afae2339",
+    "8d591a8352b15d74",
+    "8f3b71f253938f40",
+    "8f609defcb6c6527",
+    "915247c3a557d77a",
+    "91794e3953ae1b58",
+    "91e065994a25378a",
+    "92a2db659b45a25f",
+    "962e403d28ab342d",
+    "9660017b4cd52f3d",
+    "9691e26b3c80ce4c",
+    "978d7e7701091697",
+    "9b66e7cc3bd64b05",
+    "9bccb15745e8a5c7",
+    "9ee77c3ac2dd2577",
+    "a0b17ba778949e99",
+    "a0b999233efd24c8",
+    "a3d882dc31177832",
+    "a4655e54859c0720",
+    "acd4c335211ef787",
+    "adba6a370ba2068e",
+    "b0970f3bd4478bf5",
+    "b25d68ebc1f95f13",
+    "b3475dd47ab79984",
+    "b674b9ab6f4292c9",
+    "b9a8949a155a151b",
+    "ba6ee6aeeaa7d1f8",
+    "bb42d2402395089b",
+    "be416f838d1b66c8",
+    "bf4526b77530f3fb",
+    "c040cc9dbb03e394",
+    "c0d69523c26c52af",
+    "c234576aa87729d8",
+    "c9dfd9ae37628a7e",
+    "cc59318d0f0ef3c0",
+    "cd28c61db9e47e8b",
+    "cf7bdf08bb07b0da",
+    "d0ba57f179cbb38e",
+    "d1a04cfca6ce7c4d",
+    "d549714661617719",
+    "d56b107cb422d518",
+    "d589e73bf598aae1",
+    "d639a29f48a5ed08",
+    "d63ab100b833258c",
+    "d6a4057c8bdb5a76",
+    "d7ecf89cfa2df02c",
+    "d7fc6cf89b123e0b",
+    "d87e9dfc938f5909",
+    "da487225293a179f",
+    "db11ea06ac179319",
+    "dbfd1e1bc4b857ce",
+    "de041e0835af2de0",
+    "de9b57fc42eace5b",
+    "dec492bb4f3a402d",
+    "e10deb0454e0100e",
+    "e1ad96cd22a76c8d",
+    "e2468f9fc5c59bb3",
+    "e74662548075ee2b",
+    "e7e8db1de96fbb3b",
+    "e9ee918000149be6",
+    "eae2acac3ab5d1ef",
+    "eb621197b471411e",
+    "edaa108b14a77313",
+    "ee46d49308faecd6",
+    "eec22e4bc5855d51",
+    "f0bd49a88d0706cc",
+    "f17bc8e5326a26b8",
+    "f237bd6cc2793730",
+    "f47d0d839bc4b5d5",
+    "f4906e7351d8194b",
+    "f4f2f261bc45f809",
+    "f6aaab3f55578a68",
+    "f77158c296f78c63",
+    "f881f09aa7db7dba",
+    "f900052d140bc03c",
+    "fc31609ea9dccde9",
+    "fd3dad7e6eb4084b",
+    "fe8e0ff61711c1a5",
+    "ffef753798abf2d8"
+   ],
+   "kind": "source",
+   "name": "PlayerQueueFragment",
+   "path": "app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerQueueFragment.java"
+  },
+  {
+   "hashes": [
+    "0ced9fbb4cd287e0",
+    "1f05a9ec09e8d2cc",
+    "3656600697eed30c",
+    "3979303c5e5bceb8",
+    "399b6725c6f93938",
+    "770c8bce083bda24",
+    "7f04b5b229e05393",
+    "854dd4e72765ee50",
+    "a9d9f6c0802aa9a3",
+    "bb1ded293b849f0c",
+    "da8a09aaa28360c1",
+    "e8965e93bc1b21c0"
+   ],
+   "kind": "source",
+   "name": "PlayerControllerVerticalPager",
+   "path": "app/src/main/java/com/eddyizm/tempus/ui/fragment/pager/PlayerControllerVerticalPager.java"
+  },
+  {
+   "hashes": [
+    "0ddcc3420e7170a6",
+    "12dfc38da792a5be",
+    "1768ba8ca20bf332",
+    "2080456b683729f5",
+    "2847fd935a3cc150",
+    "4246cc55d0698482",
+    "506591bd3f9b3c58",
+    "57cf89a7846b5115",
+    "5e3a2de64424b1e1",
+    "6018330c81108b14",
+    "62eefe780bc41d94",
+    "73c48255567b4bef",
+    "abcd2652f3514bd5",
+    "ac7bf439f975e29f",
+    "af3356a4e54976c4",
+    "c11e845413128ee7",
+    "c40afa348337091e",
+    "c5bce80af777f220",
+    "c7f03819a27ac190",
+    "d52f0afa795dc606",
+    "dc4596ee5b1d7c49",
+    "e1ce19cf4ca05a68",
+    "fca9159bdbdb4e51"
+   ],
+   "kind": "layout",
+   "name": "inner_fragment_player_queue",
+   "path": "app/src/main/res/layout/inner_fragment_player_queue.xml"
+  },
+  {
+   "hashes": [
+    "13e38f32199f43f1",
+    "15c707216d7e36ae",
+    "1d107ba871014789",
+    "1f387a65561ea514",
+    "33df764adab28680",
+    "347ffcbd9a4c2bfb",
+    "4331f781aa6c3fd5",
+    "69b9e208f647383b",
+    "6ca06fe33d503ed2",
+    "7a5423893659c999",
+    "95eb7dc2ce9310cc",
+    "9abad0227238eb83",
+    "a7265f22f6d5dd1f",
+    "ecd9c0939da55b7a",
+    "ed81103381cd9b98",
+    "f3bfa63b820e5d8f",
+    "f6b966632dd357bb"
+   ],
+   "kind": "layout",
+   "name": "item_player_queue_song",
+   "path": "app/src/main/res/layout/item_player_queue_song.xml"
+  }
+ ],
+ "dropped": [
+  {
+   "kind": "symbol",
+   "label": "symbol inner_fragment_player_queue",
+   "paths": [
+    "app/src"
+   ],
+   "why": "finds nothing on the start"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol item_player_queue_song",
+   "paths": [
+    "app/src"
+   ],
+   "why": "finds nothing on the start"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol player_queue_recycler_view",
+   "paths": [
+    "app/src"
+   ],
+   "why": "finds nothing on the start"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol player_body_bottom_sheet_view_pager",
+   "paths": [
+    "app/src"
+   ],
+   "why": "finds nothing on the start"
+  },
+  {
+   "kind": "import",
+   "label": "import com.google.android.material.floatingactionbutton",
+   "paths": [],
+   "why": "finds nothing on the start"
+  }
+ ],
+ "format": "intentgen.legacy-index",
+ "format_version": 1,
+ "left_out": [],
+ "reference_max": 0.25,
+ "scope": [
+  "app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerQueueFragment.java",
+  "app/src/main/java/com/eddyizm/tempus/ui/adapter/PlayerSongQueueAdapter.java",
+  "app/src/main/java/com/eddyizm/tempus/ui/fragment/pager/PlayerControllerVerticalPager.java",
+  "app/src/main/java/com/eddyizm/tempus/helper/recyclerview/NestedScrollableHost.kt",
+  "app/src/main/res/layout/inner_fragment_player_queue.xml",
+  "app/src/main/res/layout/item_player_queue_song.xml",
+  "app/src/main/res/layout/player_body_bottom_sheet.xml",
+  "app/src/main/java/com/eddyizm/tempus/ui/fragment/PlayerBottomSheetFragment.java"
+ ],
+ "threshold": 0.5,
+ "too_small": 1
+}

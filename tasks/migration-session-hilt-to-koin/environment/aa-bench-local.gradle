@@ -1,0 +1,15 @@
+// The project's own Maven repository for libsession-util-android (oxen.rocks) is not reachable from the build
+// machines; the one artifact it serves is shipped with the environment in /opt/bench-local/m2 and every repository
+// pointing at oxen.rocks is redirected there. Runs before the build kit's zz-bench-mirrors.gradle.
+def benchLocal = 'file:///opt/bench-local/m2/'
+def benchLocalFix = { repo ->
+    if (repo instanceof MavenArtifactRepository && repo.url.toString().contains('oxen.rocks')) repo.url = benchLocal
+}
+gradle.settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.all(benchLocalFix)
+    settings.dependencyResolutionManagement.repositories.all(benchLocalFix)
+}
+allprojects {
+    buildscript.repositories.all(benchLocalFix)
+    repositories.all(benchLocalFix)
+}

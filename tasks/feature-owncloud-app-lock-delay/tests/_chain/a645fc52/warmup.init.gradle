@@ -1,0 +1,10 @@
+allprojects {
+  tasks.withType(Test).configureEach {
+    maxHeapSize = '3g'
+    maxParallelForks = 1
+    ignoreFailures = true
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+    // Robolectric fetches its android-all runtime once, from the Maven Central mirror the image builders reach
+    systemProperty 'robolectric.dependency.repo.url', 'https://maven.aliyun.com/repository/public'
+  }
+}

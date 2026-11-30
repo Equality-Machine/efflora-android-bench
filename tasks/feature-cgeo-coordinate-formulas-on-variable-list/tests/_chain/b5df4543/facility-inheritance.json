@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "purpose": "retain actual accepted original grading image; copy ONLY independent SDK/AVD donor directories",
+  "slug": "cgeo-coordinate-formulas-on-variable-list",
+  "source_accepted_main": {
+    "image": "efflora-acr-registry-vpc.cn-hangzhou.cr.aliyuncs.com/efflora/tasks@sha256:a4e395a4a173518e3d3b45ca0842dfd82a1e9857cb846349218b1dbf098f5322",
+    "source_version_id": "024d1213-46b2-445d-9ada-6964869f2b0b"
+  },
+  "prior_capture_verifier": {
+    "image": "efflora-acr-registry-vpc.cn-hangzhou.cr.aliyuncs.com/efflora/tasks@sha256:25790cde4319df7e1f1e63010ea13f9d9b19f5e062d9149201a5f9e196b82d62",
+    "preview_id": "42a2b9cd-e563-4db6-82bb-286bd0fdbba8",
+    "build_work_item_id": "4b76aaaf-fca1-455a-a446-6a564547134d",
+    "env_hash": "03a002be8877619005413a9b719d3af00110639c1e88bd04212178d1bcffcc56",
+    "submitted_original_zip_sha256": "3a92c2571feea2234974ba3af33b26740c91ad5dd56253d5569f2186abbb900c",
+    "cloud_nop_package_sha256": "f730a995bea841c5c02bb88d5d6c3bfa5f88dea57d2b0b93f6a6b9de3e8e2b2a",
+    "actual_status_source": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/groups/feature_contracts/runtime-diagnostics/cgeo-coordinate-formulas-on-variable-list/r3-capture/status.json",
+    "effective_package_native_binding_required": true
+  },
+  "before_sha": "b7ea4da054cd9aac07e467b2d36e020cc3164241",
+  "development_git_head": "edd1aeaaf00dd3be95c0538c14bbe89aa00bbbfb",
+  "raw_commit": "tree 93190ccad782ee72fc5b662b94da15f36b3dc0cd\nauthor Android Bench <android-bench@efflora.invalid> 946684800 +0000\ncommitter Android Bench <android-bench@efflora.invalid> 946684800 +0000\n\nstart\n",
+  "source_startup_environment_unchanged": true,
+  "new_sdk_download_performed": false,
+  "new_runtime_starter_sha256": "0818b4336610379213f9d351b39c6c06512a25733e9953d5ec913fb6a9e9bf91",
+  "normal_scored_use_requires_frozen_references_and_valid_controls": true,
+  "source_accepted_grading": {
+    "image": "efflora-acr-registry-vpc.cn-hangzhou.cr.aliyuncs.com/efflora/tasks@sha256:a4e395a4a173518e3d3b45ca0842dfd82a1e9857cb846349218b1dbf098f5322",
+    "component": "main",
+    "source_version_id": "024d1213-46b2-445d-9ada-6964869f2b0b",
+    "source_version_record": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/lanes/cgeo-coordinate-formulas-on-variable-list/source-version.json"
+  },
+  "sdk_cache_only_source": {
+    "image": "efflora-acr-registry-vpc.cn-hangzhou.cr.aliyuncs.com/efflora/tasks@sha256:25790cde4319df7e1f1e63010ea13f9d9b19f5e062d9149201a5f9e196b82d62",
+    "preview_id": "42a2b9cd-e563-4db6-82bb-286bd0fdbba8",
+    "build_work_item_id": "4b76aaaf-fca1-455a-a446-6a564547134d",
+    "env_hash": "03a002be8877619005413a9b719d3af00110639c1e88bd04212178d1bcffcc56",
+    "submitted_original_zip_sha256": "3a92c2571feea2234974ba3af33b26740c91ad5dd56253d5569f2186abbb900c",
+    "cloud_nop_package_sha256": "f730a995bea841c5c02bb88d5d6c3bfa5f88dea57d2b0b93f6a6b9de3e8e2b2a",
+    "actual_status_source": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/groups/feature_contracts/runtime-diagnostics/cgeo-coordinate-formulas-on-variable-list/r3-capture/status.json",
+    "effective_package_native_binding_required": true
+  },
+  "cache_protocol": "root_gradle_with_frozen_mirror",
+  "previous_failed_facility_revision": "/Users/efflora/Documents/android_bench/output/verifier-standard-upgrade-20261103/lanes/cgeo-coordinate-formulas-on-variable-list/facility-r2",
+  "other_task_main_or_private_cache_inherited": false
+}

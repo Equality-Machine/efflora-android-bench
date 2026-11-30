@@ -1,0 +1,44 @@
+{
+  "allowed": [
+    "The new form-update-method and frequency rows and their summaries/choices, removal or replacement of the legacy periodic/mirror controls, and layout movement caused by these task-required changes.",
+    "One-pixel/anti-aliasing differences and transient device-status indicators.",
+    "「the experimental \"Exactly match server\" switch is removed.」: The frozen Experimental page contains only that obsolete mirror switch. As part of removing it, either remove the now-empty Experimental entry and its warning icon from General Settings, or retain an empty entry. This exception applies only to that now-empty destination; every other unrelated setting preserves its existing label, icon, value and behavior."
+  ],
+  "required": [
+    "「visual redesign are outside scope.」: preserve existing unrelated settings, their labels, icons, values and single-choice dialog behavior."
+  ],
+  "screens": {
+    "general_settings": {
+      "steps": [
+        "Open the app main menu.",
+        "Open overflow and choose General Settings."
+      ],
+      "required": [
+        "「visual redesign are outside scope.」: preserve existing unrelated settings, their labels, icons, values and single-choice dialog behavior."
+      ],
+      "allowed": [
+        "「the experimental \"Exactly match server\" switch is removed.」: The frozen Experimental page contains only that obsolete mirror switch. As part of removing it, either remove the now-empty Experimental entry and its warning icon from General Settings, or retain an empty entry. This exception applies only to that now-empty destination; every other unrelated setting preserves its existing label, icon, value and behavior."
+      ]
+    },
+    "form_management": {
+      "steps": [
+        "Open General Settings from the main menu.",
+        "Open the existing Form management section."
+      ],
+      "required": [
+        "「visual redesign are outside scope.」: preserve existing unrelated settings, their labels, icons, values and single-choice dialog behavior."
+      ]
+    },
+    "auto_send_dialog": {
+      "steps": [
+        "Open Form management from General Settings.",
+        "Scroll to the pre-existing Auto send preference and open its choice dialog."
+      ],
+      "required": [
+        "「visual redesign are outside scope.」: preserve existing unrelated settings, their labels, icons, values and single-choice dialog behavior."
+      ]
+    }
+  },
+  "pixel_checks": [],
+  "structure_ignore": []
+}

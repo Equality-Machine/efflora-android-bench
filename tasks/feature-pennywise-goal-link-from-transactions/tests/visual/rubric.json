@@ -1,0 +1,159 @@
+{
+ "allowed": [
+  "「exact spacing and fonts may differ」: small differences in spacing, padding, font rendering, text anti-aliasing and icon rendering are not failures.",
+  "New elements the task adds (「Apart from the new menu item, the panel, the \"Toward goals\" section and the merchant-titled entries」) may appear anywhere on the screen and look any way; other elements may move to make room for them, and content they push below the bottom edge of the screenshot is not missing.",
+  "The status bar and the navigation bar are not drawn in these screenshots; their absence is not a difference."
+ ],
+ "required": [
+  "「Transaction details and the goal detail screen look and behave as today in light and dark theme: same content, order, wording, colors and theme」: every element of the reference listed for this screen must be present in the actual screenshot, with the same wording, in the same order and with the same colors; one missing, extra, reworded or recolored item is a failure."
+ ],
+ "screens": {
+  "txn_detail_light": {
+   "steps": [
+    "Store an expense \"Swiggy\" of ₹1,000 (INR) on Thu, Oct 1, 2026 12:30 PM, category Food & Dining, bank HDFC Bank, account 1234, not linked to any goal or loan.",
+    "Open its Transaction details screen in light theme (no menu, no panel open)."
+   ],
+   "allowed": [],
+   "required": [
+    "Top bar: back arrow on the left; on the right exactly two icons, the pencil (Edit) and the three-dot overflow (\"More actions\"); the large title \"Transaction Details\" below. An extra icon in the top bar is a failure (「The \"More actions\" menu of Transaction details has an \"Add to goal\" item.」: the new action belongs in the overflow menu, not the bar).",
+    "Hero card (rounded, light tinted surface) with, top to bottom: the orange Swiggy brand icon, the name \"Swiggy\", a pink-tinted \"Expense\" chip with a red down-trend icon and red text, a gray \"Mark as loan\" chip with a swap icon, and the amount \"-₹1,000\" in large bold red. Each of these is required (「same content, order, wording, colors and theme」).",
+    "A rounded card \"Exclude from analytics\" with a chart icon, the subtitle \"Kept in history & balance, ignored in spending stats\" and a switch in the off position (「same content, order, wording, colors and theme」).",
+    "Detail rows in this order, each with its icon, a gray label and a dark value, separated by thin dividers: Date & Time \"Thu, Oct 1, 2026 · 12:30 PM\"; Category \"Food & Dining\"; Bank \"HDFC Bank\"; Classification \"Personal\"; Account \"1234\" (「same content, order, wording, colors and theme」).",
+    "No \"Toward goals\" section is shown: 「An unlinked transaction shows no such section.」"
+   ]
+  },
+  "txn_detail_dark": {
+   "steps": [
+    "Same transaction as txn_detail_light.",
+    "Open its Transaction details screen in dark theme."
+   ],
+   "allowed": [],
+   "required": [
+    "Dark theme (「in light and dark theme」): near-black page background, dark gray card surfaces for the hero card and the \"Exclude from analytics\" card, light text and icons.",
+    "Hero card: orange Swiggy icon, \"Swiggy\", a dark red-tinted \"Expense\" chip with salmon/red text and icon, a gray \"Mark as loan\" chip, and \"-₹1,000\" in large bold light red; each is required (「same content, order, wording, colors and theme」).",
+    "Top bar with back arrow, pencil and three-dot icons only, and the title \"Transaction Details\" (「same content, order, wording, colors and theme」).",
+    "\"Exclude from analytics\" card with subtitle and an off switch; then the rows Date & Time, Category, Bank, Classification, Account with the same values and order as in the reference (「same content, order, wording, colors and theme」).",
+    "No \"Toward goals\" section: 「An unlinked transaction shows no such section.」"
+   ]
+  },
+  "txn_detail_menu": {
+   "steps": [
+    "Same transaction as txn_detail_light, light theme.",
+    "Tap the three-dot \"More actions\" button in the top bar; the overflow menu opens."
+   ],
+   "allowed": [
+    "「The \"More actions\" menu of Transaction details has an \"Add to goal\" item.」: one extra item \"Add to goal\" (any icon, any position in the menu) is expected and is not a failure; the menu grows to fit it."
+   ],
+   "required": [
+    "Apart from \"Add to goal\", the menu holds exactly these items in this order: \"Add to group\" with a folder icon, \"Duplicate\" with a copy icon, \"Report issue\" with a bug icon, then a thin divider, then \"Delete\" in red with a red trash icon. One of them missing, reworded, recolored or moved out of the menu is a failure (「same content, order, wording, colors and theme」).",
+    "The menu is a light raised surface anchored at the top right under the three-dot button, over the Transaction details screen, which is otherwise as in txn_detail_light (Swiggy hero card with Expense and Mark as loan chips and -₹1,000 in red, detail rows) (「same content, order, wording, colors and theme」)."
+   ]
+  },
+  "goal_detail_light": {
+   "steps": [
+    "Store an INR goal \"Trip\", target ₹10,000, due Jan 31, 2026 (past due).",
+    "Add money typed on the goal (no transaction): ₹2,000 on Dec 1, 2025 with note \"Bonus\"; ₹2,270 on Dec 15, 2025 converted from AED 100; take out ₹500 on Jan 10, 2026 with note \"Repairs\".",
+    "Open the goal's detail screen in light theme."
+   ],
+   "allowed": [],
+   "required": [
+    "Top bar: back arrow, the title \"Trip\", and a three-dot icon on the right (「same content, order, wording, colors and theme」).",
+    "Progress card: a blue progress ring about 37% full with \"37%\" and \"₹3,770\" inside, \"₹3,770 of ₹10,000\" below it and a red \"Missed by ₹6,230\" pill on a pink background (「same content, order, wording, colors and theme」).",
+    "Two stat tiles side by side: \"Left\" ₹6,230 and \"Per month\" ₹6,230; then a \"Due date\" row with a calendar icon, \"Jan 31, 2026\" and \"Missed by ₹6,230\" in red (「same content, order, wording, colors and theme」).",
+    "A filled dark-blue \"Add money\" button with a plus icon and an outlined \"Take out\" button with a minus icon, side by side; both are required (「same content, order, wording, colors and theme」).",
+    "Under the header \"Money in and out\", exactly three entries in this order: \"Withdrawal\" with \"Jan 10, 2026 · Repairs\" and \"-₹500\" in gray; \"Contribution\" with \"Dec 15, 2025 · From AED100\" and \"+₹2,270\" in green; \"Contribution\" with \"Dec 1, 2025 · Bonus\" and \"+₹2,000\" in green. These entries don't come from a transaction, so they keep the titles \"Withdrawal\" and \"Contribution\" (「an entry linked to a transaction is titled with that transaction's current merchant name instead of \"Contribution\"」; 「the goal detail screen look and behave as today」); a missing, retitled or recolored entry is a failure."
+   ]
+  },
+  "goal_detail_dark": {
+   "steps": [
+    "Same goal and money as goal_detail_light.",
+    "Open the goal's detail screen in dark theme."
+   ],
+   "allowed": [],
+   "required": [
+    "Dark theme (「in light and dark theme」): near-black background, dark gray cards and tiles, light text.",
+    "Progress card with the blue ring, \"37%\", \"₹3,770\", \"₹3,770 of ₹10,000\" and a \"Missed by ₹6,230\" pill; the \"Left\" and \"Per month\" tiles (₹6,230 each); the \"Due date\" row with \"Jan 31, 2026\" and \"Missed by ₹6,230\" in light red (「same content, order, wording, colors and theme」).",
+    "A filled light-blue \"Add money\" button with dark text and a plus icon, and an outlined \"Take out\" button with a minus icon; both are required (「same content, order, wording, colors and theme」).",
+    "Under \"Money in and out\", exactly three entries in this order: \"Withdrawal\" (Jan 10, 2026 · Repairs, \"-₹500\" in gray), \"Contribution\" (Dec 15, 2025 · From AED100, \"+₹2,270\" in light green), \"Contribution\" (Dec 1, 2025 · Bonus, \"+₹2,000\" in light green) (「an entry linked to a transaction is titled with that transaction's current merchant name instead of \"Contribution\"」; 「the goal detail screen look and behave as today」); one missing, retitled or recolored entry is a failure."
+   ]
+  },
+  "goal_detail_edit_sheet": {
+   "steps": [
+    "Same goal and money as goal_detail_light, light theme.",
+    "On the goal's detail screen tap the entry \"Contribution\" dated \"Dec 1, 2025 · Bonus\"; the edit sheet opens."
+   ],
+   "allowed": [],
+   "required": [
+    "Tapping a typed entry still opens the edit sheet (「editing or deleting typed contributions」; 「the goal detail screen look and behave as today」): a bottom sheet with a drag handle over the dimmed goal detail screen, titled \"Edit contribution\".",
+    "In the sheet, in this order: a grayed-out (disabled) \"Currency\" field showing \"INR\" next to an \"Amount\" field showing \"2000\"; a \"Date\" field \"Dec 1, 2025\" with a calendar icon; a \"Note (optional)\" field \"Bonus\"; at the bottom a red \"Delete\" text button on the left and a filled \"Save\" button on the right. One of them missing is a failure (「same content, order, wording, colors and theme」).",
+    "Behind the scrim the goal detail shows the \"Trip\" title, the 37% ring card with \"₹3,770 of ₹10,000\" and the red \"Missed by ₹6,230\" texts (「same content, order, wording, colors and theme」)."
+   ]
+  }
+ },
+ "pixel_checks": [
+  {
+   "name": "expense_chip_tint",
+   "screens": [
+    "txn_detail_light",
+    "txn_detail_menu"
+   ],
+   "color": "#eedae0",
+   "tolerance": 6,
+   "min_share": 0.5
+  },
+  {
+   "name": "expense_chip_tint_dark",
+   "screens": [
+    "txn_detail_dark"
+   ],
+   "color": "#32252a",
+   "tolerance": 6,
+   "min_share": 0.5
+  },
+  {
+   "name": "card_surface",
+   "screens": [
+    "txn_detail_light"
+   ],
+   "tolerance": 3,
+   "min_share": 0.5
+  },
+  {
+   "name": "card_surface_dark",
+   "screens": [
+    "txn_detail_dark"
+   ],
+   "tolerance": 3,
+   "min_share": 0.5
+  },
+  {
+   "name": "overflow_menu_surface",
+   "screens": [
+    "txn_detail_menu"
+   ],
+   "color": "#eeedf4",
+   "tolerance": 3,
+   "min_share": 0.5
+  },
+  {
+   "name": "primary_button_fill",
+   "screens": [
+    "goal_detail_light",
+    "goal_detail_edit_sheet"
+   ],
+   "color": "#475d92",
+   "tolerance": 8,
+   "min_share": 0.5
+  },
+  {
+   "name": "primary_button_fill_dark",
+   "screens": [
+    "goal_detail_dark"
+   ],
+   "color": "#b0c6ff",
+   "tolerance": 8,
+   "min_share": 0.5
+  }
+ ],
+ "structure_ignore": []
+}

@@ -1,0 +1,26 @@
+// Build environment only: the image builders cannot reach Google Maven, Maven Central, the Gradle plugin portal
+// or JitPack directly, so every repository the project declares is answered by a mirror (Aliyun) or, for the
+// single JitPack artifact, by a local Maven directory baked into the image. Offline builds resolve from the
+// same repositories, so this script stays in place for the whole life of the image.
+def mirrored = { RepositoryHandler repos ->
+    repos.configureEach { repo ->
+        if (!(repo instanceof MavenArtifactRepository)) {
+            return
+        }
+        def url = repo.url.toString()
+        if (url.startsWith('https://dl.google.com/dl/android/maven2')) {
+            repo.url = 'https://maven.aliyun.com/repository/google/'
+        } else if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+            repo.url = 'https://maven.aliyun.com/repository/public/'
+        } else if (url.startsWith('https://plugins.gradle.org/m2')) {
+            repo.url = 'https://maven.aliyun.com/repository/gradle-plugin/'
+        } else if (url.startsWith('https://jitpack.io')) {
+            repo.url = 'file:///opt/bench/m2-local/'
+        }
+    }
+}
+
+beforeSettings { settings ->
+    mirrored(settings.pluginManagement.repositories)
+    mirrored(settings.dependencyResolutionManagement.repositories)
+}

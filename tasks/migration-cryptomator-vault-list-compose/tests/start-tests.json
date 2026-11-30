@@ -1,0 +1,68 @@
+{
+  "format": "intentgen.start-tests",
+  "format_version": 1,
+  "version": 1,
+  "run": "l005-ec8525",
+  "commands": {
+    "unit_test": [
+      "./gradlew benchStartUnitTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=LiteDebug --continue --offline --console=plain"
+    ],
+    "android_test": [
+      "./gradlew benchStartAndroidTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=LiteDebug --continue --offline --console=plain -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000"
+    ],
+    "variants": [
+      "LiteDebug"
+    ]
+  },
+  "passed": 1075,
+  "failed": [],
+  "removed": [
+    {
+      "files": [
+        "util/src/androidTest/"
+      ],
+      "tests": [],
+      "why": "removed by the program: the instrumented tests of module :util do not build or run on the start in the offline grading image (:util:checkLiteDebugAndroidTestAarMetadata): no test results",
+      "by": "program"
+    },
+    {
+      "files": [
+        "data/src/test/java/org/cryptomator/data/cloud/webdav/network/PropfindResponseParserTest.java"
+      ],
+      "tests": [
+        "testLiteDebugUnitTest#Test testEmptyResponseLeadsToEmptyCloudNodeList()(org.cryptomator.data.cloud.webdav.network.PropfindResponseParserTest)",
+        "testLiteDebugUnitTest#Test testFileResponseLeadsToFileAndFoldersInCloudNodeList()(org.cryptomator.data.cloud.webdav.network.PropfindResponseParserTest)",
+        "testLiteDebugUnitTest#Test testFileResponseLeadsToFileInCloudNodeList()(org.cryptomator.data.cloud.webdav.network.PropfindResponseParserTest)",
+        "testLiteDebugUnitTest#Test testFolderResponseLeadsToFolderInCloudNodeList()(org.cryptomator.data.cloud.webdav.network.PropfindResponseParserTest)",
+        "testLiteDebugUnitTest#Test testFolderWithoutServerPartInHrefResponseLeadsToFolderInCloudNodeListWithCompleteUrl()(org.cryptomator.data.cloud.webdav.network.PropfindResponseParserTest)",
+        "testLiteDebugUnitTest#Test testMallFormattedResponseLeadsToXmlPullParserException()(org.cryptomator.data.cloud.webdav.network.PropfindResponseParserTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testLiteDebugUnitTest#Test testEmptyResponseLeadsToEmptyCloudNodeList()(org.cryptomator.data.cloud.webdav.network.PropfindResponseParserTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "data/src/test/java/org/cryptomator/data/documents/DocumentContentCacheTest.kt"
+      ],
+      "tests": [
+        "testLiteDebugUnitTest#Test a writer whose own copy can't be created leaves the copy it would have been made from unclaimed()(org.cryptomator.data.documents.DocumentContentCacheTest)",
+        "testLiteDebugUnitTest#Test a writer's own copy that can't be filled is dropped and leaves the copy it was made from unclaimed()(org.cryptomator.data.documents.DocumentContentCacheTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testLiteDebugUnitTest#Test a writer whose own copy can't be created leaves the copy it would have been made from unclaimed()(org.cryptomator.data.documents.DocumentContentCacheTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "presentation/src/test/java/org/cryptomator/presentation/presenter/VaultListPresenterTest.java"
+      ],
+      "tests": [
+        "testLiteDebugUnitTest#Test testThirdUnlockFromVaultListMarksReviewRequestPendingWithoutRequestingIt()(org.cryptomator.presentation.presenter.VaultListPresenterTest)",
+        "testLiteDebugUnitTest#Test testUnlockFromVaultListIsCountedInPremiumFlavor()(org.cryptomator.presentation.presenter.VaultListPresenterTest)",
+        "testLiteDebugUnitTest#Test testUnlocksAfterTheThirdDoNotMarkReviewRequestPendingAgain()(org.cryptomator.presentation.presenter.VaultListPresenterTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testLiteDebugUnitTest#Test testThirdUnlockFromVaultListMarksReviewRequestPendingWithoutRequestingIt()(org.cryptomator.presentation.presenter.VaultListPresenterTest) failed",
+      "by": "program"
+    }
+  ],
+  "at": "2026-11-25T19:24:21Z"
+}

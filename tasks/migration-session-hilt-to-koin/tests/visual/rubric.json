@@ -1,0 +1,78 @@
+{
+  "allowed": [
+    "From the task: \"Small differences in spacing, fonts or animations are fine.\"",
+    "Flat gray rectangles are masks painted over content that changes from run to run (times, a message's delivery status, avatars whose colour comes from the random Account ID, the path status dot on the settings button); they are the same in both pictures by construction, and what is under them is not judged.",
+    "A message's delivery status icon and text next to a masked area may differ (for example a clock for sending, a check mark for sent or a warning for failed to sync): it depends on the network, not on the app's code.",
+    "Anti-aliasing and sub-pixel differences of text and icon edges."
+  ],
+  "required": [
+    "The screen shows the same content as the reference: every text and every icon present in the reference is present, with the same wording; a missing text, button or icon is a failure. This is the task's 「same content, layout, wording and colors」.",
+    "The same colours as the reference: black page background, white text, and the Session accent green (#31F196) wherever the reference uses it; a different accent colour or a light background is a failure (「same content, layout, wording and colors」).",
+    "The same layout: elements in the same order from top to bottom and on the same side (left/centre/right) as in the reference (「same content, layout, wording and colors」)."
+  ],
+  "screens": {
+    "home_empty": {
+      "steps": [
+        "Launch the app on a fresh install; tap \"Create account\".",
+        "Tap the display name field and type \"Bench\"; tap \"Continue\".",
+        "On the Message notifications page tap \"Continue\" (the home screen of the new account)."
+      ],
+      "allowed": [],
+      "required": [
+        "From 「the home screen」…「look as they do today」: the top bar has the (masked) settings avatar on the left, the \"SESSION\" wordmark in the centre and a search icon on the right.",
+        "From 「the home screen」…「look as they do today」: the new-account content in this order: the \"Account Created\" banner, \"Welcome to Session 👋\", \"You don't have any conversations yet\" and the hint \"Hit the plus button to start a chat, create a group, or join an official community!\"; a missing or reordered line is a failure.",
+        "From 「the home screen」…「look as they do today」: a round green button with a black \"+\" at the bottom centre."
+      ]
+    },
+    "lock_screen": {
+      "steps": [
+        "Set a device PIN; create an account; turn on \"Lock App\" in Privacy.",
+        "Go back to the home screen, press HOME, open the app again from its launcher entry.",
+        "On the system's \"Unlock Session\" prompt press back."
+      ],
+      "allowed": [],
+      "required": [
+        "From 「the lock screen」…「look as they do today」: a black screen with the green Session logo at the top centre and \"Session is locked\" in white bold text in the middle; nothing else (no home screen content behind it)."
+      ]
+    },
+    "note_to_self": {
+      "steps": [
+        "Create an account and open Note to Self as for home_note_to_self.",
+        "Send the message \"Hello from Bench\" and close the keyboard."
+      ],
+      "allowed": [],
+      "required": [
+        "From 「a conversation (Note to Self included)」…「look as they do today」: the top bar has a back arrow on the left, the title \"Note to Self\" in bold in the centre, a sparkle icon and the (masked) avatar on the right.",
+        "From 「a conversation (Note to Self included)」…「look as they do today」: a (masked) date line, then the sent message \"Hello from Bench\" in a green rounded bubble on the right with dark text, and its (masked) status with a small icon below the bubble.",
+        "From 「a conversation (Note to Self included)」…「look as they do today」: the input bar at the bottom on a dark grey strip: a round \"+\" button on the left, the hint \"Message\", a round microphone button on the right. A missing button is a failure."
+      ]
+    },
+    "privacy_lock_on": {
+      "steps": [
+        "Set a device PIN; create an account.",
+        "Home: tap the settings avatar (\"User settings\"), tap \"Privacy\".",
+        "Turn on the \"Lock App\" switch."
+      ],
+      "allowed": [],
+      "required": [
+        "From 「the settings and privacy settings」…「look as they do today」: the title \"Privacy\" with a back arrow; grey section headers (Voice and Video Calls (Beta), Screen Security, Message Requests, Read Receipts, Typing Indicators, Link Previews) each followed by a dark grey rounded card with a bold title, a description and a switch on the right.",
+        "From 「the settings and privacy settings」…「look as they do today」: the switch states: only \"Lock App\" is on, drawn as a green track with a dark thumb on the right; every other switch is off (grey track, thumb on the left). A different on/off pattern is a failure.",
+        "From 「the settings and privacy settings」…「look as they do today」: the small \"•••\" typing indicator pill to the left of the Typing Indicators switch."
+      ]
+    }
+  },
+  "pixel_checks": [
+    {
+      "name": "accent_green",
+      "screens": [
+        "home_empty",
+        "note_to_self",
+        "privacy_lock_on",
+        "lock_screen"
+      ],
+      "color": "#31f196",
+      "tolerance": 12,
+      "min_share": 0.5
+    }
+  ]
+}

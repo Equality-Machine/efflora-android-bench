@@ -1,0 +1,163 @@
+{
+  "format": "intentgen.start-tests",
+  "format_version": 1,
+  "version": 1,
+  "run": "l006-cc7df4",
+  "commands": {
+    "unit_test": [
+      "./gradlew benchStartUnitTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=InternalDebug,Debug --continue --offline --console=plain"
+    ],
+    "android_test": [
+      "./gradlew benchStartAndroidTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=InternalDebug,Debug --continue --offline --console=plain -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000"
+    ],
+    "variants": [
+      "InternalDebug",
+      "Debug"
+    ]
+  },
+  "passed": 33302,
+  "failed": [],
+  "removed": [
+    {
+      "files": [
+        "app/src/test/java/com/duckduckgo/app/browser/BrowserTabViewModelTest.kt"
+      ],
+      "tests": [
+        "testInternalDebugUnitTest#Test whenNavigationNeverCommitsAndPageFinishedThenLoadingEnds(com.duckduckgo.app.browser.BrowserTabViewModelTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testInternalDebugUnitTest#Test whenNavigationNeverCommitsAndPageFinishedThenLoadingEnds(com.duckduckgo.app.browser.BrowserTabViewModelTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "autoconsent/autoconsent-impl/src/test/java/com/duckduckgo/autoconsent/impl/handlers/InitMessageHandlerPluginTest.kt"
+      ],
+      "tests": [
+        "testDebugUnitTest#Test whenProcessIfAutoconsentIsDisabledAndAlreadyHandledThenDoNothing(com.duckduckgo.autoconsent.impl.handlers.InitMessageHandlerPluginTest)",
+        "testDebugUnitTest#Test whenProcessIfAutoconsentIsDisabledAndNotHandledThenDoNotCallEvaluate(com.duckduckgo.autoconsent.impl.handlers.InitMessageHandlerPluginTest)",
+        "testDebugUnitTest#Test whenProcessMessageAndFirstPopupHandledThenOnResultReceivedCalled(com.duckduckgo.autoconsent.impl.handlers.InitMessageHandlerPluginTest)",
+        "testDebugUnitTest#Test whenProcessMessageAndPopupHandledResponseSentIsCorrect(com.duckduckgo.autoconsent.impl.handlers.InitMessageHandlerPluginTest)",
+        "testDebugUnitTest#Test whenProcessMessageForFirstTimeThenDoNotCallEvaluate(com.duckduckgo.autoconsent.impl.handlers.InitMessageHandlerPluginTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testDebugUnitTest#Test whenProcessIfAutoconsentIsDisabledAndAlreadyHandledThenDoNothing(com.duckduckgo.autoconsent.impl.handlers.InitMessageHandlerPluginTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "app-tracking-protection/vpn-impl/src/test/java/com/duckduckgo/mobile/android/vpn/ui/tracker_activity/AppTPCompanyTrackersViewModelTest.kt"
+      ],
+      "tests": [
+        "testDebugUnitTest#Test whenLoadsDataReturnsTrackersForAppFromDate(com.duckduckgo.mobile.android.vpn.ui.tracker_activity.AppTPCompanyTrackersViewModelTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testDebugUnitTest#Test whenLoadsDataReturnsTrackersForAppFromDate(com.duckduckgo.mobile.android.vpn.ui.tracker_activity.AppTPCompanyTrackersViewModelTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "subscriptions/subscriptions-impl/src/test/java/com/duckduckgo/subscriptions/impl/pixels/SubscriptionPixelTest.kt"
+      ],
+      "tests": [
+        "testDebugUnitTest#Test pixel name has pixel type suffix[PURCHASE_SUCCESS_ORIGIN](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has pixel type suffix[SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_INACTIVE_SUBSCRIPTION](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has pixel type suffix[SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_PERMISSIONS_REJECTED](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has pixel type suffix[SUBSCRIPTION_EXPIRATION_REMINDER_SCHEDULED](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has pixel type suffix[SUBSCRIPTION_EXPIRATION_REMINDER_SCHEDULING_ERROR](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has pixel type suffix[SUBSCRIPTION_SWITCH](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[FREE_TRIAL_DUCK_AI_PAID_USED](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[FREE_TRIAL_START](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[FREE_TRIAL_VPN_ACTIVATION](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[PAYWALL_NOT_SEEN_D0](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[PAYWALL_NOT_SEEN_D14](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[PAYWALL_NOT_SEEN_D30](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[PAYWALL_NOT_SEEN_D3](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[PAYWALL_NOT_SEEN_D7](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[PAYWALL_SHOWN_FIRST_TIME](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[PURCHASE_SUCCESS_ORIGIN](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_INACTIVE_SUBSCRIPTION](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_EXPIRATION_REMINDER_NOT_FIRED_PERMISSIONS_REJECTED](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_EXPIRATION_REMINDER_SCHEDULED](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_EXPIRATION_REMINDER_SCHEDULING_ERROR](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_SETTINGS_WITHDRAWAL_CLICK](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_SETTINGS_WITHDRAWAL_DIALOG_CONFIRM_CLICK](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_SETTINGS_WITHDRAWAL_DIALOG_DISMISS](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_SETTINGS_WITHDRAWAL_DIALOG_SHOWN](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_SWITCH](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)",
+        "testDebugUnitTest#Test pixel name has subscription namespace prefix[SUBSCRIPTION_WEBVIEW_RENDER_PROCESS_CRASH](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testDebugUnitTest#Test pixel name has pixel type suffix[PURCHASE_SUCCESS_ORIGIN](com.duckduckgo.subscriptions.impl.pixels.SubscriptionPixelTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "sync/sync-impl/src/test/java/com/duckduckgo/sync/impl/engine/SyncEngineTest.kt"
+      ],
+      "tests": [
+        "testDebugUnitTest#Test whenAccountLoginGetRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest)",
+        "testDebugUnitTest#Test whenAppOpenWithChangesAndPatchRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest)",
+        "testDebugUnitTest#Test whenAppOpenWithoutChangesAndGetRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest)",
+        "testDebugUnitTest#Test whenBackgroundSyncWithChangesAndPatchRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest)",
+        "testDebugUnitTest#Test whenBackgroundSyncWithoutChangesAndGetRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest)",
+        "testDebugUnitTest#Test whenCreatingSyncAccountThenDataIsSentAndStateUpdatedWithError(com.duckduckgo.sync.impl.engine.SyncEngineTest)",
+        "testDebugUnitTest#Test whenDataChangeWithChangesAndPatchRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest)",
+        "testDebugUnitTest#Test whenDataChangeWithoutChangesAndGetRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest)",
+        "testDebugUnitTest#Test whenFeatureReadWithChangesAndPatchRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest)",
+        "testDebugUnitTest#Test whenFeatureReadWithoutChangesAndGetRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testDebugUnitTest#Test whenAccountLoginGetRemoteFailsThenStateIsUpdated(com.duckduckgo.sync.impl.engine.SyncEngineTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "sync/sync-settings-impl/src/test/java/com/duckduckgo/sync/settings/impl/SettingsSyncDataProviderTest.kt"
+      ],
+      "tests": [
+        "testDebugUnitTest#Test whenGetChangesSubsequentCallsWithNewValueThenIncludeNewValues(com.duckduckgo.sync.settings.impl.SettingsSyncDataProviderTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: testDebugUnitTest#Test whenGetChangesSubsequentCallsWithNewValueThenIncludeNewValues(com.duckduckgo.sync.settings.impl.SettingsSyncDataProviderTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "app/src/androidTest/java/com/duckduckgo/app/browser/BrowserChromeClientTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test whenOnProgressChangedCalledAndValueIsZeroThenNothingCalled(com.duckduckgo.app.browser.BrowserChromeClientTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedDebugAndroidTest#Test whenOnProgressChangedCalledAndValueIsZeroThenNothingCalled(com.duckduckgo.app.browser.BrowserChromeClientTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "app/src/androidTest/java/com/duckduckgo/app/browser/certificates/rootstore/TrustedCertificateStoreTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test whenValidateSslCertificateChainWithMissingRootThenError(com.duckduckgo.app.browser.certificates.rootstore.TrustedCertificateStoreTest)",
+        "connectedDebugAndroidTest#Test whenValidateSslCertificateChainWithR3TrustedChainThenSuccess(com.duckduckgo.app.browser.certificates.rootstore.TrustedCertificateStoreTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedDebugAndroidTest#Test whenValidateSslCertificateChainWithMissingRootThenError(com.duckduckgo.app.browser.certificates.rootstore.TrustedCertificateStoreTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "app/src/androidTest/java/com/duckduckgo/app/browser/downloader/BlobConverterInjectorJsTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test whenConvertBlobIntoDataUriAndDownloadThenInjectJsCode(com.duckduckgo.app.browser.downloader.BlobConverterInjectorJsTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedDebugAndroidTest#Test whenConvertBlobIntoDataUriAndDownloadThenInjectJsCode(com.duckduckgo.app.browser.downloader.BlobConverterInjectorJsTest) failed",
+      "by": "program"
+    },
+    {
+      "files": [
+        "app/src/androidTest/java/com/duckduckgo/app/email/EmailInjectorJsTest.kt"
+      ],
+      "tests": [
+        "connectedDebugAndroidTest#Test whenNotifyWebAppSignEventAndUrlIsFromDuckDuckGoAndFeatureIsDisabledAndEmailIsNotSignedInThenDoNotEvaluateJsCode(com.duckduckgo.app.email.EmailInjectorJsTest)",
+        "connectedDebugAndroidTest#Test whenNotifyWebAppSignEventAndUrlIsNotFromDuckDuckGoAndEmailIsSignedInThenDoNotEvaluateJsCode(com.duckduckgo.app.email.EmailInjectorJsTest)"
+      ],
+      "why": "removed by the program: fails on the start in the offline grading image: connectedDebugAndroidTest#Test whenNotifyWebAppSignEventAndUrlIsFromDuckDuckGoAndFeatureIsDisabledAndEmailIsNotSignedInThenDoNotEvaluateJsCode(com.duckduckgo.app.email.EmailInjectorJsTest) failed",
+      "by": "program"
+    }
+  ],
+  "at": "2026-11-26T19:36:02Z"
+}

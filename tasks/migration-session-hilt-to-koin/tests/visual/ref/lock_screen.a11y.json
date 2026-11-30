@@ -1,0 +1,4 @@
+{"version": 1, "screen": "lock_screen", "width": 1080, "height": 2209,
+ "nodes": [
+  {"text": "Session is locked", "desc": "", "res": "network.loki.messenger.debug:id/app_lock_status_title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [132, 1027, 948, 1098]}
+ ]}

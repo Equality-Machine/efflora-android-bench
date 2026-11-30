@@ -1,0 +1,175 @@
+{
+  "formatVersion" : "1.1",
+  "component" : {
+    "group" : "com.github.bitfireat",
+    "module" : "cert4android",
+    "version" : "5b8f57e778",
+    "attributes" : {
+      "org.gradle.status" : "release"
+    }
+  },
+  "createdBy" : {
+    "gradle" : {
+      "version" : "9.8.0"
+    }
+  },
+  "variants" : [ {
+    "name" : "releaseVariantReleaseApiPublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-api"
+    },
+    "files" : [ {
+      "name" : "cert4android-5b8f57e778.aar",
+      "url" : "cert4android-5b8f57e778.aar",
+      "size" : 105289,
+      "sha512" : "59fe9a37e37cdadd93a82ddcfd8077492e4dac922bf1983cc73dd88edb8eafca08fb191dbcec61948ce4ada83c11a3dd6b08af3863085fde6e7c2bc190766d86",
+      "sha256" : "e5bf4491c9687556b79511ed89740c2e0ba7c25b7133b0cdc9e6abf49de3ef41",
+      "sha1" : "23429f4b43c37f1021f6570ea21222d5f935995e",
+      "md5" : "527bafa4e049aa107059e251960926cc"
+    } ]
+  }, {
+    "name" : "releaseVariantReleaseRuntimePublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "dependencies" : [ {
+      "group" : "org.jetbrains.kotlin",
+      "module" : "kotlin-stdlib",
+      "version" : {
+        "requires" : "2.4.20"
+      }
+    }, {
+      "group" : "androidx.appcompat",
+      "module" : "appcompat",
+      "version" : {
+        "requires" : "1.8.0"
+      }
+    }, {
+      "group" : "androidx.lifecycle",
+      "module" : "lifecycle-livedata-ktx",
+      "version" : {
+        "requires" : "2.11.0"
+      }
+    }, {
+      "group" : "androidx.lifecycle",
+      "module" : "lifecycle-viewmodel-ktx",
+      "version" : {
+        "requires" : "2.11.0"
+      }
+    }, {
+      "group" : "androidx.activity",
+      "module" : "activity-compose",
+      "version" : {
+        "requires" : "1.13.0"
+      }
+    }, {
+      "group" : "androidx.compose",
+      "module" : "compose-bom",
+      "version" : {
+        "requires" : "2026.09.00"
+      },
+      "attributes" : {
+        "org.gradle.category" : "platform"
+      }
+    }, {
+      "group" : "androidx.compose.material3",
+      "module" : "material3"
+    }, {
+      "group" : "androidx.compose.runtime",
+      "module" : "runtime-livedata"
+    }, {
+      "group" : "androidx.compose.ui",
+      "module" : "ui-tooling-preview"
+    } ],
+    "files" : [ {
+      "name" : "cert4android-5b8f57e778.aar",
+      "url" : "cert4android-5b8f57e778.aar",
+      "size" : 105289,
+      "sha512" : "59fe9a37e37cdadd93a82ddcfd8077492e4dac922bf1983cc73dd88edb8eafca08fb191dbcec61948ce4ada83c11a3dd6b08af3863085fde6e7c2bc190766d86",
+      "sha256" : "e5bf4491c9687556b79511ed89740c2e0ba7c25b7133b0cdc9e6abf49de3ef41",
+      "sha1" : "23429f4b43c37f1021f6570ea21222d5f935995e",
+      "md5" : "527bafa4e049aa107059e251960926cc"
+    } ]
+  }, {
+    "name" : "releaseVariantReleaseSourcePublication",
+    "attributes" : {
+      "org.gradle.category" : "documentation",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.docstype" : "sources",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "files" : [ {
+      "name" : "cert4android-5b8f57e778.jar",
+      "url" : "cert4android-5b8f57e778.jar",
+      "size" : 14336,
+      "sha512" : "4a25cd27a348ab55ecec66206235f4aa72224d18fc6025da69b4865b5f3b4184f755c35568e678c39ef8cf676c177b5f6a17bac6872883a9a7fa172944033f45",
+      "sha256" : "ce97535994c3f4e542eae781c68a0433dc605e45ed8884620ac3a01f9f50049c",
+      "sha1" : "5a92ac058f321d9a6bef333101a01a3f18803dd3",
+      "md5" : "0073dcee5b9b4cd88645a991b0eda940"
+    } ]
+  }, {
+    "name" : "releaseTestFixturesVariantReleaseApiPublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-api"
+    },
+    "dependencies" : [ {
+      "group" : "com.github.bitfireat.cert4android",
+      "module" : "cert4android",
+      "version" : {
+        "requires" : "5b8f57e778"
+      }
+    } ],
+    "capabilities" : [ {
+      "group" : "com.github.bitfireat",
+      "name" : "lib-test-fixtures",
+      "version" : "5b8f57e778"
+    } ],
+    "files" : [ {
+      "name" : "cert4android-5b8f57e778.aar",
+      "url" : "cert4android-5b8f57e778.aar",
+      "size" : 815,
+      "sha512" : "d2c6855d427dfe03047c58b70d9bdea18e95a14d251123373ddb2b84a1b90f0532aaa0c5ab1d6a8d1b7a88fc03b3f8e8e0567aaf7b6819eb296ff046ac1f13e5",
+      "sha256" : "0f310f39d8390f58722e6eb636473c3ee7c607a5cc0227feebeae8092e01ae81",
+      "sha1" : "87e9aa2449f9897afe616a93bd45dd766f10caad",
+      "md5" : "28a2144958b84f607aac19e892c01352"
+    } ]
+  }, {
+    "name" : "releaseTestFixturesVariantReleaseRuntimePublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "dependencies" : [ {
+      "group" : "com.github.bitfireat.cert4android",
+      "module" : "cert4android",
+      "version" : {
+        "requires" : "5b8f57e778"
+      }
+    } ],
+    "capabilities" : [ {
+      "group" : "com.github.bitfireat",
+      "name" : "lib-test-fixtures",
+      "version" : "5b8f57e778"
+    } ],
+    "files" : [ {
+      "name" : "cert4android-5b8f57e778.aar",
+      "url" : "cert4android-5b8f57e778.aar",
+      "size" : 815,
+      "sha512" : "d2c6855d427dfe03047c58b70d9bdea18e95a14d251123373ddb2b84a1b90f0532aaa0c5ab1d6a8d1b7a88fc03b3f8e8e0567aaf7b6819eb296ff046ac1f13e5",
+      "sha256" : "0f310f39d8390f58722e6eb636473c3ee7c607a5cc0227feebeae8092e01ae81",
+      "sha1" : "87e9aa2449f9897afe616a93bd45dd766f10caad",
+      "md5" : "28a2144958b84f607aac19e892c01352"
+    } ]
+  } ]
+}

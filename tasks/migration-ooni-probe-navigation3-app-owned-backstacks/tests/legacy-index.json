@@ -1,0 +1,70 @@
+{
+ "api": [
+  {
+   "kind": "dependency",
+   "label": "dependency org\\.jetbrains\\.androidx\\.navigation:navigation-compose",
+   "paths": [
+    "gradle/libs.versions.toml",
+    "composeApp/build.gradle.kts",
+    "androidApp/build.gradle.kts",
+    "desktopApp/build.gradle.kts"
+   ],
+   "regex": "org\\.jetbrains\\.androidx\\.navigation:navigation-compose"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol \\b(NavHostController|rememberNavController|NavHost|currentBackStackEntryAsState|toRoute|findStartDestination)\\b",
+   "paths": [
+    "composeApp/src/commonMain",
+    "composeApp/src/iosMain",
+    "androidApp/src/main",
+    "desktopApp/src/main"
+   ],
+   "regex": "\\b(NavHostController|rememberNavController|NavHost|currentBackStackEntryAsState|toRoute|findStartDestination)\\b"
+  },
+  {
+   "kind": "android_view",
+   "label": "an AndroidView that wraps an old layout, binding or RecyclerView",
+   "paths": []
+  }
+ ],
+ "classes": [],
+ "dropped": [
+  {
+   "kind": "import",
+   "label": "import ^import androidx\\.navigation\\.",
+   "paths": [
+    "composeApp/src",
+    "androidApp/src/main",
+    "desktopApp/src/main"
+   ],
+   "why": "finds nothing on the start"
+  },
+  {
+   "kind": "symbol",
+   "label": "symbol sealed\\s+interface\\s+Screen\\s*:\\s*([\\w.]*\\.)?NavKey\\b",
+   "paths": [
+    "composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Screen.kt"
+   ],
+   "why": "finds nothing on the start"
+  }
+ ],
+ "format": "intentgen.legacy-index",
+ "format_version": 1,
+ "left_out": [],
+ "reference_max": 0.25,
+ "scope": [
+  "composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation",
+  "composeApp/src/commonMain/kotlin/org/ooni/probe/ui/navigation/Screen.kt",
+  "composeApp/src/commonMain/kotlin/org/ooni/probe/App.kt",
+  "composeApp/src/iosMain/kotlin/org/ooni/probe/MainViewController.kt",
+  "androidApp/src/main/kotlin/org/ooni/probe/MainActivity.kt",
+  "desktopApp/src/main/kotlin/org/ooni/probe/Main.kt",
+  "gradle/libs.versions.toml",
+  "androidApp/build.gradle.kts",
+  "desktopApp/build.gradle.kts",
+  "composeApp/build.gradle.kts"
+ ],
+ "threshold": 0.5,
+ "too_small": 0
+}

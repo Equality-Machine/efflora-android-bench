@@ -1,0 +1,18 @@
+// The start's three JitPack libraries (color picker, SimplyPDF, AppIntro) come from the copies in
+// /opt/bench/jitpack-m2 (downloaded from jitpack.io, checked against SHA256SUMS), not from https://jitpack.io.
+// Named aa- so it runs before zz-bench-mirrors.gradle, which then no longer sees a jitpack.io repository.
+def benchJitpack = 'file:///opt/bench/jitpack-m2/'
+def benchJitpackFix = { repo ->
+    if (repo instanceof MavenArtifactRepository &&
+            repo.url.toString().replaceFirst('^https?://(www\\.)?', '').startsWith('jitpack.io')) {
+        repo.url = benchJitpack
+    }
+}
+gradle.settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.all(benchJitpackFix)
+    settings.dependencyResolutionManagement.repositories.all(benchJitpackFix)
+}
+allprojects {
+    buildscript.repositories.all(benchJitpackFix)
+    repositories.all(benchJitpackFix)
+}

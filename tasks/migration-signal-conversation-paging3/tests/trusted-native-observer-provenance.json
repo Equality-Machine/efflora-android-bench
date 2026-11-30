@@ -1,0 +1,15 @@
+{
+  "state_a": "e28a6c3cc88329be8fc86c8dc107d9a06edbb7a8",
+  "overlay_sha256": "d103409b690ba3f86cafe929201debe5d9d7bf26cff6fd430bdf552d7c906ae7",
+  "scope": "Trusted verifier infrastructure: actual native cursor/SQL observation and latch only; no query/result substitution, invalidation, candidate-owned hooks or scheduling ownership changes. Only exact overlay excluded from candidate attribution.",
+  "files": {
+    "app/src/main/java/org/thoughtcrime/securesms/database/SQLiteDatabase.java": {
+      "before_sha256": "5710fae482e3b5d4ac64d18a8d25b1a77198c4ecc4f791c07e70563e85d9ce4e",
+      "after_sha256": "9744f65c7f5ce984a14390617e1dde4424f91b95c15c25ab62b90d638df51ff7"
+    },
+    "app/src/main/java/org/thoughtcrime/securesms/database/NativeQueryObservation.java": {
+      "before_sha256": null,
+      "after_sha256": "bf64c6d094d0c670a8c20ff9b0307f0b30ff9cf420aaeec36f1b21c08a12b3ed"
+    }
+  }
+}

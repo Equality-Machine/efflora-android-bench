@@ -1,0 +1,1207 @@
+diff --git a/app/src/main/AndroidManifest.xml b/app/src/main/AndroidManifest.xml
+index caf6d597bb65b82350ff0c086e15e56672d8053c..cc497258829024fedc4bc8ddc45895205d4248a5 100644
+--- a/app/src/main/AndroidManifest.xml
++++ b/app/src/main/AndroidManifest.xml
+@@ -497,6 +497,11 @@
+             android:exported="false"
+             android:label="@string/permissionsActivityTitle"
+             android:parentActivityName="com.duckduckgo.app.settings.SettingsActivity" />
++        <activity
++            android:name="com.duckduckgo.app.permissions.applinks.AppLinkSiteSettingsActivity"
++            android:exported="false"
++            android:label="@string/siteAppLinksSettingsTitle"
++            android:parentActivityName="com.duckduckgo.app.permissions.PermissionsActivity" />
+         <activity
+             android:name="com.duckduckgo.app.appearance.AppearanceActivity"
+             android:exported="false"
+diff --git a/app/src/main/java/com/duckduckgo/app/browser/BrowserTabFragment.kt b/app/src/main/java/com/duckduckgo/app/browser/BrowserTabFragment.kt
+index 656f44baac9728c6f02c62362ef445f22243cd13..c8d79e16f2c2a2d6195cbab61f2e850394f79624 100644
+--- a/app/src/main/java/com/duckduckgo/app/browser/BrowserTabFragment.kt
++++ b/app/src/main/java/com/duckduckgo/app/browser/BrowserTabFragment.kt
+@@ -127,6 +127,7 @@ import com.duckduckgo.app.browser.api.WebViewCapabilityChecker.WebViewCapability
+ import com.duckduckgo.app.browser.applinks.AppLinksHandler
+ import com.duckduckgo.app.browser.applinks.AppLinksLauncher
+ import com.duckduckgo.app.browser.applinks.AppLinksSnackBarConfigurator
++import com.duckduckgo.app.browser.applinks.SiteAppLinkChooser
+ import com.duckduckgo.app.browser.applinks.planExternalAppLaunch
+ import com.duckduckgo.app.browser.autofill.SystemAutofillEngagement
+ import com.duckduckgo.app.browser.commands.Command
+@@ -1832,6 +1833,9 @@ class BrowserTabFragment :
+                 pixel.fire(AppPixelName.MENU_ACTION_APP_LINKS_OPEN_PRESSED)
+                 viewModel.openAppLink()
+             }
++            onMenuItemClicked(siteAppLinksMenuItem) {
++                viewModel.onSiteAppLinkMenuClicked()
++            }
+             onMenuItemClicked(printPageMenuItem) {
+                 viewModel.onPrintSelected()
+             }
+@@ -2938,6 +2942,14 @@ class BrowserTabFragment :
+                 showAppLinkSnackBar(it.appLink)
+             }
+ 
++            is Command.ShowSiteAppLinkChooser -> {
++                context?.let { context ->
++                    SiteAppLinkChooser.show(context, it.site, it.choice) { choice ->
++                        viewModel.onSiteAppLinkChoiceSelected(it.site, choice)
++                    }
++                }
++            }
++
+             is Command.OpenAppLink -> {
+                 val launched = openAppLink(it.appLink)
+                 if (launched) {
+diff --git a/app/src/main/java/com/duckduckgo/app/browser/BrowserTabViewModel.kt b/app/src/main/java/com/duckduckgo/app/browser/BrowserTabViewModel.kt
+index 2e546e2cb24a9dfd229a4399a2358eb97a8e7c52..427b140c96b074a2ed1b645db6b21ce9163a5ec4 100644
+--- a/app/src/main/java/com/duckduckgo/app/browser/BrowserTabViewModel.kt
++++ b/app/src/main/java/com/duckduckgo/app/browser/BrowserTabViewModel.kt
+@@ -446,6 +446,8 @@ import com.duckduckgo.site.permissions.api.SitePermissionsManager.LocationPermis
+ import com.duckduckgo.site.permissions.api.SitePermissionsManager.SitePermissionQueryResponse
+ import com.duckduckgo.site.permissions.api.SitePermissionsManager.SitePermissions
+ import com.duckduckgo.site.preferences.api.DesktopModeSettings
++import com.duckduckgo.site.preferences.api.SiteAppLinkChoice
++import com.duckduckgo.site.preferences.api.SiteAppLinkSettings
+ import com.duckduckgo.site.preferences.impl.RememberDesktopModeFeature
+ import com.duckduckgo.subscriptions.api.SUBSCRIPTIONS_FEATURE_NAME
+ import com.duckduckgo.subscriptions.api.Subscriptions
+@@ -624,6 +626,7 @@ class BrowserTabViewModel @Inject constructor(
+     private val onboardingInputScreenLaunchTarget: OnboardingInputScreenLaunchTarget,
+     private val browserMode: BrowserMode,
+     private val desktopModeSettings: DesktopModeSettings,
++    private val siteAppLinkSettings: SiteAppLinkSettings,
+     private val rememberDesktopModeFeature: RememberDesktopModeFeature,
+     private val adBlockingOmnibarAnimationProvider: AdBlockingOmnibarAnimationProvider,
+     private val newTabPageModalPresenterRegistry: NewTabPageModalPresenterRegistry,
+@@ -1682,7 +1685,7 @@ class BrowserTabViewModel @Inject constructor(
+ 
+                 fireQueryChangedPixel(trimmedInput)
+ 
+-                if (!appSettingsPreferencesStore.showAppLinksPrompt) {
++                if (!appLinkSettingFor(urlToNavigate).showPrompt) {
+                     appLinksHandler.updatePreviousUrl(urlToNavigate)
+                     appLinksHandler.setUserQueryState(true)
+                 } else {
+@@ -4274,7 +4277,8 @@ class BrowserTabViewModel @Inject constructor(
+         isForMainFrame: Boolean,
+         hasGesture: Boolean,
+     ): Boolean {
+-        val appLinksEnabled = appSettingsPreferencesStore.appLinksEnabled
++        val appLinkSetting = appLinkSettingFor(appLink.uriString)
++        val appLinksEnabled = appLinkSetting.enabled
+         val customTabCallerOverridesNever = appLinksHandler.isTrustedCaller(
+             appLink,
+             trustedCallerPackage(nonHttpLink = false, overridingDisabledAppLinks = true),
+@@ -4287,11 +4291,42 @@ class BrowserTabViewModel @Inject constructor(
+             hasGesture,
+             customTab?.clientPackage ?: plainTabTrustedCaller(),
+             appLinksEnabled,
+-            !appSettingsPreferencesStore.showAppLinksPrompt,
++            !appLinkSetting.showPrompt,
+             trustedCallerOverridesDisabledAppLinks,
+         ) { appLinkClicked(appLink, hasGesture) }
+     }
+ 
++    /**
++     * The "Open Links in Apps" value in effect for an HTTP(S) link to [url]: the destination site's own choice when it
++     * has one, the global setting otherwise. A site choice stands in for the global value of the same name, so every
++     * other app link rule still applies on top of it.
++     */
++    private fun appLinkSettingFor(url: String): AppLinkSetting {
++        val siteChoice = url.takeIf { it.isHttpOrHttpsUrl() }?.let { siteAppLinkSettings.appLinkChoice(it) }
++        return when (siteChoice) {
++            SiteAppLinkChoice.ALWAYS -> AppLinkSetting(enabled = true, showPrompt = false)
++            SiteAppLinkChoice.NEVER -> AppLinkSetting(enabled = false, showPrompt = false)
++            null -> AppLinkSetting(
++                enabled = appSettingsPreferencesStore.appLinksEnabled,
++                showPrompt = appSettingsPreferencesStore.showAppLinksPrompt,
++            )
++        }
++    }
++
++    private fun String.isHttpOrHttpsUrl(): Boolean = startsWith("http://", ignoreCase = true) || startsWith("https://", ignoreCase = true)
++
++    private data class AppLinkSetting(val enabled: Boolean, val showPrompt: Boolean)
++
++    fun onSiteAppLinkMenuClicked() {
++        val url = site?.url ?: return
++        val siteKey = siteAppLinkSettings.siteOf(url) ?: return
++        command.value = Command.ShowSiteAppLinkChooser(siteKey, siteAppLinkSettings.appLinkChoice(url))
++    }
++
++    fun onSiteAppLinkChoiceSelected(site: String, choice: SiteAppLinkChoice?) {
++        siteAppLinkSettings.setAppLinkChoice(site, choice)
++    }
++
+     fun openAppLink() {
+         browserViewState.value?.previousAppLink?.let { appLink ->
+             command.value = OpenAppLink(appLink)
+@@ -4334,7 +4369,7 @@ class BrowserTabViewModel @Inject constructor(
+                 )
+             }
+             inCustomTab && appLinksHandler.isAlwaysTriggerDomain(appLink) -> command.value = OpenAppLink(appLink)
+-            appSettingsPreferencesStore.showAppLinksPrompt -> command.value = ShowAppLinkPrompt(appLink)
++            appLinkSettingFor(appLink.uriString).showPrompt -> command.value = ShowAppLinkPrompt(appLink)
+             else -> command.value = OpenAppLink(appLink)
+         }
+         appLinksHandler.setUserQueryState(false)
+diff --git a/app/src/main/java/com/duckduckgo/app/browser/applinks/SiteAppLinkChooser.kt b/app/src/main/java/com/duckduckgo/app/browser/applinks/SiteAppLinkChooser.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..0fd6cca4973c3702bd5305bc12bf6c9f028428e7
+--- /dev/null
++++ b/app/src/main/java/com/duckduckgo/app/browser/applinks/SiteAppLinkChooser.kt
+@@ -0,0 +1,72 @@
++/*
++ * Copyright (c) 2026 DuckDuckGo
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.duckduckgo.app.browser.applinks
++
++import android.content.Context
++import android.view.LayoutInflater
++import androidx.annotation.StringRes
++import androidx.appcompat.app.AlertDialog
++import com.duckduckgo.app.browser.R
++import com.duckduckgo.app.browser.databinding.DialogSiteAppLinkChooserBinding
++import com.duckduckgo.site.preferences.api.SiteAppLinkChoice
++import com.google.android.material.dialog.MaterialAlertDialogBuilder
++
++/**
++ * The three-option chooser for a site's own app link choice, shared by the browser menu and the "App Links by Site"
++ * screen. Tapping an option reports it right away and closes the chooser; null stands for "Use global setting".
++ */
++object SiteAppLinkChooser {
++
++    fun show(
++        context: Context,
++        site: String,
++        currentChoice: SiteAppLinkChoice?,
++        onChoiceSelected: (SiteAppLinkChoice?) -> Unit,
++    ): AlertDialog {
++        val binding = DialogSiteAppLinkChooserBinding.inflate(LayoutInflater.from(context))
++        val dialog = MaterialAlertDialogBuilder(context, com.duckduckgo.mobile.android.R.style.Widget_DuckDuckGo_Dialog)
++            .setView(binding.root)
++            .setCancelable(true)
++            .create()
++
++        binding.siteAppLinkChooserTitle.text = context.getString(R.string.siteAppLinksChooserTitle, site)
++        val options = listOf(
++            binding.siteAppLinkChooserUseGlobal to null,
++            binding.siteAppLinkChooserAlways to SiteAppLinkChoice.ALWAYS,
++            binding.siteAppLinkChooserNever to SiteAppLinkChoice.NEVER,
++        )
++        options.firstOrNull { (_, choice) -> choice == currentChoice }?.let { (button, _) ->
++            binding.siteAppLinkChooserOptions.check(button.id)
++        }
++        options.forEach { (button, choice) ->
++            // A click (not a checked change) so tapping the option already in effect closes the chooser too.
++            button.setOnClickListener {
++                onChoiceSelected(choice)
++                dialog.dismiss()
++            }
++        }
++
++        dialog.show()
++        return dialog
++    }
++
++    @StringRes
++    fun labelOf(choice: SiteAppLinkChoice): Int = when (choice) {
++        SiteAppLinkChoice.ALWAYS -> R.string.siteAppLinksAlways
++        SiteAppLinkChoice.NEVER -> R.string.siteAppLinksNever
++    }
++}
+diff --git a/app/src/main/java/com/duckduckgo/app/browser/commands/Command.kt b/app/src/main/java/com/duckduckgo/app/browser/commands/Command.kt
+index a2dd1ae2ded615b7cdaaa22d129b3360c1e8cef6..7d167cd9fd43886e0d774c1cfb3ac44f1918cb59 100644
+--- a/app/src/main/java/com/duckduckgo/app/browser/commands/Command.kt
++++ b/app/src/main/java/com/duckduckgo/app/browser/commands/Command.kt
+@@ -54,6 +54,7 @@ import com.duckduckgo.malicioussiteprotection.api.MaliciousSiteProtection.Feed
+ import com.duckduckgo.privacy.dashboard.api.ui.DashboardOpener
+ import com.duckduckgo.savedsites.api.models.SavedSite
+ import com.duckduckgo.site.permissions.api.SitePermissionsManager.SitePermissions
++import com.duckduckgo.site.preferences.api.SiteAppLinkChoice
+ import org.json.JSONObject
+ 
+ sealed class Command {
+@@ -240,6 +241,11 @@ sealed class Command {
+         val closeTabOnLaunch: Boolean = false,
+     ) : Command()
+ 
++    data class ShowSiteAppLinkChooser(
++        val site: String,
++        val choice: SiteAppLinkChoice?,
++    ) : Command()
++
+     class ExtractUrlFromCloakedAmpLink(
+         val initialUrl: String,
+     ) : Command()
+diff --git a/app/src/main/java/com/duckduckgo/app/browser/menu/BrowserMenuViewStateFactory.kt b/app/src/main/java/com/duckduckgo/app/browser/menu/BrowserMenuViewStateFactory.kt
+index d35076a4ae62667966be217007d37c47424eba65..dd3ca74487e16f91dad1b81c2eaf90fae1fffc8d 100644
+--- a/app/src/main/java/com/duckduckgo/app/browser/menu/BrowserMenuViewStateFactory.kt
++++ b/app/src/main/java/com/duckduckgo/app/browser/menu/BrowserMenuViewStateFactory.kt
+@@ -31,6 +31,7 @@ import com.duckduckgo.downloads.api.NewDownloadState
+ import com.duckduckgo.duckchat.api.DuckAiFeatureState
+ import dev.zacsweers.metro.ContributesBinding
+ import dev.zacsweers.metro.SingleIn
++import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+ import javax.inject.Inject
+ 
+ interface BrowserMenuViewStateFactory {
+@@ -163,6 +164,8 @@ class RealBrowserMenuViewStateFactory @Inject constructor(
+             canChangeBrowsingMode = browserViewState.canChangeBrowsingMode && browserViewState.currentPdfCachedUri == null,
+             isDesktopBrowsingMode = browserViewState.isDesktopBrowsingMode,
+             hasPreviousAppLink = browserViewState.previousAppLink != null,
++            // Any HTTP(S) web page can have its own app link choice
++            canChangeSiteAppLinks = siteUrl?.toHttpUrlOrNull() != null,
+             canFindInPage = browserViewState.canFindInPage && browserViewState.currentPdfCachedUri == null,
+             addToHomeVisible = browserViewState.addToHomeVisible,
+             addToHomeEnabled = browserViewState.addToHomeEnabled,
+diff --git a/app/src/main/java/com/duckduckgo/app/permissions/GeneralPermissionsAdapter.kt b/app/src/main/java/com/duckduckgo/app/permissions/GeneralPermissionsAdapter.kt
+index a7da900a0a4c569fb472979602d96282df0c02df..81ef9adf1c5e1bf7dc4450bee0a679f27fa21d95 100644
+--- a/app/src/main/java/com/duckduckgo/app/permissions/GeneralPermissionsAdapter.kt
++++ b/app/src/main/java/com/duckduckgo/app/permissions/GeneralPermissionsAdapter.kt
+@@ -24,6 +24,7 @@ import com.duckduckgo.app.browser.databinding.ViewGeneralPermissionsBinding
+ class GeneralPermissionsAdapter(
+     private val onNotificationsClicked: () -> Unit,
+     private val onAppLinksClicked: () -> Unit,
++    private val onAppLinksBySiteClicked: () -> Unit,
+ ) : RecyclerView.Adapter<GeneralPermissionsAdapter.ViewHolder>() {
+ 
+     private var notificationsSubtitle = ""
+@@ -45,6 +46,7 @@ class GeneralPermissionsAdapter(
+         val binding = ViewGeneralPermissionsBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+         binding.notificationsSetting.setClickListener { onNotificationsClicked() }
+         binding.appLinksSetting.setClickListener { onAppLinksClicked() }
++        binding.appLinksBySiteSetting.setClickListener { onAppLinksBySiteClicked() }
+         return ViewHolder(binding)
+     }
+ 
+diff --git a/app/src/main/java/com/duckduckgo/app/permissions/PermissionsActivity.kt b/app/src/main/java/com/duckduckgo/app/permissions/PermissionsActivity.kt
+index 4c5a49485857bbf14819bd8582222b60961b0875..a6e6444a5058de7747f7bcc3c884ca67997f90ef 100644
+--- a/app/src/main/java/com/duckduckgo/app/permissions/PermissionsActivity.kt
++++ b/app/src/main/java/com/duckduckgo/app/permissions/PermissionsActivity.kt
+@@ -35,6 +35,7 @@ import com.duckduckgo.app.browser.R
+ import com.duckduckgo.app.browser.databinding.ActivityPermissionsBinding
+ import com.duckduckgo.app.browser.favicon.FaviconManager
+ import com.duckduckgo.app.permissions.PermissionsViewModel.Command
++import com.duckduckgo.app.permissions.applinks.AppLinkSiteSettingsScreenNoParams
+ import com.duckduckgo.app.settings.clear.AppLinkSettingType
+ import com.duckduckgo.app.settings.clear.getAppLinkSettingForIndex
+ import com.duckduckgo.app.statistics.pixels.Pixel
+@@ -143,6 +144,7 @@ class PermissionsActivity : DuckDuckGoActivity() {
+         val general = GeneralPermissionsAdapter(
+             onNotificationsClicked = { viewModel.userRequestedToChangeNotificationsSetting() },
+             onAppLinksClicked = { viewModel.userRequestedToChangeAppLinkSetting() },
++            onAppLinksBySiteClicked = { viewModel.onAppLinksBySiteClicked() },
+         )
+         val sitePermissions = SitePermissionsAdapter(
+             viewModel = sitePermissionsViewModel,
+@@ -240,6 +242,7 @@ class PermissionsActivity : DuckDuckGoActivity() {
+         binding.includePermissions.sitePermissions.setClickListener { viewModel.onSitePermissionsClicked() }
+         binding.includePermissions.notificationsSetting.setClickListener { viewModel.userRequestedToChangeNotificationsSetting() }
+         binding.includePermissions.appLinksSetting.setClickListener { viewModel.userRequestedToChangeAppLinkSetting() }
++        binding.includePermissions.appLinksBySiteSetting.setClickListener { viewModel.onAppLinksBySiteClicked() }
+     }
+ 
+     private fun observeViewModel() {
+@@ -281,6 +284,7 @@ class PermissionsActivity : DuckDuckGoActivity() {
+             is Command.LaunchLocation -> launchLocation()
+             is Command.LaunchAppLinkSettings -> launchAppLinksSettingSelector(it.appLinksSettingType)
+             is Command.LaunchNotificationsSettings -> launchNotificationsSettings()
++            is Command.LaunchAppLinksBySite -> globalActivityStarter.start(this, AppLinkSiteSettingsScreenNoParams)
+         }
+     }
+ 
+diff --git a/app/src/main/java/com/duckduckgo/app/permissions/PermissionsViewModel.kt b/app/src/main/java/com/duckduckgo/app/permissions/PermissionsViewModel.kt
+index 625d0d46b593d2cd192961151842cfe102c7bb85..3a53da8ffeddb00fc6a0ad0fa6ed16fada98cc81 100644
+--- a/app/src/main/java/com/duckduckgo/app/permissions/PermissionsViewModel.kt
++++ b/app/src/main/java/com/duckduckgo/app/permissions/PermissionsViewModel.kt
+@@ -68,6 +68,7 @@ class PermissionsViewModel @Inject constructor(
+     sealed class Command {
+         data object LaunchLocation : Command()
+         data object LaunchNotificationsSettings : Command()
++        data object LaunchAppLinksBySite : Command()
+         data class LaunchAppLinkSettings(val appLinksSettingType: AppLinkSettingType) : Command()
+     }
+ 
+@@ -109,6 +110,10 @@ class PermissionsViewModel @Inject constructor(
+         pixel.fire(AppPixelName.SETTINGS_APP_LINKS_PRESSED_DAILY, type = Daily())
+     }
+ 
++    fun onAppLinksBySiteClicked() {
++        viewModelScope.launch { command.send(Command.LaunchAppLinksBySite) }
++    }
++
+     fun onAppLinksSettingChanged(appLinkSettingType: AppLinkSettingType) {
+         if (appLinkSettingType == viewState.value.appLinksSettingType) return
+ 
+diff --git a/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsActivity.kt b/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsActivity.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..3d57f88399d5706748eec30772bb2743a5a87412
+--- /dev/null
++++ b/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsActivity.kt
+@@ -0,0 +1,93 @@
++/*
++ * Copyright (c) 2026 DuckDuckGo
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.duckduckgo.app.permissions.applinks
++
++import android.os.Bundle
++import androidx.appcompat.app.AlertDialog
++import androidx.core.view.isVisible
++import androidx.lifecycle.Lifecycle
++import androidx.lifecycle.flowWithLifecycle
++import androidx.lifecycle.lifecycleScope
++import com.duckduckgo.app.browser.applinks.SiteAppLinkChooser
++import com.duckduckgo.app.browser.databinding.ActivityAppLinkSiteSettingsBinding
++import com.duckduckgo.codegen.annotations.ContributeToActivityStarter
++import com.duckduckgo.codegen.annotations.InjectWith
++import com.duckduckgo.common.ui.DuckDuckGoActivity
++import com.duckduckgo.common.ui.viewbinding.viewBinding
++import com.duckduckgo.common.utils.edgetoedge.EdgeToEdgeHandler
++import com.duckduckgo.di.scopes.ActivityScope
++import com.duckduckgo.site.preferences.api.SiteAppLinkEntry
++import kotlinx.coroutines.flow.filterNotNull
++import kotlinx.coroutines.flow.launchIn
++import kotlinx.coroutines.flow.onEach
++import javax.inject.Inject
++
++/** Settings > Permissions > "App Links by Site": every site with its own app link choice. */
++@InjectWith(ActivityScope::class)
++@ContributeToActivityStarter(AppLinkSiteSettingsScreenNoParams::class)
++class AppLinkSiteSettingsActivity : DuckDuckGoActivity() {
++
++    @Inject
++    lateinit var edgeToEdgeHandler: EdgeToEdgeHandler
++
++    private val viewModel: AppLinkSiteSettingsViewModel by bindViewModel()
++    private val binding: ActivityAppLinkSiteSettingsBinding by viewBinding()
++    private val adapter = AppLinkSiteSettingsAdapter(onSiteClicked = { showChooser(it) })
++    private var chooser: AlertDialog? = null
++
++    override fun onCreate(savedInstanceState: Bundle?) {
++        super.onCreate(savedInstanceState)
++
++        enableTransparentEdgeToEdge()
++
++        setContentView(binding.root)
++        setupToolbar(binding.includeToolbar.toolbar)
++        configureEdgeToEdgeInsets()
++
++        binding.appLinkSitesRecycler.adapter = adapter
++        observeViewModel()
++    }
++
++    override fun onDestroy() {
++        chooser?.dismiss()
++        super.onDestroy()
++    }
++
++    private fun configureEdgeToEdgeInsets() {
++        edgeToEdgeHandler.applyHorizontalSystemBarInsets(binding.root)
++        edgeToEdgeHandler.applyStatusBarInsets(binding.includeToolbar.appBarLayout)
++        edgeToEdgeHandler.applyNavigationBarInsets(binding.appLinkSitesRecycler, drawBehindGestureNav = true)
++    }
++
++    private fun observeViewModel() {
++        viewModel.sites
++            .filterNotNull()
++            .flowWithLifecycle(lifecycle, Lifecycle.State.STARTED)
++            .onEach { sites ->
++                adapter.submitList(sites)
++                binding.appLinkSitesEmpty.isVisible = sites.isEmpty()
++                binding.appLinkSitesRecycler.isVisible = sites.isNotEmpty()
++            }.launchIn(lifecycleScope)
++    }
++
++    private fun showChooser(entry: SiteAppLinkEntry) {
++        chooser?.dismiss()
++        chooser = SiteAppLinkChooser.show(this, entry.site, entry.choice) { choice ->
++            viewModel.onChoiceSelected(entry.site, choice)
++        }
++    }
++}
+diff --git a/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsAdapter.kt b/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsAdapter.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..9bb5fc3da7fd75688fc82fa688680172a050738f
+--- /dev/null
++++ b/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsAdapter.kt
+@@ -0,0 +1,64 @@
++/*
++ * Copyright (c) 2026 DuckDuckGo
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.duckduckgo.app.permissions.applinks
++
++import android.view.LayoutInflater
++import android.view.ViewGroup
++import androidx.recyclerview.widget.DiffUtil
++import androidx.recyclerview.widget.ListAdapter
++import androidx.recyclerview.widget.RecyclerView
++import com.duckduckgo.app.browser.applinks.SiteAppLinkChooser
++import com.duckduckgo.app.browser.databinding.ItemAppLinkSiteBinding
++import com.duckduckgo.site.preferences.api.SiteAppLinkEntry
++
++class AppLinkSiteSettingsAdapter(
++    private val onSiteClicked: (SiteAppLinkEntry) -> Unit,
++) : ListAdapter<SiteAppLinkEntry, AppLinkSiteSettingsAdapter.ViewHolder>(DIFF_CALLBACK) {
++
++    override fun onCreateViewHolder(
++        parent: ViewGroup,
++        viewType: Int,
++    ): ViewHolder = ViewHolder(ItemAppLinkSiteBinding.inflate(LayoutInflater.from(parent.context), parent, false))
++
++    override fun onBindViewHolder(
++        holder: ViewHolder,
++        position: Int,
++    ) {
++        val entry = getItem(position)
++        with(holder.binding.appLinkSiteItem) {
++            setPrimaryText(entry.site)
++            setSecondaryText(context.getString(SiteAppLinkChooser.labelOf(entry.choice)))
++            setClickListener { onSiteClicked(entry) }
++        }
++    }
++
++    class ViewHolder(val binding: ItemAppLinkSiteBinding) : RecyclerView.ViewHolder(binding.root)
++
++    private companion object {
++        val DIFF_CALLBACK = object : DiffUtil.ItemCallback<SiteAppLinkEntry>() {
++            override fun areItemsTheSame(
++                oldItem: SiteAppLinkEntry,
++                newItem: SiteAppLinkEntry,
++            ): Boolean = oldItem.site == newItem.site
++
++            override fun areContentsTheSame(
++                oldItem: SiteAppLinkEntry,
++                newItem: SiteAppLinkEntry,
++            ): Boolean = oldItem == newItem
++        }
++    }
++}
+diff --git a/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsScreens.kt b/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsScreens.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..5070530d890733dd35ba370c7dbcc826c19c7bfa
+--- /dev/null
++++ b/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsScreens.kt
+@@ -0,0 +1,24 @@
++/*
++ * Copyright (c) 2026 DuckDuckGo
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.duckduckgo.app.permissions.applinks
++
++import com.duckduckgo.navigation.api.GlobalActivityStarter.ActivityParams
++
++/**
++ * Use this model to launch the "App Links by Site" screen
++ */
++object AppLinkSiteSettingsScreenNoParams : ActivityParams
+diff --git a/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsViewModel.kt b/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsViewModel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..34cd1f1f263c357a67f0bb094f29b2934a5464b0
+--- /dev/null
++++ b/app/src/main/java/com/duckduckgo/app/permissions/applinks/AppLinkSiteSettingsViewModel.kt
+@@ -0,0 +1,47 @@
++/*
++ * Copyright (c) 2026 DuckDuckGo
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.duckduckgo.app.permissions.applinks
++
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.viewModelScope
++import com.duckduckgo.codegen.annotations.ContributesViewModel
++import com.duckduckgo.di.scopes.ActivityScope
++import com.duckduckgo.site.preferences.api.SiteAppLinkChoice
++import com.duckduckgo.site.preferences.api.SiteAppLinkEntry
++import com.duckduckgo.site.preferences.api.SiteAppLinkSettings
++import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.stateIn
++import javax.inject.Inject
++
++@ContributesViewModel(ActivityScope::class)
++class AppLinkSiteSettingsViewModel @Inject constructor(
++    private val siteAppLinkSettings: SiteAppLinkSettings,
++) : ViewModel() {
++
++    /** Every site with its own app link choice, sorted by site; null until the sites have loaded. */
++    val sites: StateFlow<List<SiteAppLinkEntry>?> = siteAppLinkSettings.appLinkChoices()
++        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null)
++
++    fun onChoiceSelected(site: String, choice: SiteAppLinkChoice?) {
++        siteAppLinkSettings.setAppLinkChoice(site, choice)
++    }
++
++    private companion object {
++        const val STOP_TIMEOUT_MILLIS = 5_000L
++    }
++}
+diff --git a/app/src/main/res/layout/activity_app_link_site_settings.xml b/app/src/main/res/layout/activity_app_link_site_settings.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..fc0f682164969c328575a57026e99dfc99a38665
+--- /dev/null
++++ b/app/src/main/res/layout/activity_app_link_site_settings.xml
+@@ -0,0 +1,52 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (c) 2026 DuckDuckGo
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~     http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    xmlns:tools="http://schemas.android.com/tools"
++    android:id="@+id/appLinkSiteSettingsRoot"
++    android:layout_width="match_parent"
++    android:layout_height="match_parent"
++    android:orientation="vertical"
++    tools:context="com.duckduckgo.app.permissions.applinks.AppLinkSiteSettingsActivity">
++
++    <include
++        android:id="@+id/includeToolbar"
++        layout="@layout/include_default_toolbar" />
++
++    <com.duckduckgo.common.ui.view.text.DaxTextView
++        android:id="@+id/appLinkSitesEmpty"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:paddingStart="@dimen/keyline_4"
++        android:paddingTop="@dimen/keyline_4"
++        android:paddingEnd="@dimen/keyline_4"
++        android:text="@string/siteAppLinksSettingsEmpty"
++        android:visibility="gone"
++        app:textType="secondary"
++        app:typography="body1"
++        tools:visibility="visible" />
++
++    <androidx.recyclerview.widget.RecyclerView
++        android:id="@+id/appLinkSitesRecycler"
++        android:layout_width="match_parent"
++        android:layout_height="match_parent"
++        android:paddingTop="@dimen/keyline_2"
++        android:clipToPadding="false"
++        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager" />
++
++</LinearLayout>
+diff --git a/app/src/main/res/layout/content_permissions.xml b/app/src/main/res/layout/content_permissions.xml
+index c1ac05971401e5641f45c356557712d7b453cbe0..9cb69fe615d1ecc1c4107f12f4497039b282d606 100644
+--- a/app/src/main/res/layout/content_permissions.xml
++++ b/app/src/main/res/layout/content_permissions.xml
+@@ -50,6 +50,12 @@
+             app:primaryText="@string/settingsTitleAppLinks"
+             app:primaryTextTruncated="false" />
+ 
++        <com.duckduckgo.common.ui.view.listitem.OneLineListItem
++            android:id="@+id/appLinksBySiteSetting"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            app:primaryText="@string/siteAppLinksSettingsTitle" />
++
+     </LinearLayout>
+ 
+ </ScrollView>
+diff --git a/app/src/main/res/layout/dialog_site_app_link_chooser.xml b/app/src/main/res/layout/dialog_site_app_link_chooser.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..ba423350dc216086668744e96487d860dda08290
+--- /dev/null
++++ b/app/src/main/res/layout/dialog_site_app_link_chooser.xml
+@@ -0,0 +1,58 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (c) 2026 DuckDuckGo
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~     http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++
++<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    style="@style/Widget.DuckDuckGo.Dialog.Content"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    android:orientation="vertical">
++
++    <com.duckduckgo.common.ui.view.text.DaxTextView
++        android:id="@+id/siteAppLinkChooserTitle"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="@dimen/keyline_4"
++        app:textType="primary"
++        app:typography="h2" />
++
++    <RadioGroup
++        android:id="@+id/siteAppLinkChooserOptions"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        android:layout_marginTop="@dimen/keyline_2">
++
++        <com.duckduckgo.common.ui.view.button.RadioButton
++            android:id="@+id/siteAppLinkChooserUseGlobal"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:text="@string/siteAppLinksUseGlobalSetting" />
++
++        <com.duckduckgo.common.ui.view.button.RadioButton
++            android:id="@+id/siteAppLinkChooserAlways"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:text="@string/siteAppLinksAlways" />
++
++        <com.duckduckgo.common.ui.view.button.RadioButton
++            android:id="@+id/siteAppLinkChooserNever"
++            android:layout_width="match_parent"
++            android:layout_height="wrap_content"
++            android:text="@string/siteAppLinksNever" />
++    </RadioGroup>
++
++</LinearLayout>
+diff --git a/app/src/main/res/layout/item_app_link_site.xml b/app/src/main/res/layout/item_app_link_site.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..c66c343e577bb143677518cd68cb6f59572b6c99
+--- /dev/null
++++ b/app/src/main/res/layout/item_app_link_site.xml
+@@ -0,0 +1,23 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (c) 2026 DuckDuckGo
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~     http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++
++<com.duckduckgo.common.ui.view.listitem.TwoLineListItem xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    android:id="@+id/appLinkSiteItem"
++    android:layout_width="match_parent"
++    android:layout_height="wrap_content"
++    app:primaryTextTruncated="false" />
+diff --git a/app/src/main/res/layout/view_general_permissions.xml b/app/src/main/res/layout/view_general_permissions.xml
+index 0538fe1b04f8aa329ded57cbab4ed0ab2c8f9710..7986b3a754d23311c94117bf1be0200ccece97dc 100644
+--- a/app/src/main/res/layout/view_general_permissions.xml
++++ b/app/src/main/res/layout/view_general_permissions.xml
+@@ -42,4 +42,11 @@
+         app:primaryText="@string/settingsTitleAppLinks"
+         app:primaryTextTruncated="false" />
+ 
++    <com.duckduckgo.common.ui.view.listitem.OneLineListItem
++        android:id="@+id/appLinksBySiteSetting"
++        android:layout_width="match_parent"
++        android:layout_height="wrap_content"
++        app:leadingIcon="@drawable/ic_globe_24"
++        app:primaryText="@string/siteAppLinksSettingsTitle" />
++
+ </LinearLayout>
+diff --git a/app/src/main/res/values/strings-site-app-links.xml b/app/src/main/res/values/strings-site-app-links.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..2d8f6dfc8db8bccf449a054e58c2d4dddc43745d
+--- /dev/null
++++ b/app/src/main/res/values/strings-site-app-links.xml
+@@ -0,0 +1,28 @@
++<?xml version="1.0" encoding="utf-8"?>
++<!--
++  ~ Copyright (c) 2026 DuckDuckGo
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~     http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++
++<!-- smartling.entity_escaping = false -->
++<!-- smartling.instruction_attributes = instruction -->
++<resources>
++    <!-- Per-site "open links in apps" choice -->
++    <string name="siteAppLinksChooserTitle" instruction="Placeholder is a site, for example example.com">Open links to %1$s in apps</string>
++    <string name="siteAppLinksUseGlobalSetting">Use global setting</string>
++    <string name="siteAppLinksAlways">Always open in app</string>
++    <string name="siteAppLinksNever">Never open in app</string>
++    <string name="siteAppLinksSettingsTitle">App Links by Site</string>
++    <string name="siteAppLinksSettingsEmpty">No sites have their own app link setting</string>
++</resources>
+diff --git a/browser/browser-ui/src/main/java/com/duckduckgo/browser/ui/browsermenu/BrowserMenuBottomSheet.kt b/browser/browser-ui/src/main/java/com/duckduckgo/browser/ui/browsermenu/BrowserMenuBottomSheet.kt
+index d35abba2f4e11243b4796160dfbe16a2bdb5093b..3cfb5d4d15e986c07233e730c1a27e3e185974d6 100644
+--- a/browser/browser-ui/src/main/java/com/duckduckgo/browser/ui/browsermenu/BrowserMenuBottomSheet.kt
++++ b/browser/browser-ui/src/main/java/com/duckduckgo/browser/ui/browsermenu/BrowserMenuBottomSheet.kt
+@@ -185,6 +185,9 @@ class BrowserMenuBottomSheet(
+     val openInAppMenuItem: MenuItemView
+         get() = binding.openInAppMenuItem
+ 
++    val siteAppLinksMenuItem: MenuItemView
++        get() = binding.siteAppLinksMenuItem
++
+     val openInDdgBrowserMenuItem: MenuItemView
+         get() = binding.openInDdgBrowserMenuItem
+ 
+@@ -291,6 +294,7 @@ class BrowserMenuBottomSheet(
+         downloadPdfMenuItem.isVisible = viewState.showDownloadPdfMenuItem
+         sharePageMenuItem.isVisible = viewState.canSharePage
+         openInAppMenuItem.isVisible = viewState.hasPreviousAppLink
++        siteAppLinksMenuItem.isVisible = viewState.canChangeSiteAppLinks
+         openInDdgBrowserMenuItem.isVisible = false
+         runningInDdgBrowserMenuItem.isVisible = false
+ 
+diff --git a/browser/browser-ui/src/main/java/com/duckduckgo/browser/ui/browsermenu/BrowserMenuViewState.kt b/browser/browser-ui/src/main/java/com/duckduckgo/browser/ui/browsermenu/BrowserMenuViewState.kt
+index 5bd3a1135c071b287e5e31b65c798d976de73c8d..985e5507b9149aaa81e051199ac7628cedc49e9b 100644
+--- a/browser/browser-ui/src/main/java/com/duckduckgo/browser/ui/browsermenu/BrowserMenuViewState.kt
++++ b/browser/browser-ui/src/main/java/com/duckduckgo/browser/ui/browsermenu/BrowserMenuViewState.kt
+@@ -38,6 +38,7 @@ sealed class BrowserMenuViewState {
+         val canChangeBrowsingMode: Boolean = false,
+         val isDesktopBrowsingMode: Boolean = false,
+         val hasPreviousAppLink: Boolean = false,
++        val canChangeSiteAppLinks: Boolean = false,
+         val canFindInPage: Boolean = false,
+         val addToHomeVisible: Boolean = false,
+         val addToHomeEnabled: Boolean = false,
+diff --git a/browser/browser-ui/src/main/res/layout/bottom_sheet_browser_menu.xml b/browser/browser-ui/src/main/res/layout/bottom_sheet_browser_menu.xml
+index 2cd27fef602f2353b83ad7b027bf90ebca07385a..563c321d02b93999a887efb3ad45749f1735525b 100644
+--- a/browser/browser-ui/src/main/res/layout/bottom_sheet_browser_menu.xml
++++ b/browser/browser-ui/src/main/res/layout/bottom_sheet_browser_menu.xml
+@@ -210,6 +210,16 @@
+                 app:menuSize="medium"
+                 app:primaryText="@string/browserMenuOpenAppLink" />
+ 
++            <com.duckduckgo.common.ui.view.MenuItemView
++                android:id="@+id/siteAppLinksMenuItem"
++                android:layout_width="match_parent"
++                android:layout_height="wrap_content"
++                android:visibility="gone"
++                tools:visibility="visible"
++                app:iconDrawable="@drawable/ic_globe_24"
++                app:menuSize="medium"
++                app:primaryText="@string/browserMenuSiteAppLinks" />
++
+             <com.duckduckgo.common.ui.view.MenuItemView
+                 android:id="@+id/openInDdgBrowserMenuItem"
+                 android:layout_width="match_parent"
+diff --git a/browser/browser-ui/src/main/res/values/strings-browser-menu.xml b/browser/browser-ui/src/main/res/values/strings-browser-menu.xml
+index b68226db7141a28ffebac049f8d77a99e095f0bf..e0b18e82add584e3d4382579c5b41e0a0ed15333 100644
+--- a/browser/browser-ui/src/main/res/values/strings-browser-menu.xml
++++ b/browser/browser-ui/src/main/res/values/strings-browser-menu.xml
+@@ -34,6 +34,7 @@
+     <string name="browserMenuPrint">Print Page</string>
+     <string name="browserMenuPrintSite">Print</string>
+     <string name="browserMenuOpenAppLink">Open in App</string>
++    <string name="browserMenuSiteAppLinks">App Links for This Site</string>
+     <string name="browserMenuAddToHome">Add to Home Screen</string>
+     <string name="browserMenuDownloadPdf">Download PDF</string>
+     <string name="browserMenuReportBrokenSite">Report Broken Site</string>
+diff --git a/site-preferences/site-preferences-api/src/main/java/com/duckduckgo/site/preferences/api/SiteAppLinkSettings.kt b/site-preferences/site-preferences-api/src/main/java/com/duckduckgo/site/preferences/api/SiteAppLinkSettings.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..e09c2900c54871aedac38d88962562b638b85b68
+--- /dev/null
++++ b/site-preferences/site-preferences-api/src/main/java/com/duckduckgo/site/preferences/api/SiteAppLinkSettings.kt
+@@ -0,0 +1,54 @@
++/*
++ * Copyright (c) 2026 DuckDuckGo
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.duckduckgo.site.preferences.api
++
++import kotlinx.coroutines.flow.Flow
++
++/** A site's own "open links in apps" choice, overriding the global setting for links to that site. */
++enum class SiteAppLinkChoice {
++    ALWAYS,
++    NEVER,
++}
++
++/** One site with its own app link choice; [site] is the site key (eTLD+1, or the raw host for IPs/localhost). */
++data class SiteAppLinkEntry(
++    val site: String,
++    val choice: SiteAppLinkChoice,
++)
++
++/**
++ * Per-site "open links in apps" choice, stored next to the other per-site preferences and cleared with them.
++ * The site key is derived the same way as for [DesktopModeSettings] (eTLD+1, or the raw host when there is
++ * no registrable domain — IPs, localhost).
++ */
++interface SiteAppLinkSettings {
++
++    /** The site key for the page at [url], or null when [url] has no host. */
++    fun siteOf(url: String): String?
++
++    /**
++     * The choice of the site of [url], or null when the site follows the global setting. Synchronous, for the
++     * WebView navigation path: served from an in-memory cache, read from storage only before the cache is primed.
++     */
++    fun appLinkChoice(url: String): SiteAppLinkChoice?
++
++    /** Saves [choice] for [site] (a site key or a host); null removes the site's own choice. */
++    fun setAppLinkChoice(site: String, choice: SiteAppLinkChoice?)
++
++    /** Every site with its own choice, sorted by site. */
++    fun appLinkChoices(): Flow<List<SiteAppLinkEntry>>
++}
+diff --git a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/RealSitePreferencesRepository.kt b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/RealSitePreferencesRepository.kt
+index 705cdc1422e61ebfeca88417fbeeb26c97a92ccd..1d54b49f3c763818d3448460fa9fbccacee870a8 100644
+--- a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/RealSitePreferencesRepository.kt
++++ b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/RealSitePreferencesRepository.kt
+@@ -26,21 +26,29 @@ import com.duckduckgo.common.utils.extensions.toTldPlusOne
+ import com.duckduckgo.common.utils.extensions.toTldPlusOneOrSelf
+ import com.duckduckgo.di.scopes.AppScope
+ import com.duckduckgo.site.preferences.api.DesktopModeSettings
++import com.duckduckgo.site.preferences.api.SiteAppLinkChoice
++import com.duckduckgo.site.preferences.api.SiteAppLinkEntry
++import com.duckduckgo.site.preferences.api.SiteAppLinkSettings
+ import com.duckduckgo.site.preferences.api.SitePreferencesDataClearer
++import com.duckduckgo.site.preferences.impl.store.SiteAppLinkChoiceRow
+ import com.duckduckgo.site.preferences.impl.store.SitePreferencesDao
+-import com.duckduckgo.site.preferences.impl.store.SitePreferencesEntity
+ import dev.zacsweers.metro.ContributesBinding
+ import dev.zacsweers.metro.ContributesIntoSet
+ import dev.zacsweers.metro.SingleIn
+ import dev.zacsweers.metro.binding
+ import kotlinx.coroutines.CoroutineScope
++import kotlinx.coroutines.flow.Flow
++import kotlinx.coroutines.flow.map
+ import kotlinx.coroutines.launch
++import kotlinx.coroutines.runBlocking
+ import kotlinx.coroutines.withContext
++import java.util.concurrent.ConcurrentHashMap
+ import java.util.concurrent.CopyOnWriteArraySet
+ import javax.inject.Inject
+ 
+ @ContributesBinding(AppScope::class, binding = binding<DesktopModeSettings>())
+ @ContributesBinding(AppScope::class, binding = binding<SitePreferencesDataClearer>())
++@ContributesBinding(AppScope::class, binding = binding<SiteAppLinkSettings>())
+ @ContributesIntoSet(AppScope::class, binding = binding<MainProcessLifecycleObserver>())
+ @SingleIn(AppScope::class)
+ class RealSitePreferencesRepository @Inject constructor(
+@@ -48,12 +56,16 @@ class RealSitePreferencesRepository @Inject constructor(
+     @AppCoroutineScope private val appCoroutineScope: CoroutineScope,
+     private val dispatcherProvider: DispatcherProvider,
+     @IsMainProcess private val isMainProcess: Boolean,
+-) : DesktopModeSettings, SitePreferencesDataClearer, MainProcessLifecycleObserver {
++) : DesktopModeSettings, SiteAppLinkSettings, SitePreferencesDataClearer, MainProcessLifecycleObserver {
+ 
+     private val desktopModeDomains = CopyOnWriteArraySet<String>()
+ 
+     @Volatile private var cachePrimed = false
+ 
++    private val appLinkChoices = ConcurrentHashMap<String, SiteAppLinkChoice>()
++
++    @Volatile private var appLinkCachePrimed = false
++
+     override fun onCreate(owner: LifecycleOwner) {
+         if (!isMainProcess) return
+         appCoroutineScope.launch(dispatcherProvider.io()) {
+@@ -66,6 +78,15 @@ class RealSitePreferencesRepository @Inject constructor(
+                 cachePrimed = true
+             }
+         }
++        appCoroutineScope.launch(dispatcherProvider.io()) {
++            sitePreferencesDao.appLinkChoicesFlow().collect { rows ->
++                val latest = rows.toEntries().associate { it.site to it.choice }
++                // Put then retain (never clear) so a concurrent read never sees a site lose its choice mid-update.
++                appLinkChoices.putAll(latest)
++                appLinkChoices.keys.retainAll(latest.keys)
++                appLinkCachePrimed = true
++            }
++        }
+     }
+ 
+     override suspend fun isDesktopModeRemembered(url: String): Boolean {
+@@ -81,7 +102,7 @@ class RealSitePreferencesRepository @Inject constructor(
+         val key = url.siteKeyOrNull() ?: return
+         desktopModeDomains.add(key)
+         appCoroutineScope.launch(dispatcherProvider.io()) {
+-            sitePreferencesDao.insert(SitePreferencesEntity(domain = key, desktopModeEnabled = true))
++            sitePreferencesDao.setDesktopModeEnabled(key, enabled = true)
+         }
+     }
+ 
+@@ -89,22 +110,48 @@ class RealSitePreferencesRepository @Inject constructor(
+         val key = url.siteKeyOrNull() ?: return
+         desktopModeDomains.remove(key)
+         appCoroutineScope.launch(dispatcherProvider.io()) {
+-            sitePreferencesDao.delete(key)
++            sitePreferencesDao.setDesktopModeEnabled(key, enabled = false)
+         }
+     }
+ 
++    override fun siteOf(url: String): String? = url.siteKeyOrNull()
++
++    override fun appLinkChoice(url: String): SiteAppLinkChoice? {
++        val key = url.siteKeyOrNull() ?: return null
++        if (appLinkCachePrimed) return appLinkChoices[key]
++        // Only in the brief window before the cache is primed at startup, so the very first link honours a saved choice.
++        return runBlocking(dispatcherProvider.io()) { sitePreferencesDao.appLinkChoice(key) }?.toAppLinkChoice()
++    }
++
++    override fun setAppLinkChoice(site: String, choice: SiteAppLinkChoice?) {
++        val key = site.toTldPlusOneOrSelf()
++        if (choice == null) appLinkChoices.remove(key) else appLinkChoices[key] = choice
++        appCoroutineScope.launch(dispatcherProvider.io()) {
++            sitePreferencesDao.setAppLinkChoice(key, choice?.name)
++        }
++    }
++
++    override fun appLinkChoices(): Flow<List<SiteAppLinkEntry>> = sitePreferencesDao.appLinkChoicesFlow().map { it.toEntries() }
++
+     override suspend fun clear(domains: Set<String>) {
+         val keys = domains.mapTo(mutableSetOf()) { it.toTldPlusOneOrSelf() }
+         desktopModeDomains.removeAll(keys)
++        appLinkChoices.keys.removeAll(keys)
+         withContext(dispatcherProvider.io()) { sitePreferencesDao.delete(keys) }
+     }
+ 
+     override suspend fun clearAllButFireproofed(fireproofedDomains: Set<String>) {
+         val keys = fireproofedDomains.mapTo(mutableSetOf()) { it.toTldPlusOneOrSelf() }
+         desktopModeDomains.retainAll(keys)
++        appLinkChoices.keys.retainAll(keys)
+         withContext(dispatcherProvider.io()) { sitePreferencesDao.deleteAllExcept(keys) }
+     }
+ 
+     // Settings callers pass a raw page URL; derive the site key (eTLD+1, host fallback) from its host.
+     private fun String.siteKeyOrNull(): String? = toUri().host?.toTldPlusOneOrSelf()
++
++    private fun List<SiteAppLinkChoiceRow>.toEntries(): List<SiteAppLinkEntry> =
++        mapNotNull { row -> row.appLinkChoice.toAppLinkChoice()?.let { SiteAppLinkEntry(row.domain, it) } }
++
++    private fun String.toAppLinkChoice(): SiteAppLinkChoice? = SiteAppLinkChoice.entries.firstOrNull { it.name == this }
+ }
+diff --git a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/di/SitePreferencesModule.kt b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/di/SitePreferencesModule.kt
+index 79ed56159c7cd4c3bdf224c0c8cf7f2af3021d2f..e830b194fefac2911edcc8e46670768be03d1bd7 100644
+--- a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/di/SitePreferencesModule.kt
++++ b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/di/SitePreferencesModule.kt
+@@ -33,7 +33,9 @@ class SitePreferencesModule {
+     @Provides
+     @SingleIn(AppScope::class)
+     fun provideSitePreferencesDatabase(context: Context): SitePreferencesDatabase =
+-        Room.databaseBuilder(context, SitePreferencesDatabase::class.java, "site_preferences.db").build()
++        Room.databaseBuilder(context, SitePreferencesDatabase::class.java, "site_preferences.db")
++            .addMigrations(*SitePreferencesDatabase.ALL_MIGRATIONS)
++            .build()
+ 
+     @Provides
+     fun provideSitePreferencesDao(database: SitePreferencesDatabase): SitePreferencesDao =
+diff --git a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesDao.kt b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesDao.kt
+index 3a7a0aa15e3f915f3d820a7ac96743633a868813..955e851d1e4dff58b3b74ffd040b095614dfb566 100644
+--- a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesDao.kt
++++ b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesDao.kt
+@@ -20,26 +20,63 @@ import androidx.room.Dao
+ import androidx.room.Insert
+ import androidx.room.OnConflictStrategy
+ import androidx.room.Query
++import androidx.room.Transaction
+ import kotlinx.coroutines.flow.Flow
+ 
++/**
++ * One row per site holds every per-site preference. Writes of a single preference update only its column and
++ * drop the row once it holds no preference, so changing one preference never resets another.
++ */
+ @Dao
+-interface SitePreferencesDao {
++abstract class SitePreferencesDao {
+ 
+     @Insert(onConflict = OnConflictStrategy.REPLACE)
+-    fun insert(entity: SitePreferencesEntity)
++    abstract fun insert(entity: SitePreferencesEntity)
+ 
+     @Query("DELETE FROM site_preferences WHERE domain = :domain")
+-    fun delete(domain: String)
++    abstract fun delete(domain: String)
+ 
+     @Query("DELETE FROM site_preferences WHERE domain IN (:domains)")
+-    fun delete(domains: Set<String>)
++    abstract fun delete(domains: Set<String>)
+ 
+     @Query("DELETE FROM site_preferences WHERE domain NOT IN (:domains)")
+-    fun deleteAllExcept(domains: Set<String>)
++    abstract fun deleteAllExcept(domains: Set<String>)
+ 
+     @Query("SELECT domain FROM site_preferences WHERE desktopModeEnabled = 1")
+-    fun desktopModeDomainsFlow(): Flow<List<String>>
++    abstract fun desktopModeDomainsFlow(): Flow<List<String>>
+ 
+     @Query("SELECT EXISTS(SELECT 1 FROM site_preferences WHERE domain = :domain AND desktopModeEnabled = 1)")
+-    fun isDesktopModeEnabled(domain: String): Boolean
++    abstract fun isDesktopModeEnabled(domain: String): Boolean
++
++    @Query("SELECT domain, appLinkChoice FROM site_preferences WHERE appLinkChoice IS NOT NULL ORDER BY domain")
++    abstract fun appLinkChoicesFlow(): Flow<List<SiteAppLinkChoiceRow>>
++
++    @Query("SELECT appLinkChoice FROM site_preferences WHERE domain = :domain")
++    abstract fun appLinkChoice(domain: String): String?
++
++    @Transaction
++    open fun setDesktopModeEnabled(domain: String, enabled: Boolean) {
++        insertIfMissing(domain)
++        updateDesktopModeEnabled(domain, enabled)
++        deleteIfEmpty(domain)
++    }
++
++    @Transaction
++    open fun setAppLinkChoice(domain: String, choice: String?) {
++        insertIfMissing(domain)
++        updateAppLinkChoice(domain, choice)
++        deleteIfEmpty(domain)
++    }
++
++    @Query("INSERT OR IGNORE INTO site_preferences (domain, desktopModeEnabled) VALUES (:domain, 0)")
++    protected abstract fun insertIfMissing(domain: String)
++
++    @Query("UPDATE site_preferences SET desktopModeEnabled = :enabled WHERE domain = :domain")
++    protected abstract fun updateDesktopModeEnabled(domain: String, enabled: Boolean)
++
++    @Query("UPDATE site_preferences SET appLinkChoice = :choice WHERE domain = :domain")
++    protected abstract fun updateAppLinkChoice(domain: String, choice: String?)
++
++    @Query("DELETE FROM site_preferences WHERE domain = :domain AND desktopModeEnabled = 0 AND appLinkChoice IS NULL")
++    protected abstract fun deleteIfEmpty(domain: String)
+ }
+diff --git a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesDatabase.kt b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesDatabase.kt
+index 2c54569fe01460200ba3dcdc942838b1c0640e6d..3c7d82551ad7b7aaba2d19a5ed0de5e5fa22ed50 100644
+--- a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesDatabase.kt
++++ b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesDatabase.kt
+@@ -18,8 +18,21 @@ package com.duckduckgo.site.preferences.impl.store
+ 
+ import androidx.room.Database
+ import androidx.room.RoomDatabase
++import androidx.room.migration.Migration
++import androidx.sqlite.db.SupportSQLiteDatabase
+ 
+-@Database(entities = [SitePreferencesEntity::class], version = 1)
++@Database(entities = [SitePreferencesEntity::class], version = 2)
+ abstract class SitePreferencesDatabase : RoomDatabase() {
+     abstract fun sitePreferencesDao(): SitePreferencesDao
++
++    companion object {
++        // Version 2 adds the per-site app link choice; existing rows keep their desktop-mode value.
++        val MIGRATION_1_2 = object : Migration(1, 2) {
++            override fun migrate(db: SupportSQLiteDatabase) {
++                db.execSQL("ALTER TABLE site_preferences ADD COLUMN appLinkChoice TEXT")
++            }
++        }
++
++        val ALL_MIGRATIONS = arrayOf(MIGRATION_1_2)
++    }
+ }
+diff --git a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesEntity.kt b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesEntity.kt
+index b8faf8f3e31311013929cd4f7ef1d9e3cdb888e9..56b16f817f2ffc7795c60e5a50550cedcaeac764 100644
+--- a/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesEntity.kt
++++ b/site-preferences/site-preferences-impl/src/main/java/com/duckduckgo/site/preferences/impl/store/SitePreferencesEntity.kt
+@@ -23,4 +23,12 @@ import androidx.room.PrimaryKey
+ data class SitePreferencesEntity(
+     @PrimaryKey val domain: String,
+     val desktopModeEnabled: Boolean = false,
++    // Name of a SiteAppLinkChoice, or null when the site follows the global "Open Links in Apps" setting.
++    val appLinkChoice: String? = null,
++)
++
++/** A site with its own app link choice. */
++data class SiteAppLinkChoiceRow(
++    val domain: String,
++    val appLinkChoice: String,
+ )

@@ -1,0 +1,469 @@
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListAdapter.java b/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListAdapter.java
+index fcf4135..3e363c4 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListAdapter.java
++++ b/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListAdapter.java
+@@ -16,7 +16,6 @@ import androidx.recyclerview.widget.RecyclerView;
+ 
+ import com.bumptech.glide.RequestManager;
+ 
+-import org.signal.paging.PagingController;
+ import org.thoughtcrime.securesms.BindableConversationListItem;
+ import org.thoughtcrime.securesms.R;
+ import org.thoughtcrime.securesms.conversationlist.model.Conversation;
+@@ -59,7 +58,7 @@ class ConversationListAdapter extends ListAdapter<Conversation, RecyclerView.Vie
+ 
+   private           ConversationSet  selectedConversations = new ConversationSet();
+   private @Nullable RecipientId      activeRecipientId     = null;
+-  private           PagingController pagingController;
++  private           ConversationPagingController pagingController;
+ 
+   protected ConversationListAdapter(@NonNull LifecycleOwner lifecycleOwner,
+                                     @NonNull RequestManager requestManager,
+@@ -218,7 +217,7 @@ class ConversationListAdapter extends ListAdapter<Conversation, RecyclerView.Vie
+     notifyItemRangeChanged(0, getItemCount(), Payload.TIMESTAMP);
+   }
+ 
+-  public void setPagingController(@Nullable PagingController pagingController) {
++  public void setPagingController(@Nullable ConversationPagingController pagingController) {
+     this.pagingController = pagingController;
+   }
+ 
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListDataSource.java b/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListDataSource.java
+index 01c2f60..4e2bacf 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListDataSource.java
++++ b/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListDataSource.java
+@@ -10,7 +10,6 @@ import androidx.annotation.VisibleForTesting;
+ 
+ import org.signal.core.util.Stopwatch;
+ import org.signal.core.util.logging.Log;
+-import org.signal.paging.PagedDataSource;
+ import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord;
+ import org.thoughtcrime.securesms.conversationlist.model.Conversation;
+ import org.thoughtcrime.securesms.conversationlist.model.ConversationFilter;
+@@ -35,7 +34,11 @@ import java.util.List;
+ import java.util.Set;
+ import java.util.stream.Collectors;
+ 
+-abstract class ConversationListDataSource implements PagedDataSource<Long, Conversation> {
++/** Native count/range SQL and row decoding, without a paging execution engine. */
++abstract class ConversationListDataSource {
++
++  interface CancellationSignal { boolean isCanceled(); }
++
+ 
+   private static final String TAG = Log.tag(ConversationListDataSource.class);
+ 
+@@ -56,7 +59,6 @@ abstract class ConversationListDataSource implements PagedDataSource<Long, Conve
+     else             return new ArchivedConversationListDataSource(chatFolder, conversationFilter, showConversationFooterTip);
+   }
+ 
+-  @Override
+   public int size() {
+     long startTime = System.currentTimeMillis();
+     int  count     = getTotalCount();
+@@ -69,8 +71,7 @@ abstract class ConversationListDataSource implements PagedDataSource<Long, Conve
+     return Math.max(1, count);
+   }
+ 
+-  @Override
+-  public @NonNull List<Conversation> load(int start, int length, int totalSize, @NonNull CancellationSignal cancellationSignal) {
++  public @NonNull List<Conversation> loadRange(int start, int length, int totalSize, @NonNull CancellationSignal cancellationSignal) {
+     SignalTrace.beginSection("ConversationListDataSource#load");
+     Stopwatch stopwatch = new Stopwatch("load(" + start + ", " + length + "), " + getClass().getSimpleName() + ", " + conversationFilter, 2);
+ 
+@@ -127,16 +128,6 @@ abstract class ConversationListDataSource implements PagedDataSource<Long, Conve
+     }
+   }
+ 
+-  @Override
+-  public @Nullable Conversation load(Long threadId) {
+-    throw new UnsupportedOperationException("Not implemented!");
+-  }
+-
+-  @Override
+-  public @NonNull Long getKey(@NonNull Conversation conversation) {
+-    return conversation.getThreadRecord().getThreadId();
+-  }
+-
+   protected abstract int getTotalCount();
+   protected abstract Cursor getCursor(long offset, long limit);
+ 
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListViewModel.kt b/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListViewModel.kt
+index f0c3579..0d5f529 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListViewModel.kt
++++ b/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationListViewModel.kt
+@@ -8,23 +8,27 @@ import androidx.lifecycle.createSavedStateHandle
+ import androidx.lifecycle.viewModelScope
+ import androidx.lifecycle.viewmodel.CreationExtras
+ import io.reactivex.rxjava3.android.schedulers.AndroidSchedulers
+-import io.reactivex.rxjava3.core.BackpressureStrategy
+ import io.reactivex.rxjava3.core.Flowable
+ import io.reactivex.rxjava3.core.Observable
+-import io.reactivex.rxjava3.disposables.CompositeDisposable
+-import io.reactivex.rxjava3.kotlin.addTo
+-import io.reactivex.rxjava3.kotlin.combineLatest
+-import io.reactivex.rxjava3.schedulers.Schedulers
+ import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.ensureActive
++import kotlinx.coroutines.isActive
+ import kotlinx.coroutines.channels.Channel
+-import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.*
++import kotlinx.coroutines.reactive.asFlow
++import kotlinx.coroutines.withContext
++import kotlinx.coroutines.CancellationException
++import androidx.paging.AsyncPagingDataDiffer
++import androidx.paging.Pager
++import androidx.paging.PagingConfig
++import androidx.paging.PagingData
++import androidx.paging.cachedIn
++import androidx.recyclerview.widget.DiffUtil
++import androidx.recyclerview.widget.ListUpdateCallback
+ import kotlinx.coroutines.launch
+ import kotlinx.coroutines.rx3.asFlowable
+ import kotlinx.parcelize.Parcelize
+ import org.signal.core.util.logging.Log
+-import org.signal.paging.PagedData
+-import org.signal.paging.PagingConfig
+-import org.signal.paging.ProxyPagingController
+ import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFolderRecord
+ import org.thoughtcrime.securesms.components.settings.app.chats.folders.ChatFoldersRepository
+ import org.thoughtcrime.securesms.conversationlist.chatfilter.ConversationFilterRequest
+@@ -40,9 +44,7 @@ import org.thoughtcrime.securesms.notifications.MarkReadReceiver
+ import org.thoughtcrime.securesms.recipients.Recipient
+ import org.thoughtcrime.securesms.recipients.RecipientId
+ import org.thoughtcrime.securesms.storage.StorageSyncHelper
+-import org.thoughtcrime.securesms.util.rx.RxStore
+ import org.whispersystems.signalservice.api.websocket.WebSocketConnectionState
+-import java.util.concurrent.TimeUnit
+ 
+ sealed class ConversationListViewModel(
+   private val isArchived: Boolean,
+@@ -56,8 +58,6 @@ sealed class ConversationListViewModel(
+     private var coldStart = true
+   }
+ 
+-  private val disposables: CompositeDisposable = CompositeDisposable()
+-
+   private val folderRefreshRequests = Channel<Unit>(capacity = Channel.CONFLATED)
+ 
+   private var saveableState: SaveableState
+@@ -66,20 +66,52 @@ sealed class ConversationListViewModel(
+       savedStateHandle[STATE] = value
+     }
+ 
+-  private val store = RxStore(ConversationListState()).addTo(disposables)
+-  private val conversationListDataSource: Flowable<ConversationListDataSource>
+-  private val pagingConfig = PagingConfig.Builder()
+-    .setPageSize(15)
+-    .setBufferPages(2)
+-    .build()
++  private val state = MutableStateFlow(ConversationListState())
++  private var activeSource: ConversationPagingSource? = null
++  private val queryConfiguration = savedStateHandle.getStateFlow(STATE, SaveableState())
++    .filter { it.currentFolder.id != -1L }
++    .map { it.filterRequest to it.currentFolder }
++    .distinctUntilChanged()
++
++  private val differ = AsyncPagingDataDiffer(
++    diffCallback = object : DiffUtil.ItemCallback<Conversation>() {
++      override fun areItemsTheSame(old: Conversation, new: Conversation): Boolean =
++        old.type == new.type && old.threadRecord.threadId == new.threadRecord.threadId
++      override fun areContentsTheSame(old: Conversation, new: Conversation): Boolean = old == new
++    },
++    updateCallback = object : ListUpdateCallback {
++      override fun onInserted(position: Int, count: Int) = Unit
++      override fun onRemoved(position: Int, count: Int) = Unit
++      override fun onMoved(fromPosition: Int, toPosition: Int) = Unit
++      override fun onChanged(position: Int, count: Int, payload: Any?) = Unit
++    },
++    mainDispatcher = Dispatchers.Main.immediate,
++    workerDispatcher = Dispatchers.Default
++  )
++
++  val pagingData: Flow<PagingData<Conversation>> = queryConfiguration.flatMapLatest { (request, folder) ->
++    Pager(
++      config = PagingConfig(pageSize = 15, initialLoadSize = 45, prefetchDistance = 30, enablePlaceholders = false),
++      pagingSourceFactory = {
++        ConversationPagingSource(ConversationListDataSource.create(
++          folder, request.filter, isArchived,
++          SignalStore.uiHints.canDisplayPullToFilterTip() && request.source == ConversationFilterSource.OVERFLOW
++        )).also { activeSource = it }
++      }
++    ).flow
++  }.cachedIn(viewModelScope)
+ 
+-  val conversationsState: Flowable<List<Conversation>> = store.mapDistinctForUi { it.conversations }
+-  val selectedState: Flowable<ConversationSet> = store.mapDistinctForUi { it.selectedConversations }
++  // Existing Java screen consumers remain thin subscribers of coroutine-owned state.
++  val conversationsState: Flowable<List<Conversation>> = state.map { it.conversations }.distinctUntilChanged().asFlowable(Dispatchers.Main)
++  val selectedState: Flowable<ConversationSet> = state.map { it.selectedConversations }.distinctUntilChanged().asFlowable(Dispatchers.Main)
+   val filterRequestState: Flowable<ConversationFilterRequest> = savedStateHandle.getStateFlow(STATE, SaveableState()).map { it.filterRequest }.asFlowable().observeOn(AndroidSchedulers.mainThread())
+   val chatFolderState: Flowable<List<ChatFolderMappingModel>> = savedStateHandle.getStateFlow(STATE, SaveableState()).map { it.chatFolders }.asFlowable().observeOn(AndroidSchedulers.mainThread())
+   val hasNoConversations: Flowable<Boolean>
+ 
+-  val controller = ProxyPagingController<Long>()
++  val controller = ConversationPagingController(
++    access = { position -> if (position >= 0 && position < differ.itemCount) differ.getItem(position) },
++    refresh = { activeSource?.invalidate() }
++  )
+ 
+   val folders: List<ChatFolderMappingModel>
+     get() = saveableState.chatFolders
+@@ -88,97 +120,55 @@ sealed class ConversationListViewModel(
+   val conversationFilterRequest: ConversationFilterRequest
+     get() = saveableState.filterRequest
+   val pinnedCount: Int
+-    get() = store.state.pinnedCount
++    get() = state.value.pinnedCount
+   val webSocketState: Observable<WebSocketConnectionState>
+     get() = AppDependencies.webSocketObserver.observeOn(AndroidSchedulers.mainThread())
+ 
+   @get:JvmName("currentSelectedConversations")
+   val currentSelectedConversations: Set<Conversation>
+-    get() = store.state.internalSelection
++    get() = state.value.internalSelection
+ 
+   init {
+-    val saveableStateFlowable = savedStateHandle.getStateFlow(STATE, SaveableState()).asFlowable()
+-
+-    conversationListDataSource = saveableStateFlowable
+-      .subscribeOn(Schedulers.io())
+-      .filter { it.currentFolder.id != -1L }
+-      .map { it.filterRequest to it.currentFolder }
+-      .distinctUntilChanged()
+-      .map { (filterRequest, folder) ->
+-        ConversationListDataSource.create(
+-          folder,
+-          filterRequest.filter,
+-          isArchived,
+-          SignalStore.uiHints.canDisplayPullToFilterTip() && filterRequest.source === ConversationFilterSource.OVERFLOW
+-        )
++    differ.addOnPagesUpdatedListener {
++      val rows = differ.snapshot().items.toList()
++      val refreshed = rows.filter { it.type == Conversation.Type.THREAD }.associateBy { it.threadRecord.threadId }
++      state.update { previous ->
++        val selected = previous.internalSelection.map { refreshed[it.threadRecord.threadId] ?: it }.toSet()
++        previous.copy(conversations = rows, internalSelection = selected, selectedConversations = ConversationSet(selected))
+       }
+-      .replay(1)
+-      .refCount()
+-
+-    val pagedData = conversationListDataSource
+-      .map { PagedData.createForObservable(it, pagingConfig) }
+-      .doOnNext { controller.set(it.controller) }
+-      .switchMap { it.data.toFlowable(BackpressureStrategy.LATEST) }
+-
+-    store.update(pagedData) { conversations, state -> state.copy(conversations = conversations) }
+-      .addTo(disposables)
+-
+-    RxDatabaseObserver
+-      .conversationList
+-      .throttleLatest(500, TimeUnit.MILLISECONDS)
+-      .subscribe { controller.onDataInvalidated() }
+-      .addTo(disposables)
++    }
++    viewModelScope.launch { pagingData.collectLatest { differ.submitData(it) } }
+ 
+-    viewModelScope.launch(Dispatchers.Default) {
++    viewModelScope.launch {
++      RxDatabaseObserver.conversationList.asFlow().debounce(500).collect { controller.onDataInvalidated() }
++    }
++    viewModelScope.launch(Dispatchers.IO) {
+       for (request in folderRefreshRequests) {
+         try {
+           loadCurrentFolders()
++        } catch (e: CancellationException) {
++          throw e
+         } catch (e: Exception) {
+           Log.w(TAG, "Failed to load current folders", e)
+         }
+       }
+     }
+-
+-    Flowable.merge(
+-      RxDatabaseObserver
+-        .conversationList
+-        .debounce(250, TimeUnit.MILLISECONDS),
+-      RxDatabaseObserver
+-        .chatFolders
+-        .throttleLatest(500, TimeUnit.MILLISECONDS)
+-    )
+-      .subscribe { folderRefreshRequests.trySend(Unit) }
+-      .addTo(disposables)
+-
+-    val pinnedCount = RxDatabaseObserver
+-      .conversationList
+-      .map { SignalDatabase.threads.getPinnedConversationListCount(ConversationFilter.OFF) }
+-      .distinctUntilChanged()
+-
+-    store.update(pinnedCount) { pinned, state -> state.copy(pinnedCount = pinned) }
+-      .addTo(disposables)
+-
+-    hasNoConversations = store
+-      .stateFlowable
+-      .subscribeOn(Schedulers.io())
+-      .combineLatest(saveableStateFlowable.map { it.filterRequest })
+-      .map { (state, filterRequest) -> filterRequest to state.conversations }
+-      .distinctUntilChanged()
+-      .map { (filterRequest, conversations) ->
+-        if (conversations.isNotEmpty()) {
+-          false
+-        } else {
+-          val archivedCount = SignalDatabase.threads.getArchivedConversationListCount(filterRequest.filter)
+-          val unarchivedCount = SignalDatabase.threads.getUnarchivedConversationListCount(filterRequest.filter)
+-          (archivedCount + unarchivedCount) == 0
+-        }
++    viewModelScope.launch {
++      merge(RxDatabaseObserver.conversationList.asFlow().debounce(250), RxDatabaseObserver.chatFolders.asFlow().debounce(500))
++        .collect { folderRefreshRequests.trySend(Unit) }
++    }
++    viewModelScope.launch(Dispatchers.IO) {
++      RxDatabaseObserver.conversationList.asFlow().map {
++        SignalDatabase.threads.getPinnedConversationListCount(ConversationFilter.OFF)
++      }.distinctUntilChanged().collect { pinned -> state.update { it.copy(pinnedCount = pinned) } }
++    }
++    hasNoConversations = combine(state.map { it.conversations }, savedStateHandle.getStateFlow(STATE, SaveableState())) { rows, saved ->
++      rows.isNotEmpty() to saved.filterRequest.filter
++    }.mapLatest { (hasRows, filter) ->
++      if (hasRows) false else withContext(Dispatchers.IO) {
++        SignalDatabase.threads.getArchivedConversationListCount(filter) + SignalDatabase.threads.getUnarchivedConversationListCount(filter) == 0
+       }
+-      .observeOn(AndroidSchedulers.mainThread())
+-  }
+-
+-  override fun onCleared() {
+-    disposables.dispose()
+-    super.onCleared()
++    }.distinctUntilChanged().asFlowable(Dispatchers.Main)
+   }
+ 
+   fun onVisible() {
+@@ -197,27 +187,33 @@ sealed class ConversationListViewModel(
+   }
+ 
+   fun onSelectAllClick() {
+-    conversationListDataSource
+-      .subscribeOn(Schedulers.io())
+-      .firstOrError()
+-      .map { dataSource ->
+-        val totalSize = dataSource.size()
+-        dataSource.load(0, totalSize, totalSize) { disposables.isDisposed }
++    val folder = currentFolder
++    val request = conversationFilterRequest
++    viewModelScope.launch {
++      val selection = withContext(Dispatchers.IO) {
++        val query = ConversationListDataSource.create(folder, request.filter, isArchived, false)
++        val count = query.size()
++        val context = kotlinx.coroutines.currentCoroutineContext()
++        buildList {
++          var offset = 0
++          while (offset < count) {
++            context.ensureActive()
++            val length = minOf(64, count - offset)
++            addAll(query.loadRange(offset, length, count) { !context.isActive })
++            offset += length
++          }
++        }
+       }
+-      .subscribe { newSelection -> setSelection(newSelection) }
+-      .addTo(disposables)
++      if (currentFolder == folder && conversationFilterRequest == request) setSelection(selection)
++    }
+   }
+ 
+   fun toggleConversationSelected(conversation: Conversation) {
+-    val newSelection: MutableSet<Conversation> = store.state.internalSelection.toMutableSet()
+-
+-    if (newSelection.contains(conversation)) {
+-      newSelection.remove(conversation)
+-    } else {
+-      newSelection.add(conversation)
+-    }
+-
+-    setSelection(newSelection)
++    if (conversation.type != Conversation.Type.THREAD) return
++    val id = conversation.threadRecord.threadId
++    val byId = state.value.internalSelection.associateBy { it.threadRecord.threadId }.toMutableMap()
++    if (byId.remove(id) == null) byId[id] = conversation
++    setSelection(byId.values)
+   }
+ 
+   fun setFiltered(isFiltered: Boolean, conversationFilterSource: ConversationFilterSource) {
+@@ -260,8 +256,8 @@ sealed class ConversationListViewModel(
+   }
+ 
+   private fun setSelection(newSelection: Collection<Conversation>) {
+-    store.update {
+-      val selection = newSelection.filter { select -> select.type == Conversation.Type.THREAD }.toSet()
++    state.update {
++      val selection = newSelection.filter { select -> select.type == Conversation.Type.THREAD }.associateBy { it.threadRecord.threadId }.values.toSet()
+       it.copy(internalSelection = selection, selectedConversations = ConversationSet(selection))
+     }
+   }
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationPagingSource.kt b/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationPagingSource.kt
+new file mode 100644
+index 0000000..3ef6783
+--- /dev/null
++++ b/app/src/main/java/org/thoughtcrime/securesms/conversationlist/ConversationPagingSource.kt
+@@ -0,0 +1,60 @@
++package org.thoughtcrime.securesms.conversationlist
++
++import androidx.paging.PagingSource
++import androidx.paging.PagingState
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.Dispatchers
++import kotlinx.coroutines.currentCoroutineContext
++import kotlinx.coroutines.ensureActive
++import kotlinx.coroutines.isActive
++import kotlinx.coroutines.sync.Mutex
++import kotlinx.coroutines.sync.withLock
++import kotlinx.coroutines.withContext
++import org.thoughtcrime.securesms.conversationlist.model.Conversation
++
++/** Counts and section offsets include special rows; each native range stays bounded. */
++internal class ConversationPagingSource(private val query: ConversationListDataSource) : PagingSource<Int, Conversation>() {
++  private val loading = Mutex()
++  private var total: Int? = null
++
++  override suspend fun load(params: LoadParams<Int>): LoadResult<Int, Conversation> = try {
++    withContext(Dispatchers.IO) {
++      loading.withLock {
++        val context = currentCoroutineContext()
++        context.ensureActive()
++        val count = total ?: query.size().also { total = it }
++        val end = if (params is LoadParams.Prepend) (params.key ?: 0).coerceIn(0, count) else count
++        val offset = if (params is LoadParams.Prepend) maxOf(0, end - params.loadSize) else (params.key ?: 0).coerceIn(0, count)
++        val length = minOf(params.loadSize, end - offset)
++        val rows = if (length == 0) emptyList() else query.loadRange(offset, length, count) { !context.isActive || invalid }
++        context.ensureActive()
++        if (invalid) {
++          LoadResult.Invalid()
++        } else {
++          LoadResult.Page(
++            data = rows,
++            prevKey = if (offset == 0) null else offset,
++            nextKey = if (offset + length >= count) null else offset + length,
++            itemsBefore = offset,
++            itemsAfter = maxOf(0, count - offset - rows.size)
++          )
++        }
++      }
++    }
++  } catch (e: CancellationException) {
++    throw e
++  } catch (e: Exception) {
++    LoadResult.Error(e)
++  }
++
++  override fun getRefreshKey(state: PagingState<Int, Conversation>): Int? = 0
++}
++
++/** Java RecyclerView binding forwards viewport hints to the actual Paging3 presenter. */
++class ConversationPagingController internal constructor(
++  private val access: (Int) -> Unit,
++  private val refresh: () -> Unit
++) {
++  fun onDataNeededAroundIndex(position: Int) = access(position)
++  fun onDataInvalidated() = refresh()
++}

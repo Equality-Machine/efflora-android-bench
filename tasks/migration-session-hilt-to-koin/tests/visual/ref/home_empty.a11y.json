@@ -1,0 +1,11 @@
+{"version": 1, "screen": "home_empty", "width": 1080, "height": 2209,
+ "nodes": [
+  {"text": "<masked>", "desc": "User settings", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [42, 40, 110, 108]},
+  {"text": "", "desc": "Search icon", "res": "network.loki.messenger.debug:id/searchViewContainer", "cls": "android.widget.RelativeLayout", "checked": null, "selected": false, "enabled": true, "bounds": [975, 42, 1038, 105]},
+  {"text": "<masked>", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [56, 54, 96, 94]},
+  {"text": "Account Created", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [285, 904, 796, 984]},
+  {"text": "Welcome to Session 👋", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [348, 984, 732, 1027]},
+  {"text": "You don't have any conversations yet", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [192, 1114, 888, 1163]},
+  {"text": "Hit the plus button to start a chat, create a group, or join an official community!", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [131, 1195, 949, 1270]},
+  {"text": "", "desc": "New conversation button", "res": "network.loki.messenger.debug:id/newConversationButton", "cls": "com.google.android.material.floatingactionbutton.FloatingActionButton", "checked": null, "selected": false, "enabled": true, "bounds": [466, 1915, 613, 2062]}
+ ]}

@@ -1,0 +1,22 @@
+{
+  "format": "intentgen.start-tests",
+  "format_version": 1,
+  "version": 1,
+  "run": "l003-a4d44c",
+  "commands": {
+    "unit_test": [
+      "./gradlew benchStartUnitTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=PlayDebug,Debug --continue --offline --console=plain"
+    ],
+    "android_test": [
+      "./gradlew benchStartAndroidTests --init-script /tests/bench-start-tests.init.gradle -Pbench.variants=PlayDebug,Debug --continue --offline --console=plain -Pandroid.testInstrumentationRunnerArguments.timeout_msec=300000"
+    ],
+    "variants": [
+      "PlayDebug",
+      "Debug"
+    ]
+  },
+  "passed": 469,
+  "failed": [],
+  "removed": [],
+  "at": "2026-11-25T20:44:45Z"
+}

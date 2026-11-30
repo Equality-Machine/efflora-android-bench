@@ -1,0 +1,132 @@
+diff --git a/build.gradle b/build.gradle
+index a7062ce..c0763eb 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -2,7 +2,8 @@
+ buildscript {
+     repositories {
+         google()
+-        jcenter()
++        // JCenter has shut down; Maven Central serves the build plugins
++        mavenCentral()
+     }
+ 
+     ext.kotlin_version = '1.3.72'
+@@ -23,8 +24,11 @@ allprojects {
+         // Needs to go first to get specialty libraries https://stackoverflow.com/a/48438866/137744
+         google()
+ 
+-        jcenter()
+-        maven { url 'https://oss.sonatype.org/content/groups/public' }
++        mavenCentral()
++        // JCenter has shut down; libraries that were only ever published there (flexbox 2.0.1, colorpicker,
++        // okhttp-digest) come from mirrors of it
++        maven { url 'https://maven.aliyun.com/repository/jcenter' }
++        maven { url 'https://repo.huaweicloud.com/repository/maven' }
+         maven { url 'https://jitpack.io' }
+         maven {
+             url 'https://staging.dev.medicmobile.org/_couch/maven-repo'
+diff --git a/collect_app/build.gradle b/collect_app/build.gradle
+index 9ba59e0..dc4ef7e 100644
+--- a/collect_app/build.gradle
++++ b/collect_app/build.gradle
+@@ -233,7 +233,9 @@ dependencies {
+     implementation "com.rarepebble:colorpicker:3.0.1"
+     implementation "commons-io:commons-io:2.6"
+     implementation "net.sf.opencsv:opencsv:2.4"
+-    implementation("org.getodk:javarosa:2.18.0-SNAPSHOT") {
++    // The 2.18.0-SNAPSHOT this commit was built against is no longer served by any repository; 3.0.0 is the
++    // release cut from that snapshot line (same API)
++    implementation("org.getodk:javarosa:3.0.0") {
+         exclude group: 'joda-time'
+         exclude group: 'org.slf4j'
+     }
+@@ -324,6 +326,9 @@ dependencies {
+ 
+     testImplementation "org.json:json:20190722"
+ 
++    // WorkManager test initialization for the Robolectric application (TestCollect)
++    testImplementation "androidx.work:work-testing:2.3.4"
++
+     androidTestImplementation "org.mockito:mockito-android:3.3.3"
+     androidTestImplementation 'androidx.test.ext:junit:1.1.1'
+     androidTestImplementation 'androidx.test.espresso:espresso-core:3.2.0'
+diff --git a/collect_app/src/test/java/org/odk/collect/android/application/TestCollect.java b/collect_app/src/test/java/org/odk/collect/android/application/TestCollect.java
+index b8ada75..add1f7f 100644
+--- a/collect_app/src/test/java/org/odk/collect/android/application/TestCollect.java
++++ b/collect_app/src/test/java/org/odk/collect/android/application/TestCollect.java
+@@ -1,11 +1,12 @@
+ package org.odk.collect.android.application;
+ 
+-import androidx.work.Configuration;
+-import androidx.work.WorkManager;
++import androidx.work.testing.WorkManagerTestInitHelper;
+ 
+-import org.robolectric.RuntimeEnvironment;
+ import org.robolectric.shadows.ShadowApplication;
+ 
++import java.lang.reflect.Field;
++import java.lang.reflect.Method;
++
+ import static org.robolectric.Shadows.shadowOf;
+ 
+ /**
+@@ -20,14 +21,14 @@ public class TestCollect extends Collect {
+ 
+     @Override
+     public void onCreate() {
+-        super.onCreate();
++        // Robolectric creates a new Application for every test but keeps static state for the whole test JVM. On a
++        // device WorkManager is initialized (by its content provider) before Application#onCreate, and android-job's
++        // JobManager lives as long as the app process. Give every test application its own instances of both
++        // before the app starts, so nothing carries over from an earlier test.
++        resetJobManager();
++        WorkManagerTestInitHelper.initializeTestWorkManager(this);
+ 
+-        // We need this so WorkManager.getInstance doesn't explode
+-        try {
+-            WorkManager.initialize(RuntimeEnvironment.application, new Configuration.Builder().build());
+-        } catch (IllegalStateException e) {
+-            // initialize() explodes if it's already been called
+-        }
++        super.onCreate();
+ 
+         // We don't want to deal with permission checks in Robolectric
+         ShadowApplication shadowApplication = shadowOf(this);
+@@ -40,4 +41,22 @@ public class TestCollect extends Collect {
+         shadowApplication.grantPermissions("android.permission.RECORD_AUDIO");
+         shadowApplication.grantPermissions("android.permission.GET_ACCOUNTS");
+     }
++
++    private static void resetJobManager() {
++        try {
++            Class<?> jobManagerClass = Class.forName("com.evernote.android.job.JobManager");
++            Field instance = jobManagerClass.getDeclaredField("instance");
++            instance.setAccessible(true);
++            Object jobManager = instance.get(null);
++            if (jobManager != null) {
++                Method destroy = jobManagerClass.getDeclaredMethod("destroy");
++                destroy.setAccessible(true);
++                destroy.invoke(jobManager);
++            }
++        } catch (ClassNotFoundException e) {
++            // android-job is not on the classpath: nothing to reset
++        } catch (ReflectiveOperationException e) {
++            throw new IllegalStateException(e);
++        }
++    }
+ }
+\ No newline at end of file
+diff --git a/config/jacoco.gradle b/config/jacoco.gradle
+index 66e0f44..1223757 100644
+--- a/config/jacoco.gradle
++++ b/config/jacoco.gradle
+@@ -7,6 +7,8 @@ jacoco {
+ 
+ tasks.withType(Test) {
+     jacoco.includeNoLocationClasses = true
++    // JDK 9+: keep the JDK's generated reflection accessors out of the agent (upstream d331dcb5)
++    jacoco.excludes = ['jdk.internal.*']
+ }
+ 
+ tasks.register("jacocoTestReport", JacocoReport) {

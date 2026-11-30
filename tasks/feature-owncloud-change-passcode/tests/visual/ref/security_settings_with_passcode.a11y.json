@@ -1,0 +1,14 @@
+{"version": 1, "width": 720, "height": 1280, "nodes": [
+  {"text": "Passcode lock", "desc": "", "res": "title", "cls": "TextView", "kind": "text", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 16, 163, 48]},
+  {"text": "[x] ", "desc": "", "res": "checkbox", "cls": "CheckBox", "kind": "check", "color": "#FF000000", "checked": true, "selected": false, "enabled": true, "bounds": [52, 48, 79, 80]},
+  {"text": "Pattern lock", "desc": "", "res": "title", "cls": "TextView", "kind": "text", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 80, 145, 112]},
+  {"text": "[ ] ", "desc": "", "res": "checkbox", "cls": "CheckBox", "kind": "check", "color": "#FF000000", "checked": false, "selected": false, "enabled": true, "bounds": [52, 112, 74, 144]},
+  {"text": "Lock application", "desc": "", "res": "title", "cls": "TextView", "kind": "text", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 144, 176, 176]},
+  {"text": "Immediately", "desc": "", "res": "summary", "cls": "TextView", "kind": "text", "color": "#8A000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 176, 145, 208]},
+  {"text": "Lock access from document provider", "desc": "", "res": "title", "cls": "TextView", "kind": "text", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 208, 345, 240]},
+  {"text": "Lock access from other apps to the files of the accounts in the app via the Android native file explorer.", "desc": "", "res": "summary", "cls": "TextView", "kind": "text", "color": "#8A000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 240, 851, 272]},
+  {"text": "[ ] ", "desc": "", "res": "checkbox", "cls": "CheckBox", "kind": "check", "color": "#FF000000", "checked": false, "selected": false, "enabled": true, "bounds": [52, 272, 74, 304]},
+  {"text": "Touches with other visible windows", "desc": "", "res": "title", "cls": "TextView", "kind": "text", "color": "#DE000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 304, 326, 336]},
+  {"text": "Allow touches when the view is obscured by another visible window. Enable it to use light filtering apps.", "desc": "", "res": "summary", "cls": "TextView", "kind": "text", "color": "#8A000000", "checked": null, "selected": false, "enabled": true, "bounds": [52, 336, 853, 368]},
+  {"text": "[ ] ", "desc": "", "res": "checkbox", "cls": "CheckBox", "kind": "check", "color": "#FF000000", "checked": false, "selected": false, "enabled": true, "bounds": [52, 368, 74, 400]}
+]}

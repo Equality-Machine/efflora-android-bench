@@ -1,0 +1,1325 @@
+diff --git a/app/src/main/java/com/duckduckgo/app/browser/BrowserTabFragment.kt b/app/src/main/java/com/duckduckgo/app/browser/BrowserTabFragment.kt
+index 5511d67832c5d467fd4b550188bae3b44e737348..f0e20a0fb47b1011dcc0f1ac4ffd34204d6bd805 100644
+--- a/app/src/main/java/com/duckduckgo/app/browser/BrowserTabFragment.kt
++++ b/app/src/main/java/com/duckduckgo/app/browser/BrowserTabFragment.kt
+@@ -390,6 +390,7 @@ import logcat.LogPriority.WARN
+ import logcat.asLog
+ import logcat.logcat
+ import okio.ByteString.Companion.encode
++import org.json.JSONArray
+ import org.json.JSONObject
+ import org.json.JSONTokener
+ import java.io.File
+@@ -1362,7 +1363,7 @@ class BrowserTabFragment :
+                     binding.focusedView.gone()
+                 },
+                 onSearchSubmitted = { query -> onUserSubmittedText(query) },
+-                onDuckAiChatSubmitted = { query, modelId, reasoningEffort, imagesJson, filesJson ->
++                onDuckAiChatSubmitted = { query, modelId, reasoningEffort, imagesJson, filesJson, toolChoice ->
+                     contentScopeScripts.sendSubscriptionEvent(
+                         SubscriptionEventData(
+                             featureName = "aiChat",
+@@ -1381,6 +1382,9 @@ class BrowserTabFragment :
+                                         if (reasoningEffort != null) {
+                                             put("reasoningEffort", reasoningEffort)
+                                         }
++                                        if (toolChoice != null) {
++                                            put("toolChoice", JSONArray().put(toolChoice))
++                                        }
+                                         if (imagesJson != null) {
+                                             put("images", imagesJson)
+                                         }
+diff --git a/app/src/main/java/com/duckduckgo/app/browser/nativeinput/NativeInputManager.kt b/app/src/main/java/com/duckduckgo/app/browser/nativeinput/NativeInputManager.kt
+index a51f2acce63831593f11268cdbd7268eddfc5725..f57dd9130ababce9871f4129f33c4f013900d52e 100644
+--- a/app/src/main/java/com/duckduckgo/app/browser/nativeinput/NativeInputManager.kt
++++ b/app/src/main/java/com/duckduckgo/app/browser/nativeinput/NativeInputManager.kt
+@@ -63,6 +63,7 @@ class NativeInputCallbacks(
+         reasoningEffort: String?,
+         imagesJson: JSONArray?,
+         filesJson: JSONArray?,
++        toolChoice: String?,
+     ) -> Unit,
+     val onChatSuggestionSelected: (String) -> Unit,
+     val onChatUrlSuggestionClicked: (AutoCompleteSuggestion) -> Unit = {},
+@@ -370,6 +371,7 @@ class RealNativeInputManager @Inject constructor(
+                     widget.saveLastUsedTogglePosition(isChat = true)
+                     val imagesJson = widget.getImageAttachmentsJson()
+                     val filesJson = widget.getFileAttachmentsJson()
++                    val toolChoice = widget.getSelectedToolChoice()
+                     widget.text = ""
+                     widget.clearAttachments()
+                     widget.hideKeyboard()
+@@ -379,6 +381,7 @@ class RealNativeInputManager @Inject constructor(
+                         widget.getResolvedReasoningEffort(),
+                         imagesJson,
+                         filesJson,
++                        toolChoice,
+                     )
+                 } else {
+                     widget.saveLastUsedTogglePosition(isChat = true)
+@@ -487,6 +490,10 @@ class RealNativeInputManager @Inject constructor(
+         widgetFrom(widgetView)?.bindModelPickerEnabledSource(
+             currentTabUrl.map { !isExistingDuckAiChat(it) },
+         )
++        // The chat id comes from the same URL, so "existing chat" and "chat id" always agree.
++        widgetFrom(widgetView)?.bindChatIdSource(
++            currentTabUrl.map { existingDuckAiChatId(it) },
++        )
+     }
+ 
+     private fun bindVoiceButtons(
+@@ -709,11 +716,14 @@ class RealNativeInputManager @Inject constructor(
+     }
+ 
+     /** True if [rawUrl] points at an in-progress Duck.ai chat (Duck.ai URL with a non-blank `chatID`). */
+-    internal fun isExistingDuckAiChat(rawUrl: String?): Boolean {
+-        if (rawUrl.isNullOrBlank()) return false
+-        val uri = runCatching { rawUrl.toUri() }.getOrNull() ?: return false
+-        if (!duckChat.isDuckChatUrl(uri)) return false
+-        return !uri.getQueryParameter("chatID").isNullOrBlank()
++    internal fun isExistingDuckAiChat(rawUrl: String?): Boolean = existingDuckAiChatId(rawUrl) != null
++
++    /** The `chatID` of [rawUrl] if it points at an in-progress Duck.ai chat, otherwise null. */
++    internal fun existingDuckAiChatId(rawUrl: String?): String? {
++        if (rawUrl.isNullOrBlank()) return null
++        val uri = runCatching { rawUrl.toUri() }.getOrNull() ?: return null
++        if (!duckChat.isDuckChatUrl(uri)) return null
++        return runCatching { uri.getQueryParameter("chatID") }.getOrNull()?.takeIf { it.isNotBlank() }
+     }
+ 
+     companion object {
+diff --git a/duckchat/duckchat-api/src/main/java/com/duckduckgo/duckchat/api/nativeinput/NativeInputState.kt b/duckchat/duckchat-api/src/main/java/com/duckduckgo/duckchat/api/nativeinput/NativeInputState.kt
+index aa2f396fd55766f80e2000fff1b9aabbe17acc4d..907b4cac7ae243b0c596b454d97c975ee99ac3c7 100644
+--- a/duckchat/duckchat-api/src/main/java/com/duckduckgo/duckchat/api/nativeinput/NativeInputState.kt
++++ b/duckchat/duckchat-api/src/main/java/com/duckduckgo/duckchat/api/nativeinput/NativeInputState.kt
+@@ -21,6 +21,11 @@ data class NativeInputState(
+     val inputContext: InputContext,
+     val inputPosition: InputPosition = InputPosition.TOP,
+     val tabId: String,
++    /**
++     * `chatID` query parameter of the tab's current page when that page is a Duck.ai page with a non-blank
++     * `chatID` (an existing chat), otherwise null.
++     */
++    val chatId: String? = null,
+ ) {
+     enum class InputMode {
+         SEARCH_AND_DUCK_AI,
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/contextual/ContextualNativeInputManager.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/contextual/ContextualNativeInputManager.kt
+index 726476e7d14387c0728c7ccb1994ac50843a827c..6dbdd12b6140fc15430d167df2ed24f58c7d0dec 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/contextual/ContextualNativeInputManager.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/contextual/ContextualNativeInputManager.kt
+@@ -130,7 +130,14 @@ class RealContextualNativeInputManager @Inject constructor(
+                 val imagesJson = widget.getImageAttachmentsJson()
+                 val filesJson = widget.getFileAttachmentsJson()
+                 widget.clearAttachments()
+-                sendPrompt(prompt, widget.getSelectedModelId(), widget.getResolvedReasoningEffort(), imagesJson, filesJson)
++                sendPrompt(
++                    prompt = prompt,
++                    modelId = widget.getSelectedModelId(),
++                    reasoningEffort = widget.getResolvedReasoningEffort(),
++                    imagesJson = imagesJson,
++                    filesJson = filesJson,
++                    toolChoice = widget.getSelectedToolChoice(),
++                )
+                 widget.text = ""
+             },
+         )
+@@ -148,6 +155,7 @@ class RealContextualNativeInputManager @Inject constructor(
+         reasoningEffort: String? = null,
+         imagesJson: JSONArray? = null,
+         filesJson: JSONArray? = null,
++        toolChoice: String? = null,
+     ) {
+         val params = JSONObject().apply {
+             put("platform", "android")
+@@ -169,6 +177,9 @@ class RealContextualNativeInputManager @Inject constructor(
+                     if (filesJson != null) {
+                         put("files", filesJson)
+                     }
++                    if (toolChoice != null) {
++                        put("toolChoice", JSONArray().put(toolChoice))
++                    }
+                 },
+             )
+         }
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/helper/DuckChatJSHelper.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/helper/DuckChatJSHelper.kt
+index 4d6fb088b2c20e0a3dc5b10a6492195fa4bdff95..d1f83e002dfb39fb3277cbddc90a2d139faa4f36 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/helper/DuckChatJSHelper.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/helper/DuckChatJSHelper.kt
+@@ -411,6 +411,9 @@ class RealDuckChatJSHelper @Inject constructor(
+                         if (pending.reasoningEffort != null) {
+                             put("reasoningEffort", pending.reasoningEffort)
+                         }
++                        if (pending.toolChoice != null) {
++                            put("toolChoice", JSONArray().put(pending.toolChoice))
++                        }
+                         if (pending.images.isNotEmpty()) {
+                             put(
+                                 "images",
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/helper/PendingNativePromptStore.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/helper/PendingNativePromptStore.kt
+index 896d592d0d091504414ff31ed7b998a0a23b2edf..8aedb6865bf2e492fc1a4bf23dda7815c8d9db20 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/helper/PendingNativePromptStore.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/helper/PendingNativePromptStore.kt
+@@ -39,6 +39,8 @@ data class PendingNativePrompt(
+     val reasoningEffort: String?,
+     val images: List<PendingNativeImage> = emptyList(),
+     val files: List<PendingNativeFile> = emptyList(),
++    /** Protocol name of the tool selected for this prompt (e.g. "WebSearch"), or null when none is selected. */
++    val toolChoice: String? = null,
+ )
+ 
+ interface PendingNativePromptStore {
+@@ -48,6 +50,7 @@ interface PendingNativePromptStore {
+         reasoningEffort: String?,
+         images: List<PendingNativeImage> = emptyList(),
+         files: List<PendingNativeFile> = emptyList(),
++        toolChoice: String? = null,
+     )
+     fun consume(): PendingNativePrompt?
+ }
+@@ -64,8 +67,9 @@ class RealPendingNativePromptStore @Inject constructor() : PendingNativePromptSt
+         reasoningEffort: String?,
+         images: List<PendingNativeImage>,
+         files: List<PendingNativeFile>,
++        toolChoice: String?,
+     ) {
+-        pending.set(PendingNativePrompt(prompt, modelId, reasoningEffort, images, files))
++        pending.set(PendingNativePrompt(prompt, modelId, reasoningEffort, images, files, toolChoice))
+     }
+ 
+     override fun consume(): PendingNativePrompt? {
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/AIChatModel.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/AIChatModel.kt
+index 6d4af106cfa28e810e0cd2c492f23084e68790ed..fd3ddbe809622f7241ad55658463d8b50c324fd3 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/AIChatModel.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/AIChatModel.kt
+@@ -34,6 +34,7 @@ data class RemoteAIChatModel(
+     @field:Json(name = "supportsImageUpload") val supportsImageUpload: Boolean = false,
+     @field:Json(name = "supportedFileTypes") val supportedFileTypes: List<String>? = null,
+     @field:Json(name = "supportedReasoningEffort") val supportedReasoningEffort: List<String>? = null,
++    @field:Json(name = "supportedTools") val supportedTools: List<String>? = null,
+ )
+ 
+ data class RemoteTierAttachmentLimits(
+@@ -102,6 +103,7 @@ data class AIChatModel(
+     val supportedImageFormats: List<String> = emptyList(),
+     val supportedFileTypes: List<String> = emptyList(),
+     val supportedReasoningEfforts: List<ReasoningEffort> = emptyList(),
++    val supportedTools: List<DuckAiTool> = emptyList(),
+ ) {
+     val supportsFileUpload: Boolean
+         get() = supportedFileTypes.isNotEmpty()
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/DuckAiModelManager.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/DuckAiModelManager.kt
+index 066513bf04b68a28341bf2c3f82b730d5b768802..12eaa427775c1a72cc78b209af15c34aa122f355 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/DuckAiModelManager.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/DuckAiModelManager.kt
+@@ -276,6 +276,7 @@ class RealDuckAiModelManager @Inject constructor(
+             supportedImageFormats = if (remote.supportsImageUpload) AIChatModel.NATIVE_SUPPORTED_IMAGE_FORMATS else emptyList(),
+             supportedFileTypes = remote.supportedFileTypes.orEmpty(),
+             supportedReasoningEfforts = remote.supportedReasoningEffort.orEmpty().mapNotNull(ReasoningEffort::from),
++            supportedTools = remote.supportedTools.orEmpty().mapNotNull(DuckAiTool::from).distinct(),
+         )
+     }
+ 
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/DuckAiTool.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/DuckAiTool.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c5cb4be063b4ee7cb0afb6ed00af2e7e9d798766
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/models/DuckAiTool.kt
+@@ -0,0 +1,41 @@
++/*
++ * Copyright (c) 2026 DuckDuckGo
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.duckduckgo.duckchat.impl.models
++
++/**
++ * Tools a Duck.ai model can use for a prompt. [protocolName] is the value used by the models endpoint
++ * (`supportedTools`) and by the Duck.ai page (`toolChoice`).
++ */
++enum class DuckAiTool(val protocolName: String) {
++    GENERATE_IMAGE("GenerateImage"),
++    WEB_SEARCH("WebSearch"),
++    ;
++
++    companion object {
++        fun from(raw: String?): DuckAiTool? = entries.firstOrNull { it.protocolName == raw }
++
++        /**
++         * Tools offered for the currently selected model of [state]. While the model list is not loaded the
++         * selected model's tools are unknown, so every tool is offered.
++         */
++        fun availableFor(state: ModelState): List<DuckAiTool> {
++            if (state.models.isEmpty()) return entries.toList()
++            val selected = state.models.firstOrNull { it.id == state.selectedModelId } ?: return emptyList()
++            return entries.filter { it in selected.supportedTools }
++        }
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/NativeInputModeWidgetViewModel.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/NativeInputModeWidgetViewModel.kt
+index 30d908f15657ee5dbfa09a58d1f471cbc0c02dc0..07f31e6bede436d467d265f23df1a1b89cce9d16 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/NativeInputModeWidgetViewModel.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/NativeInputModeWidgetViewModel.kt
+@@ -140,6 +140,11 @@ class NativeInputModeWidgetViewModel @Inject constructor(
+ 
+     fun getSelectedModelId(): String? {
+         if (!_modelPickerEnabled.value) return null
++        return getGlobalSelectedModelId()
++    }
++
++    /** The model selected in the model picker, whether or not the picker is enabled. */
++    fun getGlobalSelectedModelId(): String? {
+         return _plugins.value.firstNotNullOfOrNull { plugin ->
+             (plugin.getPromptContribution() as? PromptContribution.ModelSelection)?.modelId
+         }
+@@ -160,18 +165,30 @@ class NativeInputModeWidgetViewModel @Inject constructor(
+ 
+     private val activeTabId = MutableStateFlow<String?>(null)
+ 
++    // Chat id of the current page (Duck.ai page with a chatID), fed by the host. Kept independently of the
++    // tab and widget configuration so that it is published to whichever tab the widget is configured for.
++    private val chatId = MutableStateFlow<String?>(null)
++
++    private data class TabTarget(val tabId: String, val config: WidgetConfig, val chatId: String?)
++
++    private val tabTarget: Flow<TabTarget> = combine(
++        widgetConfig,
++        activeTabId.filterNotNull(),
++        chatId,
++    ) { config, tabId, chatId -> TabTarget(tabId, config, chatId) }
++
+     val state: SharedFlow<NativeInputState> = combine(
+         duckAiFeatureState.showSettings,
+         duckChatInternal.observeEnableDuckChatUserSetting(),
+         duckChatInternal.observeInputScreenUserSettingEnabled(),
+-        widgetConfig,
+-        activeTabId.filterNotNull(),
+-    ) { isFeatureEnabled, isUserEnabled, isInputScreenUserSettingEnabled, config, tabId ->
++        tabTarget,
++    ) { isFeatureEnabled, isUserEnabled, isInputScreenUserSettingEnabled, target ->
+         NativeInputState(
+             inputMode = getInputMode(isFeatureEnabled && isUserEnabled, isInputScreenUserSettingEnabled),
+-            inputContext = config.inputContext,
+-            inputPosition = config.inputPosition,
+-            tabId = tabId,
++            inputContext = target.config.inputContext,
++            inputPosition = target.config.inputPosition,
++            tabId = target.tabId,
++            chatId = target.chatId,
+         )
+     }.shareIn(
+         scope = viewModelScope,
+@@ -214,6 +231,20 @@ class NativeInputModeWidgetViewModel @Inject constructor(
+         widgetConfig.update { it.copy(inputPosition = position) }
+     }
+ 
++    fun setChatId(chatId: String?) {
++        this.chatId.value = chatId?.takeIf { it.isNotBlank() }
++    }
++
++    /** Tab the widget is currently configured for, or null before it has been configured. */
++    fun getActiveTabId(): String? = activeTabId.value
++
++    /**
++     * Chat id whose saved settings apply to prompts of this widget: the current chat id, except in the contextual
++     * Duck.ai panel, which never uses per-chat settings.
++     */
++    fun getChatIdForSettings(): String? =
++        if (widgetConfig.value.inputContext == NativeInputState.InputContext.DUCK_AI_CONTEXTUAL) null else chatId.value
++
+     fun configure(tabId: String, isDuckAiMode: Boolean, isBottom: Boolean) {
+         activeTabId.value = tabId
+         val context = if (isDuckAiMode) NativeInputState.InputContext.DUCK_AI else NativeInputState.InputContext.BROWSER
+@@ -227,8 +258,9 @@ class NativeInputModeWidgetViewModel @Inject constructor(
+         reasoningEffort: String?,
+         images: List<PendingNativeImage> = emptyList(),
+         files: List<PendingNativeFile> = emptyList(),
++        toolChoice: String? = null,
+     ) {
+-        pendingNativePromptStore.store(query, modelId, reasoningEffort, images, files)
++        pendingNativePromptStore.store(query, modelId, reasoningEffort, images, files, toolChoice)
+     }
+ 
+     fun configureContextual(tabId: String) {
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ChatSettingsViewModel.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ChatSettingsViewModel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..12bb6df68cec13c4b504935f1daf2b1e4643eb39
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ChatSettingsViewModel.kt
+@@ -0,0 +1,168 @@
++/*
++ * Copyright (c) 2026 DuckDuckGo
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.duckduckgo.duckchat.impl.ui.nativeinput.views
++
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.viewModelScope
++import com.duckduckgo.anvil.annotations.ContributesViewModel
++import com.duckduckgo.di.scopes.ViewScope
++import com.duckduckgo.duckchat.impl.models.AvailableReasoningMode
++import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
++import com.duckduckgo.duckchat.impl.models.ModelState
++import com.duckduckgo.duckchat.impl.models.ReasoningMode
++import com.duckduckgo.duckchat.impl.models.ReasoningResolver
++import com.duckduckgo.duckchat.store.impl.DuckAiChat
++import com.duckduckgo.duckchat.store.impl.DuckAiChatStore
++import kotlinx.coroutines.CancellationException
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.stateIn
++import kotlinx.coroutines.flow.update
++import kotlinx.coroutines.launch
++import logcat.logcat
++import javax.inject.Inject
++
++/** Model and reasoning settings that apply to prompts of the native input's current chat. */
++sealed interface ChatSettings {
++    /** Not in an existing chat: the globally selected model and reasoning mode apply. */
++    data object NoChat : ChatSettings
++
++    /** In an existing chat whose saved record is still being read: nothing of another chat applies. */
++    data object Loading : ChatSettings
++
++    /**
++     * In an existing chat whose model is unknown (no saved record, or its model is not in the current model list):
++     * the globally selected model and reasoning effort are sent and the reasoning mode picker is hidden.
++     */
++    data object Unavailable : ChatSettings
++
++    /** In an existing chat with a known model. */
++    data class Resolved(
++        val modelId: String,
++        val availableModes: List<AvailableReasoningMode>,
++        val mode: ReasoningMode?,
++    ) : ChatSettings {
++        val reasoningEffort: String? get() = ReasoningResolver.effortFor(mode, availableModes)?.rawValue
++    }
++}
++
++/**
++ * Keeps the model and reasoning mode of the existing chat the native input is in. The chat's saved record is read
++ * from the native chat storage whenever the current chat changes; a reasoning mode picked in the chat applies to
++ * that chat only, until the current chat changes, and never changes the global selection.
++ */
++@ContributesViewModel(ViewScope::class)
++class ChatSettingsViewModel @Inject constructor(
++    private val modelManager: DuckAiModelManager,
++    private val chatStore: DuckAiChatStore,
++) : ViewModel() {
++
++    private data class ChatKey(val tabId: String?, val chatId: String)
++
++    private sealed interface Record {
++        data object Reading : Record
++        data object Missing : Record
++        data class Saved(val chat: DuckAiChat) : Record
++    }
++
++    private data class CurrentChat(
++        val key: ChatKey,
++        val record: Record = Record.Reading,
++        /** Reasoning mode picked by the user in this chat during the current session. */
++        val sessionMode: ReasoningMode? = null,
++    )
++
++    private val currentChat = MutableStateFlow<CurrentChat?>(null)
++    private var readJob: Job? = null
++
++    val settings: StateFlow<ChatSettings> = combine(currentChat, modelManager.modelState, ::resolve)
++        .stateIn(viewModelScope, SharingStarted.Eagerly, getSettings())
++
++    /** Settings for the current chat, computed from the latest chat record and model list. */
++    fun getSettings(): ChatSettings = resolve(currentChat.value, modelManager.modelState.value)
++
++    /**
++     * Sets the chat the native input of [tabId] is in ([chatId] null: not in an existing chat). Anything of the
++     * previous chat is dropped when the chat or the tab changes.
++     */
++    fun setCurrentChat(tabId: String?, chatId: String?) {
++        if (chatId.isNullOrBlank()) {
++            readJob?.cancel()
++            readJob = null
++            currentChat.value = null
++            return
++        }
++        val key = ChatKey(tabId, chatId)
++        if (currentChat.value?.key == key) return
++
++        readJob?.cancel()
++        currentChat.value = CurrentChat(key)
++        readJob = viewModelScope.launch {
++            val chat = try {
++                chatStore.getChatById(chatId)
++            } catch (e: CancellationException) {
++                throw e
++            } catch (e: Exception) {
++                logcat { "Duck.ai: failed to read chat $chatId: ${e.message}" }
++                null
++            }
++            currentChat.update { current ->
++                // A read that completes after the chat has changed is ignored.
++                if (current?.key == key && current.record == Record.Reading) {
++                    current.copy(record = chat?.let { Record.Saved(it) } ?: Record.Missing)
++                } else {
++                    current
++                }
++            }
++        }
++    }
++
++    /**
++     * Applies [mode] to the current chat for this session. Returns false when the input is not in an existing chat
++     * with a known model, in which case the global reasoning mode applies.
++     */
++    fun selectReasoningMode(mode: ReasoningMode): Boolean {
++        val settings = getSettings()
++        if (settings !is ChatSettings.Resolved) return false
++        if (settings.availableModes.any { it.mode == mode }) {
++            currentChat.update { current -> current?.copy(sessionMode = mode) }
++        }
++        return true
++    }
++
++    private fun resolve(current: CurrentChat?, modelState: ModelState): ChatSettings {
++        if (current == null) return ChatSettings.NoChat
++        val chat = when (val record = current.record) {
++            Record.Reading -> return ChatSettings.Loading
++            Record.Missing -> return ChatSettings.Unavailable
++            is Record.Saved -> record.chat
++        }
++        val model = modelState.models.firstOrNull { it.id == chat.model } ?: return ChatSettings.Unavailable
++        val available = ReasoningResolver.availableModes(model.supportedReasoningEfforts)
++        val preferred = current.sessionMode
++            ?: ReasoningMode.from(chat.reasoningMode)
++            ?: modelState.selectedReasoningMode
++        return ChatSettings.Resolved(
++            modelId = model.id,
++            availableModes = available,
++            mode = ReasoningResolver.resolveMode(preferred, available),
++        )
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ModelPickerView.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ModelPickerView.kt
+index bdfcc188b2aba8101eca4118fd3caeb6378ac95f..d7600b00ac84168acdb5476f8c09dfe4aac1e2ad 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ModelPickerView.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ModelPickerView.kt
+@@ -70,8 +70,13 @@ class ModelPickerView @JvmOverloads constructor(
+     private val viewModel by lazy {
+         ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[ModelPickerViewModel::class.java]
+     }
++    private val optionsViewModel by lazy {
++        ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[OptionsViewModel::class.java]
++    }
+     private val chip: Chip by lazy { findViewById(R.id.modelPickerChip) }
+     private var stateJob: Job? = null
++    private var toolsJob: Job? = null
++    private var hiddenByTool = false
+     private var popupWindow: PopupWindow? = null
+     private var lastObservedModelId: String? = null
+     override var onMenuShown: (() -> Unit)? = null
+@@ -92,7 +97,7 @@ class ModelPickerView @JvmOverloads constructor(
+     }
+ 
+     private fun updateVisibility() {
+-        isVisible = pickerEnabled && viewModel.state.value.models.isNotEmpty()
++        isVisible = pickerEnabled && !hiddenByTool && viewModel.state.value.models.isNotEmpty()
+     }
+ 
+     override fun onAttachedToWindow() {
+@@ -121,6 +126,14 @@ class ModelPickerView @JvmOverloads constructor(
+                 }
+             }
+             .launchIn(scope)
++        toolsJob?.cancel()
++        toolsJob = optionsViewModel.state
++            .onEach { tools ->
++                // While "Create Image" is selected the model picker is hidden.
++                hiddenByTool = tools.hidesPickers
++                updateVisibility()
++            }
++            .launchIn(scope)
+     }
+ 
+     private fun showMenu() {
+@@ -183,6 +196,8 @@ class ModelPickerView @JvmOverloads constructor(
+         super.onDetachedFromWindow()
+         stateJob?.cancel()
+         stateJob = null
++        toolsJob?.cancel()
++        toolsJob = null
+         dismissPopup()
+     }
+ 
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/NativeInputModeWidget.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/NativeInputModeWidget.kt
+index 1dad74dbdab9149cc4fa4a3752e1c81ca530c304..a63904673a10dd3093522d7e4c15f534a9e42df1 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/NativeInputModeWidget.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/NativeInputModeWidget.kt
+@@ -119,6 +119,15 @@ interface NativeInputWidget {
+      * Binds a reactive source of "should the model picker be enabled?"
+      */
+     fun bindModelPickerEnabledSource(source: Flow<Boolean>)
++
++    /**
++     * Binds a reactive source of the current chat id: the `chatID` of the tab's current page when it is a Duck.ai
++     * page of an existing chat, otherwise null. Published to the tab the widget is configured for.
++     */
++    fun bindChatIdSource(source: Flow<String?>)
++
++    /** Protocol name of the tool selected for the next prompt (e.g. "WebSearch"), or null when none is selected. */
++    fun getSelectedToolChoice(): String?
+     fun getImageAttachmentsJson(): JSONArray?
+     fun getFileAttachmentsJson(): JSONArray?
+     fun clearAttachments()
+@@ -171,6 +180,14 @@ class NativeInputModeWidget @JvmOverloads constructor(
+         ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[NativeInputModeWidgetViewModel::class.java]
+     }
+ 
++    private val optionsViewModel: OptionsViewModel by lazy {
++        ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[OptionsViewModel::class.java]
++    }
++
++    private val chatSettingsViewModel: ChatSettingsViewModel by lazy {
++        ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[ChatSettingsViewModel::class.java]
++    }
++
+     @Inject
+     lateinit var duckChatFeature: DuckChatFeature
+ 
+@@ -198,6 +215,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
+     private var pluginsJob: Job? = null
+     private var modelPickerEnabledJob: Job? = null
+     private var modelPickerEnabledSource: Flow<Boolean>? = null
++    private var chatIdJob: Job? = null
++    private var chatIdSource: Flow<String?>? = null
+     private var modelPickerView: ModelPicker? = null
+     private var chatSuggestionsUserEnabled: Boolean = true
+     private var isStreaming: Boolean = false
+@@ -243,6 +262,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
+         super.onAttachedToWindow()
+         setupPlugins()
+         observeModelPickerEnabledSource()
++        observeChatIdSource()
+         applyNativeStyling()
+         observeChatState()
+         observeChatSuggestionsEnabled()
+@@ -337,6 +357,8 @@ class NativeInputModeWidget @JvmOverloads constructor(
+         pluginsJob = null
+         modelPickerEnabledJob?.cancel()
+         modelPickerEnabledJob = null
++        chatIdJob?.cancel()
++        chatIdJob = null
+         modelPickerView = null
+         widgetRoot = null
+         tearDownChatSuggestions()
+@@ -693,9 +715,21 @@ class NativeInputModeWidget @JvmOverloads constructor(
+         ancestors.zip(saved).forEach { (vg, lt) -> vg.layoutTransition = lt }
+     }
+ 
+-    override fun getSelectedModelId(): String? = viewModel.getSelectedModelId()
++    override fun getSelectedModelId(): String? = when (val chat = chatSettingsViewModel.getSettings()) {
++        ChatSettings.NoChat -> viewModel.getSelectedModelId()
++        // Nothing of a previous chat is sent while the current chat's settings are being read.
++        ChatSettings.Loading -> null
++        ChatSettings.Unavailable -> viewModel.getGlobalSelectedModelId()
++        is ChatSettings.Resolved -> chat.modelId
++    }
++
++    override fun getResolvedReasoningEffort(): String? = when (val chat = chatSettingsViewModel.getSettings()) {
++        ChatSettings.NoChat, ChatSettings.Unavailable -> viewModel.getResolvedReasoningEffort()
++        ChatSettings.Loading -> null
++        is ChatSettings.Resolved -> chat.reasoningEffort
++    }
+ 
+-    override fun getResolvedReasoningEffort(): String? = viewModel.getResolvedReasoningEffort()
++    override fun getSelectedToolChoice(): String? = optionsViewModel.getSelectedTool()?.protocolName
+ 
+     override fun setModelPickerEnabled(enabled: Boolean) {
+         viewModel.setModelPickerEnabled(enabled)
+@@ -716,6 +750,35 @@ class NativeInputModeWidget @JvmOverloads constructor(
+             .launchIn(scope)
+     }
+ 
++    override fun bindChatIdSource(source: Flow<String?>) {
++        chatIdSource = source
++        if (isAttachedToWindow) observeChatIdSource()
++    }
++
++    private fun observeChatIdSource() {
++        val source = chatIdSource ?: return
++        val scope = findViewTreeLifecycleOwner()?.lifecycleScope ?: return
++        chatIdJob?.cancel()
++        chatIdJob = source
++            .distinctUntilChanged()
++            .onEach { chatId ->
++                viewModel.setChatId(chatId)
++                syncChatSettings()
++            }
++            .launchIn(scope)
++    }
++
++    /** Points the per-chat settings at the chat of the tab the widget is configured for. */
++    private fun syncChatSettings() {
++        val tabId = viewModel.getActiveTabId()
++        chatSettingsViewModel.setCurrentChat(tabId, if (tabId == null) null else viewModel.getChatIdForSettings())
++    }
++
++    /** The selected tool is used for one prompt only. */
++    private fun onPromptSubmitted() {
++        optionsViewModel.clearSelection()
++    }
++
+     override fun getImageAttachmentsJson(): JSONArray? = attachmentView?.getImageAttachmentsJson()
+ 
+     override fun getFileAttachmentsJson(): JSONArray? = attachmentView?.getFileAttachmentsJson()
+@@ -731,8 +794,16 @@ class NativeInputModeWidget @JvmOverloads constructor(
+         val files = attachmentView?.getFileAttachments()?.map {
+             PendingNativeFile(base64Data = it.base64Data, fileName = it.fileName, mimeType = it.mimeType)
+         } ?: emptyList()
+-        viewModel.storePendingPrompt(query, getSelectedModelId(), getResolvedReasoningEffort(), images, files)
++        viewModel.storePendingPrompt(
++            query = query,
++            modelId = getSelectedModelId(),
++            reasoningEffort = getResolvedReasoningEffort(),
++            images = images,
++            files = files,
++            toolChoice = getSelectedToolChoice(),
++        )
+         attachmentView?.clearAttachmentsForNewChat()
++        onPromptSubmitted()
+     }
+ 
+     override fun configure(tabId: String, isDuckAiMode: Boolean, isBottom: Boolean) {
+@@ -740,6 +811,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
+         pendingIsDuckAiMode = isDuckAiMode
+         doOnAttach {
+             viewModel.configure(tabId, isDuckAiMode, isBottom)
++            syncChatSettings()
+             observeNativeInputState()
+             if (isDuckAiMode) selectChatTab()
+             attachmentView?.setDuckAiMode(isDuckAiMode)
+@@ -751,6 +823,7 @@ class NativeInputModeWidget @JvmOverloads constructor(
+         pendingIsDuckAiMode = true
+         doOnAttach {
+             viewModel.configureContextual(tabId)
++            syncChatSettings()
+             observeNativeInputState()
+             selectChatTab()
+             attachmentView?.setDuckAiMode(true)
+@@ -792,7 +865,10 @@ class NativeInputModeWidget @JvmOverloads constructor(
+             onSearchTextChanged(text)
+         }
+         this.onSearchSent = onSearchSubmitted
+-        this.onChatSent = onChatSubmitted
++        this.onChatSent = { prompt ->
++            onChatSubmitted(prompt)
++            onPromptSubmitted()
++        }
+     }
+ 
+     override fun bindTabCount(
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/OptionsView.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/OptionsView.kt
+index 62b435e6ee1407b81f6a99d364e90357bc238c47..3f29bf5d57e8fa616f906d268c0297909ab631a4 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/OptionsView.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/OptionsView.kt
+@@ -16,60 +16,121 @@
+ 
+ package com.duckduckgo.duckchat.impl.ui.nativeinput.views
+ 
+-import android.annotation.SuppressLint
+ import android.content.Context
++import android.util.AttributeSet
+ import android.view.Gravity
+ import android.view.LayoutInflater
++import android.view.View
+ import android.widget.FrameLayout
+ import android.widget.ImageView
+ import android.widget.LinearLayout
+ import android.widget.PopupWindow
+ import android.widget.ScrollView
++import androidx.annotation.DrawableRes
++import androidx.annotation.StringRes
++import androidx.core.view.isVisible
++import androidx.lifecycle.ViewModelProvider
++import androidx.lifecycle.findViewTreeLifecycleOwner
++import androidx.lifecycle.findViewTreeViewModelStoreOwner
++import androidx.lifecycle.lifecycleScope
++import com.duckduckgo.anvil.annotations.InjectWith
+ import com.duckduckgo.common.ui.view.text.DaxTextView
++import com.duckduckgo.common.utils.ViewViewModelFactory
++import com.duckduckgo.di.scopes.ViewScope
+ import com.duckduckgo.duckchat.impl.R
++import com.duckduckgo.duckchat.impl.models.DuckAiTool
++import com.google.android.material.chip.Chip
++import dagger.android.support.AndroidSupportInjection
++import kotlinx.coroutines.Job
++import kotlinx.coroutines.flow.launchIn
++import kotlinx.coroutines.flow.onEach
++import javax.inject.Inject
+ 
+-@SuppressLint("ViewConstructor")
+-class OptionsView(context: Context) : FrameLayout(context) {
+-
+-    private data class MenuItem(
+-        val iconRes: Int,
+-        val titleRes: Int,
+-        val subtitleRes: Int,
+-        val showTick: Boolean = false,
+-    )
+-
+-    private val menuItems = listOf(
+-        MenuItem(
+-            iconRes = R.drawable.ic_images_24,
+-            titleRes = R.string.duckChatOptionsMenuCreateImage,
+-            subtitleRes = R.string.duckChatOptionsMenuCreateImageSubtitle,
+-            showTick = true,
+-        ),
+-        MenuItem(
+-            iconRes = com.duckduckgo.mobile.android.R.drawable.ic_globe_24,
+-            titleRes = R.string.duckChatOptionsMenuWebSearch,
+-            subtitleRes = R.string.duckChatOptionsMenuWebSearchSubtitle,
+-            showTick = true,
+-        ),
+-    )
+-
+-    private val tappedIndices = mutableSetOf<Int>()
++/**
++ * Options button of the native input with its menu of tools, and the indicator of the selected tool.
++ * The menu lists only the tools of the current model; the button is hidden when the model supports no tool.
++ */
++@InjectWith(ViewScope::class)
++class OptionsView @JvmOverloads constructor(
++    context: Context,
++    attrs: AttributeSet? = null,
++    defStyle: Int = 0,
++) : LinearLayout(context, attrs, defStyle) {
++
++    @Inject lateinit var viewModelFactory: ViewViewModelFactory
++
++    private val viewModel by lazy {
++        ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[OptionsViewModel::class.java]
++    }
++
++    private class MenuRow(val tool: DuckAiTool, val trailingIcon: ImageView)
++
++    private val optionsButton: FrameLayout
++    private val selectedToolChip: Chip
++    private var stateJob: Job? = null
+     private var popupWindow: PopupWindow? = null
++    private var menuRows: List<MenuRow> = emptyList()
+ 
+     init {
+-        addView(buildOptionsButton())
+-        setOnClickListener { showMenu() }
++        orientation = HORIZONTAL
++        gravity = Gravity.CENTER_VERTICAL
++        optionsButton = FrameLayout(context).apply {
++            addView(buildOptionsButton())
++            setOnClickListener { showMenu() }
++        }
++        addView(optionsButton)
++        selectedToolChip = LayoutInflater.from(context).inflate(R.layout.view_selected_tool_chip, this, false) as Chip
++        selectedToolChip.isVisible = false
++        addView(selectedToolChip)
++    }
++
++    override fun onAttachedToWindow() {
++        AndroidSupportInjection.inject(this)
++        super.onAttachedToWindow()
++        selectedToolChip.setOnClickListener { viewModel.clearSelection() }
++        selectedToolChip.setOnCloseIconClickListener { viewModel.clearSelection() }
++        observeState()
+     }
+ 
+     override fun onDetachedFromWindow() {
+         super.onDetachedFromWindow()
++        stateJob?.cancel()
++        stateJob = null
+         dismissPopup()
+     }
+ 
++    private fun observeState() {
++        val scope = findViewTreeLifecycleOwner()?.lifecycleScope ?: return
++        stateJob?.cancel()
++        stateJob = viewModel.state
++            .onEach { render(it) }
++            .launchIn(scope)
++    }
++
++    private fun render(state: ToolOptionsState) {
++        optionsButton.isVisible = state.availableTools.isNotEmpty()
++        if (state.availableTools.isEmpty() || state.availableTools != menuRows.map { it.tool }) {
++            dismissPopup()
++        } else {
++            updateTicks(state.selectedTool)
++        }
++        val tool = state.selectedTool
++        if (tool == null) {
++            selectedToolChip.isVisible = false
++        } else {
++            val title = context.getString(tool.titleRes())
++            selectedToolChip.text = title
++            selectedToolChip.setChipIconResource(tool.iconRes())
++            selectedToolChip.contentDescription =
++                context.getString(R.string.duckChatSelectedToolRemoveContentDescription, title)
++            selectedToolChip.isVisible = true
++        }
++    }
++
+     private fun buildOptionsButton(): ImageView {
+         val iconSize = context.resources.getDimensionPixelSize(com.duckduckgo.mobile.android.R.dimen.toolbarIcon)
+         return ImageView(context).apply {
+-            layoutParams = LayoutParams(iconSize, iconSize)
++            layoutParams = FrameLayout.LayoutParams(iconSize, iconSize)
+             setBackgroundResource(com.duckduckgo.mobile.android.R.drawable.selectable_item_rounded_corner_background)
+             contentDescription = context.getString(R.string.duckChatOptionsButtonContentDescription)
+             scaleType = ImageView.ScaleType.CENTER
+@@ -78,6 +139,9 @@ class OptionsView(context: Context) : FrameLayout(context) {
+     }
+ 
+     private fun showMenu() {
++        val state = viewModel.state.value
++        if (state.availableTools.isEmpty()) return
++        dismissPopup()
+         val container = LinearLayout(context).apply {
+             orientation = LinearLayout.VERTICAL
+             setBackgroundResource(com.duckduckgo.mobile.android.R.drawable.popup_menu_bg)
+@@ -93,38 +157,41 @@ class OptionsView(context: Context) : FrameLayout(context) {
+         ).apply {
+             elevation = resources.getDimension(R.dimen.modelPickerMenuElevation)
+             isOutsideTouchable = true
+-            setOnDismissListener { popupWindow = null }
++            setOnDismissListener {
++                popupWindow = null
++                menuRows = emptyList()
++            }
+         }
+-        populate(container, popup)
++        menuRows = populate(container, popup, state)
+         popupWindow = popup
+         showAtPosition(popup)
+     }
+ 
+-    private fun populate(container: LinearLayout, popup: PopupWindow) {
+-        menuItems.forEachIndexed { index, item ->
++    private fun populate(container: LinearLayout, popup: PopupWindow, state: ToolOptionsState): List<MenuRow> =
++        state.availableTools.map { tool ->
+             val row = LayoutInflater.from(context).inflate(R.layout.view_options_menu_item, container, false)
+             val trailingIcon = row.findViewById<ImageView>(R.id.optionsMenuItemTrailingIcon)
+-            row.findViewById<ImageView>(R.id.optionsMenuItemIcon).setImageResource(item.iconRes)
+-            row.findViewById<DaxTextView>(R.id.optionsMenuItemTitle).setText(item.titleRes)
+-            row.findViewById<DaxTextView>(R.id.optionsMenuItemSubtitle).setText(item.subtitleRes)
+-            trailingIcon.visibility = if (item.showTick && index in tappedIndices) VISIBLE else GONE
++            row.findViewById<ImageView>(R.id.optionsMenuItemIcon).setImageResource(tool.iconRes())
++            row.findViewById<DaxTextView>(R.id.optionsMenuItemTitle).setText(tool.titleRes())
++            row.findViewById<DaxTextView>(R.id.optionsMenuItemSubtitle).setText(tool.subtitleRes())
++            trailingIcon.visibility = if (tool == state.selectedTool) View.VISIBLE else View.GONE
+             row.setOnClickListener {
+-                if (item.showTick) {
+-                    if (tappedIndices.add(index)) {
+-                        trailingIcon.visibility = VISIBLE
+-                    } else {
+-                        tappedIndices.remove(index)
+-                        trailingIcon.visibility = GONE
+-                    }
+-                }
+-                row.postDelayed({ popup.dismiss() }, 150)
++                viewModel.onToolTapped(tool)
++                updateTicks(viewModel.state.value.selectedTool)
++                row.postDelayed({ popup.dismiss() }, MENU_DISMISS_DELAY_MS)
+             }
+             container.addView(row)
++            MenuRow(tool, trailingIcon)
++        }
++
++    private fun updateTicks(selectedTool: DuckAiTool?) {
++        menuRows.forEach { row ->
++            row.trailingIcon.visibility = if (row.tool == selectedTool) View.VISIBLE else View.GONE
+         }
+     }
+ 
+     private fun showAtPosition(popup: PopupWindow) {
+-        val loc = IntArray(2).also { getLocationOnScreen(it) }
++        val loc = IntArray(2).also { optionsButton.getLocationOnScreen(it) }
+         popup.showAtLocation(rootView, Gravity.TOP or Gravity.START, loc[0], loc[1])
+     }
+ 
+@@ -134,5 +201,28 @@ class OptionsView(context: Context) : FrameLayout(context) {
+             if (it.isShowing) it.dismiss()
+         }
+         popupWindow = null
++        menuRows = emptyList()
++    }
++
++    companion object {
++        private const val MENU_DISMISS_DELAY_MS = 150L
+     }
+ }
++
++@StringRes
++internal fun DuckAiTool.titleRes(): Int = when (this) {
++    DuckAiTool.GENERATE_IMAGE -> R.string.duckChatOptionsMenuCreateImage
++    DuckAiTool.WEB_SEARCH -> R.string.duckChatOptionsMenuWebSearch
++}
++
++@StringRes
++internal fun DuckAiTool.subtitleRes(): Int = when (this) {
++    DuckAiTool.GENERATE_IMAGE -> R.string.duckChatOptionsMenuCreateImageSubtitle
++    DuckAiTool.WEB_SEARCH -> R.string.duckChatOptionsMenuWebSearchSubtitle
++}
++
++@DrawableRes
++internal fun DuckAiTool.iconRes(): Int = when (this) {
++    DuckAiTool.GENERATE_IMAGE -> R.drawable.ic_images_24
++    DuckAiTool.WEB_SEARCH -> com.duckduckgo.mobile.android.R.drawable.ic_globe_24
++}
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/OptionsViewModel.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/OptionsViewModel.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..4ae0d1963e4368dd5ad9f23863dd5f367f10d46c
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/OptionsViewModel.kt
+@@ -0,0 +1,89 @@
++/*
++ * Copyright (c) 2026 DuckDuckGo
++ *
++ * Licensed under the Apache License, Version 2.0 (the "License");
++ * you may not use this file except in compliance with the License.
++ * You may obtain a copy of the License at
++ *
++ *     http://www.apache.org/licenses/LICENSE-2.0
++ *
++ * Unless required by applicable law or agreed to in writing, software
++ * distributed under the License is distributed on an "AS IS" BASIS,
++ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++ * See the License for the specific language governing permissions and
++ * limitations under the License.
++ */
++
++package com.duckduckgo.duckchat.impl.ui.nativeinput.views
++
++import androidx.lifecycle.ViewModel
++import androidx.lifecycle.viewModelScope
++import com.duckduckgo.anvil.annotations.ContributesViewModel
++import com.duckduckgo.di.scopes.ViewScope
++import com.duckduckgo.duckchat.impl.models.DuckAiModelManager
++import com.duckduckgo.duckchat.impl.models.DuckAiTool
++import com.duckduckgo.duckchat.impl.models.ModelState
++import kotlinx.coroutines.flow.MutableStateFlow
++import kotlinx.coroutines.flow.SharingStarted
++import kotlinx.coroutines.flow.StateFlow
++import kotlinx.coroutines.flow.combine
++import kotlinx.coroutines.flow.stateIn
++import kotlinx.coroutines.flow.update
++import kotlinx.coroutines.launch
++import javax.inject.Inject
++
++data class ToolOptionsState(
++    /** Tools offered for the currently selected model, in menu order. */
++    val availableTools: List<DuckAiTool> = DuckAiTool.entries.toList(),
++    /** The tool selected for the next prompt, if any. Always one of [availableTools]. */
++    val selectedTool: DuckAiTool? = null,
++) {
++    /** While "Create Image" is selected the model and reasoning mode pickers are hidden. */
++    val hidesPickers: Boolean get() = selectedTool == DuckAiTool.GENERATE_IMAGE
++}
++
++/**
++ * Tool selection of the native input. Scoped like the other native input view models, so the selection survives the
++ * input being removed and created again. At most one tool is selected; it is used for one prompt only.
++ */
++@ContributesViewModel(ViewScope::class)
++class OptionsViewModel @Inject constructor(
++    private val modelManager: DuckAiModelManager,
++) : ViewModel() {
++
++    private val selectedTool = MutableStateFlow<DuckAiTool?>(null)
++
++    val state: StateFlow<ToolOptionsState> = combine(selectedTool, modelManager.modelState, ::buildState)
++        .stateIn(viewModelScope, SharingStarted.Eagerly, buildState(selectedTool.value, modelManager.modelState.value))
++
++    init {
++        // A selected tool that the current model no longer supports is deselected.
++        viewModelScope.launch {
++            modelManager.modelState.collect { modelState ->
++                val available = DuckAiTool.availableFor(modelState)
++                selectedTool.update { tool -> tool?.takeIf { it in available } }
++            }
++        }
++    }
++
++    /** The currently selected tool, if the current model supports it. */
++    fun getSelectedTool(): DuckAiTool? = buildState(selectedTool.value, modelManager.modelState.value).selectedTool
++
++    /** Selects [tool], replacing any other selected tool, or deselects it when it is already selected. */
++    fun onToolTapped(tool: DuckAiTool) {
++        if (tool !in DuckAiTool.availableFor(modelManager.modelState.value)) return
++        selectedTool.update { current -> if (current == tool) null else tool }
++    }
++
++    fun clearSelection() {
++        selectedTool.value = null
++    }
++
++    private fun buildState(selected: DuckAiTool?, modelState: ModelState): ToolOptionsState {
++        val available = DuckAiTool.availableFor(modelState)
++        return ToolOptionsState(
++            availableTools = available,
++            selectedTool = selected?.takeIf { it in available },
++        )
++    }
++}
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ReasoningModePickerView.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ReasoningModePickerView.kt
+index 432a66860191315e6a3fe5c04c0be9f763b39731..88f1522bef7e3473820c60becbb2ab0f833dee90 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ReasoningModePickerView.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ReasoningModePickerView.kt
+@@ -36,9 +36,9 @@ import com.duckduckgo.common.ui.view.text.DaxTextView
+ import com.duckduckgo.common.utils.ViewViewModelFactory
+ import com.duckduckgo.di.scopes.ViewScope
+ import com.duckduckgo.duckchat.impl.R
+-import com.duckduckgo.duckchat.impl.models.ModelState
+ import dagger.android.support.AndroidSupportInjection
+ import kotlinx.coroutines.Job
++import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.launchIn
+ import kotlinx.coroutines.flow.onEach
+ import javax.inject.Inject
+@@ -56,6 +56,14 @@ class ReasoningModePickerView @JvmOverloads constructor(
+         ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[ReasoningModePickerViewModel::class.java]
+     }
+ 
++    private val chatSettingsViewModel by lazy {
++        ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[ChatSettingsViewModel::class.java]
++    }
++
++    private val optionsViewModel by lazy {
++        ViewModelProvider(findViewTreeViewModelStoreOwner()!!, viewModelFactory)[OptionsViewModel::class.java]
++    }
++
+     private val button: ImageView by lazy { findViewById(R.id.reasoningModePickerButton) }
+     private var stateJob: Job? = null
+     private var popupWindow: PopupWindow? = null
+@@ -81,10 +89,14 @@ class ReasoningModePickerView @JvmOverloads constructor(
+     private fun observeState() {
+         val scope = findViewTreeLifecycleOwner()?.lifecycleScope ?: return
+         stateJob?.cancel()
+-        stateJob = viewModel.state
+-            .onEach { state ->
+-                isVisible = state.availableReasoningModes.size > 1
+-                viewModel.resolvedMode(state)?.let { mode ->
++        stateJob = combine(
++            viewModel.state,
++            chatSettingsViewModel.settings,
++            optionsViewModel.state,
++        ) { state, chat, tools -> Triple(state, chat, tools) }
++            .onEach { (state, chat, tools) ->
++                isVisible = !tools.hidesPickers && viewModel.rows(state, chat).size > 1
++                viewModel.resolvedMode(state, chat)?.let { mode ->
+                     button.setImageResource(viewModel.iconResFor(mode))
+                 }
+             }
+@@ -92,8 +104,8 @@ class ReasoningModePickerView @JvmOverloads constructor(
+     }
+ 
+     private fun showMenu() {
+-        val state = viewModel.state.value
+-        if (state.availableReasoningModes.size <= 1) return
++        val rows = viewModel.rows(viewModel.state.value, chatSettingsViewModel.getSettings())
++        if (rows.size <= 1) return
+ 
+         val container = LinearLayout(context).apply {
+             orientation = LinearLayout.VERTICAL
+@@ -112,13 +124,13 @@ class ReasoningModePickerView @JvmOverloads constructor(
+             isOutsideTouchable = true
+             setOnDismissListener { popupWindow = null }
+         }
+-        populate(container, popup, state)
++        populate(container, popup, rows)
+         popupWindow = popup
+         showAtPosition(popup)
+     }
+ 
+-    private fun populate(container: LinearLayout, popup: PopupWindow, state: ModelState) {
+-        viewModel.rows(state).forEach { row ->
++    private fun populate(container: LinearLayout, popup: PopupWindow, rows: List<ReasoningModeRow>) {
++        rows.forEach { row ->
+             val item = LayoutInflater.from(context)
+                 .inflate(R.layout.view_reasoning_mode_picker_item, container, false)
+             item.findViewById<ImageView>(R.id.reasoningModeItemLeadingIcon)
+@@ -129,7 +141,10 @@ class ReasoningModePickerView @JvmOverloads constructor(
+             trailingIcon.setImageResource(com.duckduckgo.mobile.android.R.drawable.ic_check_24)
+             trailingIcon.visibility = if (row.selected) VISIBLE else INVISIBLE
+             item.setOnClickListener {
+-                viewModel.selectMode(row.mode)
++                // Inside an existing chat the mode applies to that chat only; otherwise it is the global mode.
++                if (!chatSettingsViewModel.selectReasoningMode(row.mode)) {
++                    viewModel.selectMode(row.mode)
++                }
+                 popup.dismiss()
+             }
+             container.addView(item)
+diff --git a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ReasoningModePickerViewModel.kt b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ReasoningModePickerViewModel.kt
+index 9f13fb3f7d15a8491f5fa0903847cc6cd5b77ec5..ca1aa7e93afbd0d5ebd3fdbd0ba7f8b42f8d2bc2 100644
+--- a/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ReasoningModePickerViewModel.kt
++++ b/duckchat/duckchat-impl/src/main/java/com/duckduckgo/duckchat/impl/ui/nativeinput/views/ReasoningModePickerViewModel.kt
+@@ -59,6 +59,22 @@ class ReasoningModePickerViewModel @Inject constructor(
+         return state.availableReasoningModes.map { it.toRow(selected = it.mode == resolved) }
+     }
+ 
++    /**
++     * Rows of the picker for the current chat: the chat model's modes in an existing chat, none while the chat's
++     * settings are being read or its model is unknown, and the global modes otherwise.
++     */
++    fun rows(state: ModelState, chat: ChatSettings): List<ReasoningModeRow> = when (chat) {
++        ChatSettings.NoChat -> rows(state)
++        ChatSettings.Loading, ChatSettings.Unavailable -> emptyList()
++        is ChatSettings.Resolved -> chat.availableModes.map { it.toRow(selected = it.mode == chat.mode) }
++    }
++
++    fun resolvedMode(state: ModelState, chat: ChatSettings): ReasoningMode? = when (chat) {
++        ChatSettings.NoChat -> resolvedMode(state)
++        ChatSettings.Loading, ChatSettings.Unavailable -> null
++        is ChatSettings.Resolved -> chat.mode
++    }
++
+     @DrawableRes
+     fun iconResFor(mode: ReasoningMode): Int = when (mode) {
+         ReasoningMode.FAST -> R.drawable.ic_reasoning_fast_24
+diff --git a/duckchat/duckchat-impl/src/main/res/layout/view_selected_tool_chip.xml b/duckchat/duckchat-impl/src/main/res/layout/view_selected_tool_chip.xml
+new file mode 100644
+index 0000000000000000000000000000000000000000..2e03840f02dc809fb571532bd76da70e32c57b7b
+--- /dev/null
++++ b/duckchat/duckchat-impl/src/main/res/layout/view_selected_tool_chip.xml
+@@ -0,0 +1,44 @@
++<?xml version="1.0" encoding="utf-8"?><!--
++  ~ Copyright (c) 2026 DuckDuckGo
++  ~
++  ~ Licensed under the Apache License, Version 2.0 (the "License");
++  ~ you may not use this file except in compliance with the License.
++  ~ You may obtain a copy of the License at
++  ~
++  ~     http://www.apache.org/licenses/LICENSE-2.0
++  ~
++  ~ Unless required by applicable law or agreed to in writing, software
++  ~ distributed under the License is distributed on an "AS IS" BASIS,
++  ~ WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++  ~ See the License for the specific language governing permissions and
++  ~ limitations under the License.
++  -->
++
++<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android"
++    xmlns:app="http://schemas.android.com/apk/res-auto"
++    xmlns:tools="http://schemas.android.com/tools"
++    android:id="@+id/selectedToolChip"
++    style="@style/Widget.MaterialComponents.Chip.Entry"
++    android:layout_width="wrap_content"
++    android:layout_height="@dimen/modelPickerChipHeight"
++    android:layout_gravity="center_vertical"
++    android:layout_marginStart="@dimen/keyline_1"
++    android:checkable="false"
++    android:clickable="true"
++    android:focusable="true"
++    android:textColor="?attr/daxColorPrimaryText"
++    android:textSize="@dimen/modelPickerChipTextSize"
++    android:visibility="gone"
++    app:chipBackgroundColor="?attr/daxColorSurface"
++    app:chipCornerRadius="@dimen/modelPickerChipCornerRadius"
++    app:chipIconVisible="true"
++    app:chipMinHeight="@dimen/modelPickerChipHeight"
++    app:chipStrokeColor="?attr/daxColorLines"
++    app:chipStrokeWidth="@dimen/modelPickerChipStrokeWidth"
++    app:closeIcon="@drawable/ic_close_16"
++    app:closeIconEnabled="true"
++    app:closeIconTint="?attr/daxColorSecondaryText"
++    app:closeIconVisible="true"
++    app:ensureMinTouchTargetSize="false"
++    tools:text="Web Search"
++    tools:visibility="visible" />
+diff --git a/duckchat/duckchat-impl/src/main/res/values/donottranslate.xml b/duckchat/duckchat-impl/src/main/res/values/donottranslate.xml
+index c7b8c1243b85ecd1666c558c1658bc9fb2390881..f9ee78d0723ed6bddb136f3757dec18e49df79f7 100644
+--- a/duckchat/duckchat-impl/src/main/res/values/donottranslate.xml
++++ b/duckchat/duckchat-impl/src/main/res/values/donottranslate.xml
+@@ -71,6 +71,7 @@
+     <string name="duckChatOptionsMenuCreateImageSubtitle">Turn text into images</string>
+     <string name="duckChatOptionsMenuWebSearch">Web Search</string>
+     <string name="duckChatOptionsMenuWebSearchSubtitle">Source answers from the web</string>
++    <string name="duckChatSelectedToolRemoveContentDescription">Remove %1$s</string>
+ 
+     <!-- Chat history -->
+     <string name="duck_ai_chat_history_title">Chats</string>
+diff --git a/duckchat/duckchat-store/src/main/java/com/duckduckgo/duckchat/store/impl/RealDuckAiChatStore.kt b/duckchat/duckchat-store/src/main/java/com/duckduckgo/duckchat/store/impl/RealDuckAiChatStore.kt
+index 2a555c085431768340e2e73f09e2ff1343844ceb..152036e31a604f9e7ea1c5d359d30874b973e179 100644
+--- a/duckchat/duckchat-store/src/main/java/com/duckduckgo/duckchat/store/impl/RealDuckAiChatStore.kt
++++ b/duckchat/duckchat-store/src/main/java/com/duckduckgo/duckchat/store/impl/RealDuckAiChatStore.kt
+@@ -46,6 +46,11 @@ data class DuckAiChat(
+     val pinned: Boolean,
+     /** UUIDs of files referenced by this chat, stored in the native file store */
+     val fileRefs: List<String> = emptyList(),
++    /**
++     * Reasoning mode the FE saved for this chat ("fast", "reasoning" or "extended_reasoning"),
++     * or null when the field is missing, empty or JSON null.
++     */
++    val reasoningMode: String? = null,
+ )
+ 
+ interface DuckAiChatStore {
+@@ -58,6 +63,9 @@ interface DuckAiChatStore {
+     /** Reactive equivalent of [getChats]. Re-emits on insert/update/delete via Room's Flow contract. */
+     fun getChatsFlow(): Flow<List<DuckAiChat>>
+ 
++    /** Returns the chat with [chatId], or null when there is no such chat or its JSON cannot be parsed. */
++    suspend fun getChatById(chatId: String): DuckAiChat?
++
+     /** Deletes the chat with [chatId] and its associated files. Returns true if the chat existed, false if not found. */
+     suspend fun deleteChat(chatId: String): Boolean
+ 
+@@ -86,6 +94,11 @@ class RealDuckAiChatStore @Inject constructor(
+     override fun getChatsFlow(): Flow<List<DuckAiChat>> =
+         chatsDao.getAllAsFlow().map { entities -> entities.mapNotNull { it.toDuckAiChat() } }
+ 
++    override suspend fun getChatById(chatId: String): DuckAiChat? =
++        withContext(dispatchers.io()) {
++            runCatching { chatsDao.getById(chatId) }.getOrNull()?.toDuckAiChat()
++        }
++
+     override suspend fun deleteChat(chatId: String): Boolean =
+         withContext(dispatchers.io()) {
+             logcat { "DuckAI: RealDuckAiChatStore.deleteChat($chatId)" }
+@@ -141,6 +154,12 @@ class RealDuckAiChatStore @Inject constructor(
+             fileRefs = json.optJSONArray("fileRefs")?.let { arr ->
+                 (0 until arr.length()).map { arr.getString(it) }
+             } ?: emptyList(),
++            reasoningMode = json.optNullableString("reasoningMode"),
+         )
+     }.getOrNull()
++
++    private fun JSONObject.optNullableString(name: String): String? {
++        if (!has(name) || isNull(name)) return null
++        return optString(name).takeIf { it.isNotEmpty() }
++    }
+ }

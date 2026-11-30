@@ -1,0 +1,87 @@
+{
+ "allowed": [
+  "The task statement allows: 「Small differences in spacing, fonts, elevation, ripples or animations are fine.」",
+  "The screens are rebuilt with Jetpack Compose Material 3 (「Rebuild this UI with Jetpack Compose (Material 3)」): a Material 3 drag handle at the top of a bottom sheet, rounder corners of sheets, dialogs and the banner, and the Material 3 shape and padding of buttons are fine, as long as the texts, icons and colors listed as required stay.",
+  "Slightly different text sizes, line breaks of long texts, row heights and divider thickness, and content moved up or down by such differences (anything pushed off screen by them is not missing).",
+  "A slightly different shade of the dimming scrim behind a sheet or dialog, and a slightly different shadow under the top bar, the add button, a dialog or a menu.",
+  "Whether the cloud icon of the row behind an open sheet or dialog is drawn filled or as an outline.",
+  "Small rendering differences of anti-aliasing and emoji drawing."
+ ],
+ "required": [
+  "The task statement asks that these screens look as they do today: 「same content, order, icons, wording and colors」. Every text the reference shows must be there with the same wording, in the same order from top to bottom; a missing or reworded text counts as a failure.",
+  "Every icon the reference shows must be there and look like the same symbol (the green Android-head cloud icons, the open padlock, the chevrons, the plus, the overflow dots, the option icons); a missing, extra or different icon counts as a failure. (「same content, order, icons, wording and colors」)",
+  "The colors must be the same: the green top bar with white \"CRYPTOMATOR\", the green add button with a white plus, white or light sheet and dialog surfaces in the light theme, dark ones in the dark theme. A surface, bar, button or text in a clearly different color counts as a failure. (「same content, order, icons, wording and colors」)"
+ ],
+ "screens": {
+  "add_sheet_empty_list": {
+   "steps": [
+    "Open the app on the vault list with no vault: the hint \"Tap here to create a new vault\" shows.",
+    "Tap the round green add button at the bottom right: the \"Add to Cryptomator\" sheet opens from the bottom."
+   ],
+   "allowed": [],
+   "required": [
+    "From 「The add button opens the \"Add to Cryptomator\" sheet with \"Create new vault\" and \"Add existing vault\".」: the bottom sheet shows the title \"Add to Cryptomator\", a thin divider line under it, then \"Create new vault\" with a plus icon on its left, then \"Add existing vault\" with a magnifying-glass icon on its left, in this order. A missing icon or option counts as a failure.",
+    "Behind the dimmed scrim, as in 「The hint \"Tap here to create a new vault\" is shown exactly when the list has no vault」: the green top bar with \"CRYPTOMATOR\" and the three-dot overflow button, and the hint text centered in the empty list. The hint missing counts as a failure."
+   ]
+  },
+  "list_banner_overflow_menu": {
+   "steps": [
+    "Open the vault list with two vaults: Alpha (unlocked) above Beta (locked).",
+    "The app shows the sale promo banner for a promotion of 33% that ends on Dec 31, 2099.",
+    "Tap the three-dot \"More options\" button in the top bar: the overflow menu opens."
+   ],
+   "allowed": [
+    "The overflow menu may sit a little lower or have a slightly different width, as long as it is a small popup at the top right that holds only \"Settings\"."
+   ],
+   "required": [
+    "From 「The sale promo banner shows \"🔥 Lifetime License is N% off until DATE\"」: below the top bar a green card (the same green as the top bar) with rounded corners shows the white text \"🔥 Lifetime License is 33% off until Dec 31, 2099\" and a white X (dismiss) at its right end. A banner that is not green, has dark text or lacks the X counts as a failure.",
+    "From 「the open-lock icon is shown only while the vault is unlocked, and every row has a settings button」: the row Alpha shows its green Android-head cloud icon, the name \"Alpha\" over the gray path \"/Documents/Alpha\", a green open padlock and a gray chevron at the right; the row Beta shows the same without the padlock. A padlock on Beta, or a missing chevron, counts as a failure. Each row has a thin gray divider line under it that starts at the text, not at the left edge, and the green round-cornered add button with a white plus stays at the bottom right (「same content, order, icons, wording and colors」).",
+    "From 「its overflow menu holds \"Settings\"」: the open overflow menu is a white popup at the top right holding only \"Settings\"; the top bar shows no other action icon. An extra icon in the top bar or a missing menu counts as a failure."
+   ]
+  },
+  "dark_settings_sheet_unlocked": {
+   "steps": [
+    "Turn on the system's dark theme.",
+    "Open the vault list with two vaults: Alpha (unlocked) above Beta (locked).",
+    "Tap the chevron (vault settings button) of the row Alpha: the vault settings sheet opens from the bottom."
+   ],
+   "allowed": [],
+   "required": [
+    "From 「in light and dark theme」: the whole screen is in the dark theme: a near-black list and sheet background with light texts. A light sheet or a light list counts as a failure.",
+    "From 「a header with the vault's highlighted cloud icon, name and path, then \"Lock\" (only while the vault is unlocked), \"Change password\", \"Show recovery key\", \"Rename\" and \"Remove\"」: the sheet starts with a header showing a filled (highlighted) green Android-head cloud icon, the name \"Alpha\" in a large font and the path \"/Documents/Alpha\" under it, then a divider line, then the options \"Lock\", \"Change password\", \"Show recovery key\", \"Rename\", \"Remove\" in this order, each with its icon on the left (a closed padlock, two opposite arrows, a key, a pencil, a trash can). A missing, extra or reordered option or icon counts as a failure.",
+    "Behind the dimmed scrim the list still shows the rows Alpha (with the green open padlock) and Beta, and the top bar. (「same content, order, icons, wording and colors」)"
+   ]
+  },
+  "recovery_key_dialog": {
+   "steps": [
+    "Open the vault list with two vaults, Alpha and Beta.",
+    "The app shows the recovery key dialog for Alpha with the key \"able baker charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa\"."
+   ],
+   "allowed": [],
+   "required": [
+    "From 「The \"Recovery key\" dialog shows the description naming the vault, the key in a monospace box and the hint to keep it somewhere very secure, with \"Copy\" and \"OK\".」: a white dialog with the title \"Recovery key\", the description naming \"Alpha\", the key in a monospace (fixed-width) font inside a very light green box with rounded corners, then a small dark round info icon followed by the gray hint \"Keep it somewhere very secure, e.g. in a password manager or printed on paper.\", then \"Copy\" on the left and \"OK\" on the right as green text buttons. A key in a proportional font, a missing box, a missing info icon or buttons that are not green text count as a failure.",
+    "Behind the dimmed scrim the list shows the rows Alpha and Beta, the top bar and the add button. (「same content, order, icons, wording and colors」)"
+   ]
+  }
+ },
+ "pixel_checks": [
+  {
+   "name": "green_banner_and_bars",
+   "screens": [
+    "list_banner_overflow_menu"
+   ],
+   "color": "#49b04a",
+   "tolerance": 14,
+   "min_share": 0.75
+  },
+  {
+   "name": "recovery_key_box",
+   "screens": [
+    "recovery_key_dialog"
+   ],
+   "color": "#ecf7ed",
+   "tolerance": 6,
+   "min_share": 0.5
+  }
+ ]
+}

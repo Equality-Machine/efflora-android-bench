@@ -1,0 +1,1948 @@
+diff --git a/collect_app/src/main/java/org/odk/collect/android/activities/FormChooserListActivity.java b/collect_app/src/main/java/org/odk/collect/android/activities/FormChooserListActivity.java
+index 18663dd..f69d5f9 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/activities/FormChooserListActivity.java
++++ b/collect_app/src/main/java/org/odk/collect/android/activities/FormChooserListActivity.java
+@@ -70,6 +70,7 @@ public class FormChooserListActivity extends FormListActivity implements
+ 
+     private static final boolean EXIT = true;
+     private DiskSyncTask diskSyncTask;
++    private boolean syncingForms;
+ 
+     @Inject
+     PreferencesProvider preferencesProvider;
+@@ -92,10 +93,11 @@ public class FormChooserListActivity extends FormListActivity implements
+ 
+         BlankFormsListViewModel blankFormsListViewModel = new ViewModelProvider(this, blankFormsListViewModelFactory).get(BlankFormsListViewModel.class);
+         blankFormsListViewModel.isSyncing().observe(this, syncing -> {
+-            if (syncing) {
+-                findViewById(R.id.progressBar).setVisibility(View.VISIBLE);
++            syncingForms = Boolean.TRUE.equals(syncing);
++            if (syncingForms) {
++                showProgressBar();
+             } else {
+-                findViewById(R.id.progressBar).setVisibility(View.GONE);
++                hideProgressBarIfAllowed();
+             }
+ 
+             invalidateOptionsMenu();
+@@ -239,6 +241,9 @@ public class FormChooserListActivity extends FormListActivity implements
+     public void syncComplete(@NonNull String result) {
+         Timber.i("Disk scan complete");
+         hideProgressBarAndAllow();
++        if (syncingForms) {
++            showProgressBar();
++        }
+         showSnackbar(result);
+     }
+ 
+@@ -303,12 +308,14 @@ public class FormChooserListActivity extends FormListActivity implements
+     public Loader<Cursor> onCreateLoader(int id, Bundle args) {
+         showProgressBar();
+ 
+-        return new FormsDao().getFormsCursorLoader(getFilterText(), getSortingOrder(), hideOldFormVersions());
++        return new FormsDao().getFormsCursorLoaderForNewFilling(getFilterText(), getSortingOrder(), hideOldFormVersions());
+     }
+ 
+     @Override
+     public void onLoadFinished(@NonNull Loader<Cursor> loader, Cursor cursor) {
+-        hideProgressBarIfAllowed();
++        if (!syncingForms) {
++            hideProgressBarIfAllowed();
++        }
+         listAdapter.swapCursor(cursor);
+     }
+ 
+diff --git a/collect_app/src/main/java/org/odk/collect/android/activities/viewmodels/MainMenuViewModel.java b/collect_app/src/main/java/org/odk/collect/android/activities/viewmodels/MainMenuViewModel.java
+index edd4432..e210c0b 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/activities/viewmodels/MainMenuViewModel.java
++++ b/collect_app/src/main/java/org/odk/collect/android/activities/viewmodels/MainMenuViewModel.java
+@@ -8,9 +8,9 @@ import androidx.lifecycle.ViewModel;
+ import androidx.lifecycle.ViewModelProvider;
+ 
+ import org.jetbrains.annotations.NotNull;
++import org.odk.collect.android.formmanagement.BlankFormUpdateSettings;
+ import org.odk.collect.android.preferences.AdminKeys;
+ import org.odk.collect.android.preferences.AdminSharedPreferences;
+-import org.odk.collect.android.preferences.GeneralKeys;
+ import org.odk.collect.android.preferences.GeneralSharedPreferences;
+ import org.odk.collect.android.version.VersionInformation;
+ 
+@@ -74,10 +74,10 @@ public class MainMenuViewModel extends ViewModel {
+     }
+ 
+     public boolean shouldGetBlankFormButtonBeVisible() {
+-        boolean matchExactlyEnabled = generalSharedPreferences.getBoolean(GeneralKeys.KEY_MATCH_EXACTLY, false);
++        boolean serverMirror = BlankFormUpdateSettings.isServerMirror(generalSharedPreferences);
+         boolean buttonEnabled = (boolean) adminSharedPreferences.get(AdminKeys.KEY_GET_BLANK);
+ 
+-        return !matchExactlyEnabled && buttonEnabled;
++        return !serverMirror && buttonEnabled;
+     }
+ 
+     public boolean shouldDeleteSavedFormButtonBeVisible() {
+diff --git a/collect_app/src/main/java/org/odk/collect/android/application/Collect.java b/collect_app/src/main/java/org/odk/collect/android/application/Collect.java
+index 78232c3..53faf71 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/application/Collect.java
++++ b/collect_app/src/main/java/org/odk/collect/android/application/Collect.java
+@@ -22,11 +22,14 @@ import android.os.StrictMode;
+ 
+ import androidx.annotation.Nullable;
+ import androidx.multidex.MultiDex;
++import androidx.lifecycle.LiveData;
++import androidx.lifecycle.MediatorLiveData;
+ 
+ import org.odk.collect.android.BuildConfig;
+ import org.odk.collect.android.application.initialization.ApplicationInitializer;
+ import org.odk.collect.android.dao.FormsDao;
+ import org.odk.collect.android.external.ExternalDataManager;
++import org.odk.collect.android.formmanagement.SyncStatusRepository;
+ import org.odk.collect.android.injection.config.AppDependencyComponent;
+ import org.odk.collect.android.injection.config.DaggerAppDependencyComponent;
+ import org.odk.collect.android.javarosawrapper.FormController;
+@@ -52,6 +55,12 @@ public class Collect extends Application {
+     private FormController formController;
+     private ExternalDataManager externalDataManager;
+     private AppDependencyComponent applicationComponent;
++    private final MediatorLiveData<Boolean> syncProgress = new MediatorLiveData<>();
++    private LiveData<Boolean> syncProgressSource;
++
++    @Inject
++    SyncStatusRepository syncStatusRepository;
++
+ 
+     @Inject
+     ApplicationInitializer applicationInitializer;
+@@ -171,6 +180,27 @@ public class Collect extends Application {
+     public void setComponent(AppDependencyComponent applicationComponent) {
+         this.applicationComponent = applicationComponent;
+         applicationComponent.inject(this);
++        bindSyncProgress();
++    }
++
++    public LiveData<Boolean> getSyncProgress() {
++        bindSyncProgress();
++        return syncProgress;
++    }
++
++    private void bindSyncProgress() {
++        if (syncStatusRepository == null) {
++            return;
++        }
++        LiveData<Boolean> current = syncStatusRepository.isSyncing();
++        if (current != syncProgressSource) {
++            if (syncProgressSource != null) {
++                syncProgress.removeSource(syncProgressSource);
++            }
++            syncProgressSource = current;
++            syncProgress.setValue(current.getValue());
++            syncProgress.addSource(current, syncProgress::setValue);
++        }
+     }
+ 
+     /**
+diff --git a/collect_app/src/main/java/org/odk/collect/android/application/initialization/ApplicationInitializer.java b/collect_app/src/main/java/org/odk/collect/android/application/initialization/ApplicationInitializer.java
+index 15c8f7b..cc71d99 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/application/initialization/ApplicationInitializer.java
++++ b/collect_app/src/main/java/org/odk/collect/android/application/initialization/ApplicationInitializer.java
+@@ -21,6 +21,7 @@ import org.odk.collect.android.BuildConfig;
+ import org.odk.collect.android.application.Collect;
+ import org.odk.collect.android.application.initialization.migration.PreferenceMigrator;
+ import org.odk.collect.android.geo.MapboxUtils;
++import org.odk.collect.android.injection.DaggerUtils;
+ import org.odk.collect.android.jobs.CollectJobCreator;
+ import org.odk.collect.android.logic.PropertyManager;
+ import org.odk.collect.android.logic.actions.setgeopoint.CollectSetGeopointActionHandler;
+@@ -59,6 +60,7 @@ public class ApplicationInitializer {
+         initializePreferences();
+         initializeFrameworks();
+         initializeLocale();
++        initializeBackgroundWork();
+     }
+ 
+     public void initializePreferences() {
+@@ -81,6 +83,14 @@ public class ApplicationInitializer {
+         new LocaleHelper().updateLocale(context);
+     }
+ 
++    /**
++     * Background blank form work follows the update settings as they are after migrating (work left over from an
++     * earlier version or an earlier setting is replaced). Needs the JobManager, so runs after the frameworks.
++     */
++    public void initializeBackgroundWork() {
++        DaggerUtils.getComponent(context).blankFormUpdateScheduler().scheduleForCurrentSettings();
++    }
++
+     private void initializeJavaRosa() {
+         propertyManager.reload();
+         org.javarosa.core.services.PropertyManager
+diff --git a/collect_app/src/main/java/org/odk/collect/android/application/initialization/CollectPreferenceMigrator.java b/collect_app/src/main/java/org/odk/collect/android/application/initialization/CollectPreferenceMigrator.java
+index b92be9a..247e9d3 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/application/initialization/CollectPreferenceMigrator.java
++++ b/collect_app/src/main/java/org/odk/collect/android/application/initialization/CollectPreferenceMigrator.java
+@@ -117,7 +117,10 @@ public class CollectPreferenceMigrator implements PreferenceMigrator {
+                         .withValues(false, false).toPairs("autosend", "off")
+                         .withValues(false, true).toPairs("autosend", "cellular_only")
+                         .withValues(true, false).toPairs("autosend", "wifi_only")
+-                        .withValues(true, true).toPairs("autosend", "wifi_and_cellular")
++                        .withValues(true, true).toPairs("autosend", "wifi_and_cellular"),
++
++                // "Exactly match server" and the periodic form updates check became the blank form update method
++                new FormUpdateSettingsMigration()
+         );
+     }
+ 
+diff --git a/collect_app/src/main/java/org/odk/collect/android/application/initialization/FormUpdateSettingsMigration.java b/collect_app/src/main/java/org/odk/collect/android/application/initialization/FormUpdateSettingsMigration.java
+new file mode 100644
+index 0000000..5523b6d
+--- /dev/null
++++ b/collect_app/src/main/java/org/odk/collect/android/application/initialization/FormUpdateSettingsMigration.java
+@@ -0,0 +1,65 @@
++package org.odk.collect.android.application.initialization;
++
++import android.content.SharedPreferences;
++
++import org.odk.collect.android.application.initialization.migration.Migration;
++
++import java.util.HashMap;
++import java.util.Map;
++
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_MANUAL;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_SERVER_MIRROR;
++import static org.odk.collect.android.preferences.GeneralKeys.KEY_FORM_UPDATE_INTERVAL;
++import static org.odk.collect.android.preferences.GeneralKeys.KEY_FORM_UPDATE_METHOD;
++import static org.odk.collect.android.preferences.GeneralKeys.KEY_MATCH_EXACTLY;
++import static org.odk.collect.android.preferences.GeneralKeys.KEY_PERIODIC_FORM_UPDATES_CHECK;
++
++/**
++ * Older versions had an "Exactly match server" switch and a separate periodic form updates check. Settings that
++ * still carry either of them and have no update method yet get the method and frequency they amount to. The old
++ * keys are removed so they never apply again.
++ */
++class FormUpdateSettingsMigration implements Migration {
++
++    private static final String FALLBACK_INTERVAL = "15";
++    private static final Map<String, String> INTERVALS = new HashMap<>();
++
++    static {
++        INTERVALS.put("every_fifteen_minutes", "15");
++        INTERVALS.put("every_one_hour", "60");
++        INTERVALS.put("every_six_hours", "360");
++        INTERVALS.put("every_24_hours", "1440");
++    }
++
++    @Override
++    public void apply(SharedPreferences prefs) {
++        Map<String, ?> values = prefs.getAll();
++        if (!values.containsKey(KEY_MATCH_EXACTLY) && !values.containsKey(KEY_PERIODIC_FORM_UPDATES_CHECK)) {
++            return;
++        }
++
++        SharedPreferences.Editor editor = prefs.edit();
++
++        if (!values.containsKey(KEY_FORM_UPDATE_METHOD)) {
++            boolean matchExactly = Boolean.TRUE.equals(values.get(KEY_MATCH_EXACTLY));
++            String interval = INTERVALS.get(values.get(KEY_PERIODIC_FORM_UPDATES_CHECK)); // null for "never" or missing
++
++            String method;
++            if (matchExactly) {
++                method = FORM_UPDATE_METHOD_SERVER_MIRROR;
++            } else if (interval == null) {
++                method = FORM_UPDATE_METHOD_MANUAL;
++            } else {
++                method = FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED;
++            }
++
++            editor.putString(KEY_FORM_UPDATE_METHOD, method);
++            editor.putString(KEY_FORM_UPDATE_INTERVAL, interval != null ? interval : FALLBACK_INTERVAL);
++        }
++
++        editor.remove(KEY_MATCH_EXACTLY)
++                .remove(KEY_PERIODIC_FORM_UPDATES_CHECK)
++                .apply();
++    }
++}
+diff --git a/collect_app/src/main/java/org/odk/collect/android/backgroundwork/BackgroundWorkManager.java b/collect_app/src/main/java/org/odk/collect/android/backgroundwork/BackgroundWorkManager.java
+index ecb3045..4295619 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/backgroundwork/BackgroundWorkManager.java
++++ b/collect_app/src/main/java/org/odk/collect/android/backgroundwork/BackgroundWorkManager.java
+@@ -4,9 +4,17 @@ public interface BackgroundWorkManager {
+ 
+     boolean isFormUploaderRunning();
+ 
++    /**
++     * True while a periodic form update check runs or blank forms are being synced with the server (in the
++     * background or from Fill Blank Form).
++     */
+     boolean isFormDownloaderRunning();
+ 
+-    void scheduleMatchExactlySync();
++    void scheduleMatchExactlySync(long repeatPeriod);
+ 
+     void cancelMatchExactlySync();
++
++    void schedulePeriodicFormUpdateCheck(long repeatPeriod);
++
++    void cancelPeriodicFormUpdateCheck();
+ }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/backgroundwork/JobManagerAndSchedulerBackgroundWorkManager.java b/collect_app/src/main/java/org/odk/collect/android/backgroundwork/JobManagerAndSchedulerBackgroundWorkManager.java
+index 560cb06..7dc28a2 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/backgroundwork/JobManagerAndSchedulerBackgroundWorkManager.java
++++ b/collect_app/src/main/java/org/odk/collect/android/backgroundwork/JobManagerAndSchedulerBackgroundWorkManager.java
+@@ -2,14 +2,18 @@ package org.odk.collect.android.backgroundwork;
+ 
+ import com.evernote.android.job.Job;
+ import com.evernote.android.job.JobManager;
++import com.evernote.android.job.JobRequest;
+ 
+ import org.odk.collect.android.formmanagement.SyncFormsTaskSpec;
++import org.odk.collect.android.formmanagement.SyncStatusRepository;
+ import org.odk.collect.android.tasks.ServerPollingJob;
+ import org.odk.collect.android.upload.AutoSendWorker;
+ import org.odk.collect.async.Scheduler;
+ 
+ import java.util.Set;
+ 
++import timber.log.Timber;
++
+ /**
+  * Abstraction that sits on top of {@link com.evernote.android.job.JobManager} and
+  * {@link androidx.work.WorkManager}. Implementation of {@link BackgroundWorkManager} which objects
+@@ -19,16 +23,19 @@ import java.util.Set;
+ public class JobManagerAndSchedulerBackgroundWorkManager implements BackgroundWorkManager {
+ 
+     private static final String MATCH_EXACTLY_SYNC_TAG = "match_exactly";
++    private static final long PERIODIC_FORM_UPDATE_CHECK_FLEX = 300000L;
+ 
+     private final Scheduler scheduler;
++    private final SyncStatusRepository syncStatusRepository;
+ 
+-    public JobManagerAndSchedulerBackgroundWorkManager(Scheduler scheduler) {
++    public JobManagerAndSchedulerBackgroundWorkManager(Scheduler scheduler, SyncStatusRepository syncStatusRepository) {
+         this.scheduler = scheduler;
++        this.syncStatusRepository = syncStatusRepository;
+     }
+ 
+     @Override
+-    public void scheduleMatchExactlySync() {
+-        scheduler.scheduleInBackgroundWhenNetworkAvailable(MATCH_EXACTLY_SYNC_TAG, new SyncFormsTaskSpec(), 900000L);
++    public void scheduleMatchExactlySync(long repeatPeriod) {
++        scheduler.scheduleInBackgroundWhenNetworkAvailable(MATCH_EXACTLY_SYNC_TAG, new SyncFormsTaskSpec(), repeatPeriod);
+     }
+ 
+     @Override
+@@ -36,6 +43,31 @@ public class JobManagerAndSchedulerBackgroundWorkManager implements BackgroundWo
+         scheduler.cancelInBackground(MATCH_EXACTLY_SYNC_TAG);
+     }
+ 
++    @Override
++    public void schedulePeriodicFormUpdateCheck(long repeatPeriod) {
++        try {
++            new JobRequest.Builder(ServerPollingJob.TAG)
++                    .setPeriodic(repeatPeriod, PERIODIC_FORM_UPDATE_CHECK_FLEX)
++                    .setUpdateCurrent(true)
++                    .setRequiredNetworkType(JobRequest.NetworkType.CONNECTED)
++                    .build()
++                    .schedule();
++        } catch (IllegalStateException e) {
++            // there is no JobManager (it could not be created when the app started)
++            Timber.e(e);
++        }
++    }
++
++    @Override
++    public void cancelPeriodicFormUpdateCheck() {
++        try {
++            JobManager.instance().cancelAllForTag(ServerPollingJob.TAG);
++        } catch (IllegalStateException e) {
++            // there is no JobManager (it could not be created when the app started)
++            Timber.e(e);
++        }
++    }
++
+     @Override
+     public boolean isFormUploaderRunning() {
+         return isRunning(AutoSendWorker.TAG);
+@@ -43,7 +75,9 @@ public class JobManagerAndSchedulerBackgroundWorkManager implements BackgroundWo
+ 
+     @Override
+     public boolean isFormDownloaderRunning() {
+-        return isRunning(ServerPollingJob.TAG);
++        // A server sync, whether started in the background or with refresh, shows in the sync status (the periodic
++        // sync work is not tagged, and a refresh does not go through WorkManager at all)
++        return syncStatusRepository.isSyncInProgress() || isRunning(ServerPollingJob.TAG);
+     }
+ 
+     private boolean isRunning(String tag) {
+diff --git a/collect_app/src/main/java/org/odk/collect/android/configure/SettingsImporter.java b/collect_app/src/main/java/org/odk/collect/android/configure/SettingsImporter.java
+index 65a52e5..68483b7 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/configure/SettingsImporter.java
++++ b/collect_app/src/main/java/org/odk/collect/android/configure/SettingsImporter.java
+@@ -24,8 +24,16 @@ public class SettingsImporter {
+     private final Map<String, Object> generalDefaults;
+     private final Map<String, Object> adminDefaults;
+     private final PropertyManager propertyManager;
++    private final Runnable onImported;
+ 
+     public SettingsImporter(SharedPreferences generalSharedPrefs, SharedPreferences adminSharedPrefs, PreferenceMigrator preferenceMigrator, SettingsValidator settingsValidator, Map<String, Object> generalDefaults, Map<String, Object> adminDefaults, PropertyManager propertyManager) {
++        this(generalSharedPrefs, adminSharedPrefs, preferenceMigrator, settingsValidator, generalDefaults, adminDefaults, propertyManager, () -> { });
++    }
++
++    /**
++     * @param onImported run once imported settings are in place (for work that has to follow the settings)
++     */
++    public SettingsImporter(SharedPreferences generalSharedPrefs, SharedPreferences adminSharedPrefs, PreferenceMigrator preferenceMigrator, SettingsValidator settingsValidator, Map<String, Object> generalDefaults, Map<String, Object> adminDefaults, PropertyManager propertyManager, Runnable onImported) {
+         this.generalSharedPrefs = generalSharedPrefs;
+         this.adminSharedPrefs = adminSharedPrefs;
+         this.preferenceMigrator = preferenceMigrator;
+@@ -33,6 +41,7 @@ public class SettingsImporter {
+         this.generalDefaults = generalDefaults;
+         this.adminDefaults = adminDefaults;
+         this.propertyManager = propertyManager;
++        this.onImported = onImported;
+     }
+ 
+     public boolean fromJSON(@NonNull String json) {
+@@ -64,6 +73,7 @@ public class SettingsImporter {
+         loadDefaults(adminSharedPrefs, adminDefaults);
+ 
+         propertyManager.reload();
++        onImported.run();
+ 
+         return true;
+     }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/dao/FormsDao.java b/collect_app/src/main/java/org/odk/collect/android/dao/FormsDao.java
+index cc7fd51..6dc6710 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/dao/FormsDao.java
++++ b/collect_app/src/main/java/org/odk/collect/android/dao/FormsDao.java
+@@ -96,6 +96,23 @@ public class FormsDao {
+         return cursorLoader;
+     }
+ 
++    /**
++     * Like {@link #getFormsCursorLoader(CharSequence, String, boolean)}, but leaves out forms that a
++     * server sync withdrew (kept only for their unsent filled forms): those are not offered for
++     * new filling.
++     */
++    public CursorLoader getFormsCursorLoaderForNewFilling(CharSequence charSequence, String sortOrder, boolean newestByFormId) {
++        String selection = FormsColumns.WITHDRAWN_DATE + " IS NULL";
++        String[] selectionArgs = null;
++
++        if (charSequence.length() != 0) {
++            selection += " AND " + FormsColumns.DISPLAY_NAME + " LIKE ?";
++            selectionArgs = new String[]{"%" + charSequence + "%"};
++        }
++
++        return getFormsCursorLoader(selection, selectionArgs, sortOrder, newestByFormId);
++    }
++
+     public CursorLoader getFormsCursorLoader(CharSequence charSequence, String sortOrder) {
+         return getFormsCursorLoader(charSequence, sortOrder, false);
+     }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/database/helpers/FormsDatabaseHelper.java b/collect_app/src/main/java/org/odk/collect/android/database/helpers/FormsDatabaseHelper.java
+index af833a7..a0ec0e3 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/database/helpers/FormsDatabaseHelper.java
++++ b/collect_app/src/main/java/org/odk/collect/android/database/helpers/FormsDatabaseHelper.java
+@@ -47,6 +47,7 @@ import static org.odk.collect.android.provider.FormsProviderAPI.FormsColumns.LAN
+ import static org.odk.collect.android.provider.FormsProviderAPI.FormsColumns.LAST_DETECTED_FORM_VERSION_HASH;
+ import static org.odk.collect.android.provider.FormsProviderAPI.FormsColumns.MD5_HASH;
+ import static org.odk.collect.android.provider.FormsProviderAPI.FormsColumns.SUBMISSION_URI;
++import static org.odk.collect.android.provider.FormsProviderAPI.FormsColumns.WITHDRAWN_DATE;
+ 
+ /**
+  * This class helps open, create, and upgrade the database file.
+@@ -55,19 +56,19 @@ public class FormsDatabaseHelper extends SQLiteOpenHelper {
+     private static final String DATABASE_NAME = "forms.db";
+     public static final String FORMS_TABLE_NAME = "forms";
+ 
+-    public static final int DATABASE_VERSION = 8;
++    public static final int DATABASE_VERSION = 9;
+ 
+     private static final String[] COLUMN_NAMES_V7 = {_ID, DISPLAY_NAME, DESCRIPTION,
+             JR_FORM_ID, JR_VERSION, MD5_HASH, DATE, FORM_MEDIA_PATH, FORM_FILE_PATH, LANGUAGE,
+             SUBMISSION_URI, BASE64_RSA_PUBLIC_KEY, JRCACHE_FILE_PATH, AUTO_SEND, AUTO_DELETE,
+             LAST_DETECTED_FORM_VERSION_HASH};
+ 
+-    private static final String[] COLUMN_NAMES_V8 = {_ID, DISPLAY_NAME, DESCRIPTION,
++    private static final String[] COLUMN_NAMES_V9 = {_ID, DISPLAY_NAME, DESCRIPTION,
+         JR_FORM_ID, JR_VERSION, MD5_HASH, DATE, FORM_MEDIA_PATH, FORM_FILE_PATH, LANGUAGE,
+         SUBMISSION_URI, BASE64_RSA_PUBLIC_KEY, JRCACHE_FILE_PATH, AUTO_SEND, AUTO_DELETE,
+-        LAST_DETECTED_FORM_VERSION_HASH, GEOMETRY_XPATH};
++        LAST_DETECTED_FORM_VERSION_HASH, GEOMETRY_XPATH, WITHDRAWN_DATE};
+ 
+-    public static final String[] CURRENT_VERSION_COLUMN_NAMES = COLUMN_NAMES_V8;
++    public static final String[] CURRENT_VERSION_COLUMN_NAMES = COLUMN_NAMES_V9;
+ 
+     // These exist in database versions 2 and 3, but not in 4...
+     private static final String TEMP_FORMS_TABLE_NAME = "forms_v4";
+@@ -85,7 +86,7 @@ public class FormsDatabaseHelper extends SQLiteOpenHelper {
+ 
+     @Override
+     public void onCreate(SQLiteDatabase db) {
+-        createFormsTableV8(db);
++        createFormsTableV9(db);
+     }
+ 
+     @SuppressWarnings({"checkstyle:FallThrough"})
+@@ -108,6 +109,8 @@ public class FormsDatabaseHelper extends SQLiteOpenHelper {
+                     upgradeToVersion7(db);
+                 case 7:
+                     upgradeToVersion8(db);
++                case 8:
++                    upgradeToVersion9(db);
+                     break;
+                 default:
+                     Timber.i("Unknown version %s", oldVersion);
+@@ -125,7 +128,7 @@ public class FormsDatabaseHelper extends SQLiteOpenHelper {
+     public void onDowngrade(SQLiteDatabase db, int oldVersion, int newVersion) {
+         try {
+             SQLiteUtils.dropTable(db, FORMS_TABLE_NAME);
+-            createFormsTableV8(db);
++            createFormsTableV9(db);
+ 
+             Timber.i("Downgrading database from %d to %d completed with success.", oldVersion, newVersion);
+             isDatabaseBeingMigrated = false;
+@@ -281,6 +284,10 @@ public class FormsDatabaseHelper extends SQLiteOpenHelper {
+         SQLiteUtils.addColumn(db, FORMS_TABLE_NAME, GEOMETRY_XPATH, "text");
+     }
+ 
++    private void upgradeToVersion9(SQLiteDatabase db) {
++        SQLiteUtils.addColumn(db, FORMS_TABLE_NAME, WITHDRAWN_DATE, "integer");
++    }
++
+     private void createFormsTableV4(SQLiteDatabase db, String tableName) {
+         db.execSQL("CREATE TABLE IF NOT EXISTS " + tableName + " ("
+                 + _ID + " integer primary key, "
+@@ -322,7 +329,7 @@ public class FormsDatabaseHelper extends SQLiteOpenHelper {
+             + LAST_DETECTED_FORM_VERSION_HASH + " text);");
+     }
+ 
+-    private void createFormsTableV8(SQLiteDatabase db) {
++    private void createFormsTableV9(SQLiteDatabase db) {
+         db.execSQL("CREATE TABLE IF NOT EXISTS " + FORMS_TABLE_NAME + " ("
+                 + _ID + " integer primary key, "
+                 + DISPLAY_NAME + " text not null, "
+@@ -340,7 +347,8 @@ public class FormsDatabaseHelper extends SQLiteOpenHelper {
+                 + AUTO_SEND + " text, "
+                 + AUTO_DELETE + " text, "
+                 + LAST_DETECTED_FORM_VERSION_HASH + " text, "
+-                + GEOMETRY_XPATH + " text);");
++                + GEOMETRY_XPATH + " text, "
++                + WITHDRAWN_DATE + " integer);");
+     }
+ 
+     public static void databaseMigrationStarted() {
+diff --git a/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormRetention.java b/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormRetention.java
+new file mode 100644
+index 0000000..9dd5bba
+--- /dev/null
++++ b/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormRetention.java
+@@ -0,0 +1,35 @@
++package org.odk.collect.android.formmanagement;
++
++import androidx.annotation.Nullable;
++
++/**
++ * What a server sync needs to know before it removes a blank form the server no longer lists:
++ * whether unsent filled forms still depend on it, and whether it is already withdrawn (kept on the
++ * device for those filled forms, but not offered for new filling).
++ */
++public interface BlankFormRetention {
++
++    boolean hasUnsentFilledForms(String jrFormId, @Nullable String jrVersion);
++
++    boolean isWithdrawn(Long formId);
++
++    void setWithdrawn(Long formId, boolean withdrawn);
++
++    /** Nothing depends on any blank form and nothing is withdrawn: the sync behaves as it always did. */
++    BlankFormRetention NONE = new BlankFormRetention() {
++        @Override
++        public boolean hasUnsentFilledForms(String jrFormId, @Nullable String jrVersion) {
++            return false;
++        }
++
++        @Override
++        public boolean isWithdrawn(Long formId) {
++            return false;
++        }
++
++        @Override
++        public void setWithdrawn(Long formId, boolean withdrawn) {
++            // nothing is ever withdrawn
++        }
++    };
++}
+diff --git a/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormUpdateScheduler.java b/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormUpdateScheduler.java
+new file mode 100644
+index 0000000..c2e9d3d
+--- /dev/null
++++ b/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormUpdateScheduler.java
+@@ -0,0 +1,55 @@
++package org.odk.collect.android.formmanagement;
++
++import android.content.SharedPreferences;
++
++import org.odk.collect.android.backgroundwork.BackgroundWorkManager;
++import org.odk.collect.android.preferences.PreferencesProvider;
++
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_SERVER_MIRROR;
++
++/**
++ * Keeps the background blank form work in line with the update method and frequency: only the task the
++ * method needs is scheduled, with the current frequency, and the other one is cancelled.
++ */
++public class BlankFormUpdateScheduler {
++
++    private final BackgroundWorkManager backgroundWorkManager;
++    private final PreferencesProvider preferencesProvider;
++
++    public BlankFormUpdateScheduler(BackgroundWorkManager backgroundWorkManager, PreferencesProvider preferencesProvider) {
++        this.backgroundWorkManager = backgroundWorkManager;
++        this.preferencesProvider = preferencesProvider;
++    }
++
++    /**
++     * Schedules for the settings as they are stored now.
++     */
++    public void scheduleForCurrentSettings() {
++        SharedPreferences generalPrefs = preferencesProvider.getGeneralSharedPreferences();
++        schedule(BlankFormUpdateSettings.getMethod(generalPrefs), BlankFormUpdateSettings.getInterval(generalPrefs));
++    }
++
++    /**
++     * Schedules for the given method and frequency (for example a value that is about to be stored).
++     */
++    public void schedule(String method, String interval) {
++        long period = BlankFormUpdateSettings.toMillis(interval);
++
++        switch (BlankFormUpdateSettings.normalizeMethod(method)) {
++            case FORM_UPDATE_METHOD_SERVER_MIRROR:
++                backgroundWorkManager.cancelPeriodicFormUpdateCheck();
++                backgroundWorkManager.scheduleMatchExactlySync(period);
++                break;
++
++            case FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED:
++                backgroundWorkManager.cancelMatchExactlySync();
++                backgroundWorkManager.schedulePeriodicFormUpdateCheck(period);
++                break;
++
++            default:
++                backgroundWorkManager.cancelMatchExactlySync();
++                backgroundWorkManager.cancelPeriodicFormUpdateCheck();
++        }
++    }
++}
+diff --git a/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormUpdateSettings.java b/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormUpdateSettings.java
+new file mode 100644
+index 0000000..304eed4
+--- /dev/null
++++ b/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormUpdateSettings.java
+@@ -0,0 +1,55 @@
++package org.odk.collect.android.formmanagement;
++
++import android.content.SharedPreferences;
++
++import java.util.Arrays;
++
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_INTERVALS;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_INTERVAL_DEFAULT;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_MANUAL;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_SERVER_MIRROR;
++import static org.odk.collect.android.preferences.GeneralKeys.KEY_FORM_UPDATE_INTERVAL;
++import static org.odk.collect.android.preferences.GeneralKeys.KEY_FORM_UPDATE_METHOD;
++
++/**
++ * Reads how blank forms are kept up to date: the update method and the frequency of its background work.
++ */
++public final class BlankFormUpdateSettings {
++
++    private BlankFormUpdateSettings() {
++    }
++
++    public static String getMethod(SharedPreferences generalPrefs) {
++        return normalizeMethod(generalPrefs.getString(KEY_FORM_UPDATE_METHOD, FORM_UPDATE_METHOD_MANUAL));
++    }
++
++    public static String normalizeMethod(String method) {
++        if (FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED.equals(method) || FORM_UPDATE_METHOD_SERVER_MIRROR.equals(method)) {
++            return method;
++        } else {
++            return FORM_UPDATE_METHOD_MANUAL;
++        }
++    }
++
++    public static boolean isServerMirror(SharedPreferences generalPrefs) {
++        return FORM_UPDATE_METHOD_SERVER_MIRROR.equals(getMethod(generalPrefs));
++    }
++
++    public static boolean isPreviouslyDownloadedOnly(SharedPreferences generalPrefs) {
++        return FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED.equals(getMethod(generalPrefs));
++    }
++
++    public static String getInterval(SharedPreferences generalPrefs) {
++        return generalPrefs.getString(KEY_FORM_UPDATE_INTERVAL, FORM_UPDATE_INTERVAL_DEFAULT);
++    }
++
++    /**
++     * @param interval the frequency setting: one of the offered periods, in minutes, as a string. Anything else
++     *                 counts as the default frequency.
++     */
++    public static long toMillis(String interval) {
++        String minutes = Arrays.asList(FORM_UPDATE_INTERVALS).contains(interval) ? interval : FORM_UPDATE_INTERVAL_DEFAULT;
++        return Long.parseLong(minutes) * 60 * 1000;
++    }
++}
+diff --git a/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormsListViewModel.java b/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormsListViewModel.java
+index b89a475..11a5e69 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormsListViewModel.java
++++ b/collect_app/src/main/java/org/odk/collect/android/formmanagement/BlankFormsListViewModel.java
+@@ -8,8 +8,10 @@ import androidx.lifecycle.ViewModel;
+ import androidx.lifecycle.ViewModelProvider;
+ 
+ import org.odk.collect.android.openrosa.api.FormApiException;
+-import org.odk.collect.android.preferences.GeneralKeys;
++import org.odk.collect.android.application.Collect;
++import org.odk.collect.android.injection.config.AppDependencyComponent;
+ import org.odk.collect.android.preferences.PreferencesProvider;
++import org.odk.collect.android.storage.migration.StorageMigrationRepository;
+ import org.odk.collect.async.Scheduler;
+ 
+ import javax.inject.Inject;
+@@ -20,37 +22,90 @@ public class BlankFormsListViewModel extends ViewModel {
+     private final SyncStatusRepository syncRepository;
+     private final ServerFormsSynchronizer serverFormsSynchronizer;
+     private final PreferencesProvider preferencesProvider;
++    private final StorageMigrationRepository storageMigrationRepository;
++    private final FormSyncFailureNotifier formSyncFailureNotifier;
++    private final AppDependencyComponent initialComponent;
+ 
+     public BlankFormsListViewModel(Scheduler scheduler, SyncStatusRepository syncRepository, ServerFormsSynchronizer serverFormsSynchronizer, PreferencesProvider preferencesProvider) {
++        this(scheduler, syncRepository, serverFormsSynchronizer, preferencesProvider, new StorageMigrationRepository(), FormSyncFailureNotifier.NONE);
++    }
++
++    public BlankFormsListViewModel(Scheduler scheduler, SyncStatusRepository syncRepository, ServerFormsSynchronizer serverFormsSynchronizer, PreferencesProvider preferencesProvider,
++                                   StorageMigrationRepository storageMigrationRepository, FormSyncFailureNotifier formSyncFailureNotifier) {
+         this.scheduler = scheduler;
+         this.syncRepository = syncRepository;
+         this.serverFormsSynchronizer = serverFormsSynchronizer;
+         this.preferencesProvider = preferencesProvider;
++        this.storageMigrationRepository = storageMigrationRepository;
++        this.formSyncFailureNotifier = formSyncFailureNotifier;
++        initialComponent = Collect.getInstance() == null ? null : Collect.getInstance().getComponent();
++    }
++
++    private BlankFormsListViewModel replacementViewModel() {
++        Collect application = Collect.getInstance();
++        AppDependencyComponent current = application == null ? null : application.getComponent();
++        if (current == null || current == initialComponent) {
++            return null;
++        }
++        return current.blankFormsListViewModelFactory().create(BlankFormsListViewModel.class);
+     }
+ 
+     public boolean isSyncingAvailable() {
+-        SharedPreferences generalSharedPreferences = preferencesProvider.getGeneralSharedPreferences();
+-        return generalSharedPreferences.getBoolean(GeneralKeys.KEY_MATCH_EXACTLY, false);
++        BlankFormsListViewModel replacement = replacementViewModel();
++        if (replacement != null) {
++            return replacement.isSyncingAvailable();
++        }
++        SharedPreferences preferences = preferencesProvider.getGeneralSharedPreferences();
++        return preferences != null && BlankFormUpdateSettings.isServerMirror(preferences);
+     }
+ 
+     public LiveData<Boolean> isSyncing() {
+-        return syncRepository.isSyncing();
++        Collect application = Collect.getInstance();
++        return application == null ? syncRepository.isSyncing() : application.getSyncProgress();
+     }
+ 
+     public void syncWithServer() {
+-        if (!syncRepository.startSync()) {
++        BlankFormsListViewModel replacement = replacementViewModel();
++        if (replacement != null) {
++            replacement.syncWithServer();
++            return;
++        }
++        if (!isSyncingAvailable() || storageMigrationRepository.isMigrationBeingPerformed()
++                || !syncRepository.startSync()) {
+             return;
+         }
+ 
+-        scheduler.runInBackground(() -> {
+-            try {
+-                serverFormsSynchronizer.synchronize();
+-            } catch (FormApiException ignored) {
+-                // Ignored
+-            }
+-
+-            return null;
+-        }, ignored -> syncRepository.finishSync());
++        try {
++            scheduler.runInBackground(() -> {
++                boolean succeeded = false;
++                try {
++                    BlankFormsListViewModel current = replacementViewModel();
++                    if (current != null) {
++                        syncRepository.finishSync();
++                        current.syncWithServer();
++                        return null;
++                    }
++                    if (!isSyncingAvailable() || storageMigrationRepository.isMigrationBeingPerformed()) {
++                        return null;
++                    }
++                    serverFormsSynchronizer.synchronize();
++                    succeeded = true;
++                } catch (FormApiException exception) {
++                    formSyncFailureNotifier.onSyncFailed();
++                } finally {
++                    synchronized (syncRepository) {
++                        syncRepository.finishSync();
++                        if (succeeded) {
++                            formSyncFailureNotifier.onSyncSucceeded();
++                        }
++                    }
++                }
++                return null;
++            }, ignored -> { });
++        } catch (RuntimeException | Error exception) {
++            syncRepository.finishSync();
++            throw exception;
++        }
+     }
+ 
+     public static class Factory implements ViewModelProvider.Factory {
+@@ -59,19 +114,25 @@ public class BlankFormsListViewModel extends ViewModel {
+         private final SyncStatusRepository syncRepository;
+         private final ServerFormsSynchronizer serverFormsSynchronizer;
+         private final PreferencesProvider preferencesProvider;
++        private final StorageMigrationRepository storageMigrationRepository;
++        private final FormSyncFailureNotifier formSyncFailureNotifier;
+ 
+         @Inject
+-        public Factory(Scheduler scheduler, SyncStatusRepository syncRepository, ServerFormsSynchronizer serverFormsSynchronizer, PreferencesProvider preferencesProvider) {
++        public Factory(Scheduler scheduler, SyncStatusRepository syncRepository, ServerFormsSynchronizer serverFormsSynchronizer, PreferencesProvider preferencesProvider,
++                       StorageMigrationRepository storageMigrationRepository, FormSyncFailureNotifier formSyncFailureNotifier) {
+             this.scheduler = scheduler;
+             this.syncRepository = syncRepository;
+             this.serverFormsSynchronizer = serverFormsSynchronizer;
+             this.preferencesProvider = preferencesProvider;
++            this.storageMigrationRepository = storageMigrationRepository;
++            this.formSyncFailureNotifier = formSyncFailureNotifier;
+         }
+ 
+         @NonNull
+         @Override
+         public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
+-            return (T) new BlankFormsListViewModel(scheduler, syncRepository, serverFormsSynchronizer, preferencesProvider);
++            return (T) new BlankFormsListViewModel(scheduler, syncRepository, serverFormsSynchronizer, preferencesProvider,
++                    storageMigrationRepository, formSyncFailureNotifier);
+         }
+     }
+ }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/formmanagement/FormSyncFailureNotifier.java b/collect_app/src/main/java/org/odk/collect/android/formmanagement/FormSyncFailureNotifier.java
+new file mode 100644
+index 0000000..a6cdbc2
+--- /dev/null
++++ b/collect_app/src/main/java/org/odk/collect/android/formmanagement/FormSyncFailureNotifier.java
+@@ -0,0 +1,24 @@
++package org.odk.collect.android.formmanagement;
++
++/**
++ * Reports the outcome of a server sync of "Exactly match server": a failure is shown until a later
++ * sync (by either route) succeeds.
++ */
++public interface FormSyncFailureNotifier {
++
++    void onSyncFailed();
++
++    void onSyncSucceeded();
++
++    FormSyncFailureNotifier NONE = new FormSyncFailureNotifier() {
++        @Override
++        public void onSyncFailed() {
++            // not reported
++        }
++
++        @Override
++        public void onSyncSucceeded() {
++            // not reported
++        }
++    };
++}
+diff --git a/collect_app/src/main/java/org/odk/collect/android/formmanagement/NotificationFormSyncFailureNotifier.java b/collect_app/src/main/java/org/odk/collect/android/formmanagement/NotificationFormSyncFailureNotifier.java
+new file mode 100644
+index 0000000..0641b13
+--- /dev/null
++++ b/collect_app/src/main/java/org/odk/collect/android/formmanagement/NotificationFormSyncFailureNotifier.java
+@@ -0,0 +1,54 @@
++package org.odk.collect.android.formmanagement;
++
++import android.app.NotificationManager;
++import android.app.PendingIntent;
++import android.content.Context;
++import android.content.Intent;
++import android.os.Handler;
++import android.os.Looper;
++
++import org.odk.collect.android.R;
++import org.odk.collect.android.activities.FormChooserListActivity;
++import org.odk.collect.android.utilities.NotificationUtils;
++
++import static org.odk.collect.android.utilities.NotificationUtils.FORM_SYNC_FAILED_NOTIFICATION_ID;
++
++/** One notification (always the same id, so repeated failures replace it) that a sync clears when it succeeds. */
++public class NotificationFormSyncFailureNotifier implements FormSyncFailureNotifier {
++
++    private final Context context;
++    private final Handler mainHandler = new Handler(Looper.getMainLooper());
++
++    public NotificationFormSyncFailureNotifier(Context context) {
++        this.context = context;
++    }
++
++    @Override
++    public void onSyncFailed() {
++        // Both outcomes use the same main queue, including when injection supplies distinct notifier
++        // instances. A later failure then stays visible after an earlier queued success is delivered.
++        mainHandler.post(this::showFailureNotification);
++    }
++
++    private void showFailureNotification() {
++        Intent intent = new Intent(context, FormChooserListActivity.class);
++        PendingIntent contentIntent = PendingIntent.getActivity(context, FORM_SYNC_FAILED_NOTIFICATION_ID, intent, PendingIntent.FLAG_UPDATE_CURRENT);
++
++        NotificationUtils.showNotification(contentIntent, FORM_SYNC_FAILED_NOTIFICATION_ID,
++                R.string.form_sync_failed_title, context.getString(R.string.form_sync_failed_text));
++    }
++
++    @Override
++    public void onSyncSucceeded() {
++        // finishSync posts the idle state first. Deliver it to the open page before removing its
++        // failure notification, including when synchronization ran on a background thread.
++        mainHandler.post(this::cancelNotification);
++    }
++
++    private void cancelNotification() {
++        NotificationManager manager = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
++        if (manager != null) {
++            manager.cancel(FORM_SYNC_FAILED_NOTIFICATION_ID);
++        }
++    }
++}
+diff --git a/collect_app/src/main/java/org/odk/collect/android/formmanagement/ServerFormsSynchronizer.java b/collect_app/src/main/java/org/odk/collect/android/formmanagement/ServerFormsSynchronizer.java
+index 2807bc0..e346eca 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/formmanagement/ServerFormsSynchronizer.java
++++ b/collect_app/src/main/java/org/odk/collect/android/formmanagement/ServerFormsSynchronizer.java
+@@ -5,6 +5,7 @@ import org.odk.collect.android.forms.FormRepository;
+ import org.odk.collect.android.forms.MediaFileRepository;
+ import org.odk.collect.android.openrosa.api.FormApiException;
+ import org.odk.collect.android.openrosa.api.FormListApi;
++import org.odk.collect.android.utilities.MultiFormDownloader;
+ 
+ import java.util.List;
+ 
+@@ -13,28 +14,44 @@ public class ServerFormsSynchronizer {
+     private final FormRepository formRepository;
+     private final FormDownloader formDownloader;
+     private final ServerFormsDetailsFetcher serverFormsDetailsFetcher;
++    private final BlankFormRetention blankFormRetention;
+ 
+     public ServerFormsSynchronizer(FormRepository formRepository, MediaFileRepository mediaFileRepository, FormListApi formListAPI, FormDownloader formDownloader, DiskFormsSynchronizer diskFormsSynchronizer) {
+-        this.formRepository = formRepository;
+-        this.formDownloader = formDownloader;
+-        this.serverFormsDetailsFetcher = new ServerFormsDetailsFetcher(formRepository, mediaFileRepository, formListAPI, diskFormsSynchronizer);
++        this(new ServerFormsDetailsFetcher(formRepository, mediaFileRepository, formListAPI, diskFormsSynchronizer), formRepository, formDownloader);
+     }
+ 
+     public ServerFormsSynchronizer(ServerFormsDetailsFetcher serverFormsDetailsFetcher, FormRepository formRepository, FormDownloader formDownloader) {
++        this(serverFormsDetailsFetcher, formRepository, formDownloader, BlankFormRetention.NONE);
++    }
++
++    public ServerFormsSynchronizer(ServerFormsDetailsFetcher serverFormsDetailsFetcher, FormRepository formRepository, FormDownloader formDownloader, BlankFormRetention blankFormRetention) {
+         this.serverFormsDetailsFetcher = serverFormsDetailsFetcher;
+         this.formRepository = formRepository;
+         this.formDownloader = formDownloader;
++        this.blankFormRetention = blankFormRetention;
+     }
+ 
+     public void synchronize() throws FormApiException {
+         List<ServerFormDetails> formList = serverFormsDetailsFetcher.fetchFormDetails();
+         List<Form> formsOnDevice = formRepository.getAll();
+ 
+-        formsOnDevice.stream().forEach(form -> {
+-            if (formList.stream().noneMatch(f -> form.getJrFormId().equals(f.getFormId()))) {
+-                formRepository.delete(form.getId());
++        for (Form form : formsOnDevice) {
++            boolean listed = formList.stream().anyMatch(f -> form.getJrFormId().equals(f.getFormId()));
++            boolean withdrawn = blankFormRetention.isWithdrawn(form.getId());
++
++            if (withdrawn && isListedWithSameDefinition(form, formList)) {
++                // the server publishes this definition again: offer it again (it is already on the device)
++                blankFormRetention.setWithdrawn(form.getId(), false);
++            } else if (!listed || withdrawn) {
++                if (blankFormRetention.hasUnsentFilledForms(form.getJrFormId(), form.getJrVersion())) {
++                    if (!withdrawn) {
++                        blankFormRetention.setWithdrawn(form.getId(), true);
++                    }
++                } else {
++                    formRepository.delete(form.getId());
++                }
+             }
+-        });
++        }
+ 
+         for (ServerFormDetails form : formList) {
+             if (form.isNotOnDevice() || form.isUpdated()) {
+@@ -42,4 +59,10 @@ public class ServerFormsSynchronizer {
+             }
+         }
+     }
++
++    private static boolean isListedWithSameDefinition(Form form, List<ServerFormDetails> formList) {
++        return formList.stream().anyMatch(f -> form.getJrFormId().equals(f.getFormId())
++                && form.getMD5Hash() != null
++                && form.getMD5Hash().equals(MultiFormDownloader.getMd5Hash(f.getHash())));
++    }
+ }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/formmanagement/SyncFormsTaskSpec.java b/collect_app/src/main/java/org/odk/collect/android/formmanagement/SyncFormsTaskSpec.java
+index c3279f0..7d02587 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/formmanagement/SyncFormsTaskSpec.java
++++ b/collect_app/src/main/java/org/odk/collect/android/formmanagement/SyncFormsTaskSpec.java
+@@ -7,6 +7,8 @@ import androidx.work.WorkerParameters;
+ import org.jetbrains.annotations.NotNull;
+ import org.odk.collect.android.injection.DaggerUtils;
+ import org.odk.collect.android.openrosa.api.FormApiException;
++import org.odk.collect.android.preferences.PreferencesProvider;
++import org.odk.collect.android.storage.migration.StorageMigrationRepository;
+ import org.odk.collect.async.TaskSpec;
+ import org.odk.collect.async.WorkerAdapter;
+ 
+@@ -22,22 +24,49 @@ public class SyncFormsTaskSpec implements TaskSpec {
+     @Inject
+     SyncStatusRepository syncStatusRepository;
+ 
++    @Inject
++    PreferencesProvider preferencesProvider;
++
++    @Inject
++    StorageMigrationRepository storageMigrationRepository;
++
++    @Inject
++    FormSyncFailureNotifier formSyncFailureNotifier;
++
+     @NotNull
+     @Override
+     public Runnable getTask(@NotNull Context context) {
+         DaggerUtils.getComponent(context).inject(this);
+ 
+         return () -> {
++            // the work may have been queued (or woken up) before the user switched to another update method
++            if (!BlankFormUpdateSettings.isServerMirror(preferencesProvider.getGeneralSharedPreferences())) {
++                return;
++            }
++
++            // the storage migration is moving the forms folder; the sync stays scheduled and runs next time
++            if (storageMigrationRepository.isMigrationBeingPerformed()) {
++                return;
++            }
++
+             if (!syncStatusRepository.startSync()) {
+                 return;
+             }
+ 
++            boolean succeeded = false;
+             try {
+                 serverFormsSynchronizer.synchronize();
++                succeeded = true;
+             } catch (FormApiException formAPIError) {
+                 Timber.w(formAPIError);
++                formSyncFailureNotifier.onSyncFailed();
+             } finally {
+-                syncStatusRepository.finishSync();
++                synchronized (syncStatusRepository) {
++                    syncStatusRepository.finishSync();
++                    if (succeeded) {
++                        formSyncFailureNotifier.onSyncSucceeded();
++                    }
++                }
+             }
+         };
+     }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/formmanagement/SyncStatusRepository.java b/collect_app/src/main/java/org/odk/collect/android/formmanagement/SyncStatusRepository.java
+index b1f6557..c6d64f7 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/formmanagement/SyncStatusRepository.java
++++ b/collect_app/src/main/java/org/odk/collect/android/formmanagement/SyncStatusRepository.java
+@@ -22,8 +22,16 @@ public class SyncStatusRepository {
+         }
+     }
+ 
+-    public void finishSync() {
++    public synchronized void finishSync() {
+         syncing.postValue(false);
+         started = false;
+     }
++
++    /**
++     * Whether a sync has been started and not finished yet. Unlike {@link #isSyncing()} this does not wait for
++     * the main thread.
++     */
++    public synchronized boolean isSyncInProgress() {
++        return started;
++    }
+ }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/forms/DatabaseBlankFormRetention.java b/collect_app/src/main/java/org/odk/collect/android/forms/DatabaseBlankFormRetention.java
+new file mode 100644
+index 0000000..21658ff
+--- /dev/null
++++ b/collect_app/src/main/java/org/odk/collect/android/forms/DatabaseBlankFormRetention.java
+@@ -0,0 +1,66 @@
++package org.odk.collect.android.forms;
++
++import android.content.ContentResolver;
++import android.content.ContentValues;
++import android.database.Cursor;
++
++import androidx.annotation.Nullable;
++
++import org.odk.collect.android.application.Collect;
++import org.odk.collect.android.formmanagement.BlankFormRetention;
++import org.odk.collect.android.provider.FormsProviderAPI.FormsColumns;
++import org.odk.collect.android.provider.InstanceProviderAPI;
++import org.odk.collect.android.provider.InstanceProviderAPI.InstanceColumns;
++
++/**
++ * {@link BlankFormRetention} backed by the app's content providers: filled forms come from the
++ * instances provider, the withdrawn mark is the forms table's {@link FormsColumns#WITHDRAWN_DATE}.
++ */
++public class DatabaseBlankFormRetention implements BlankFormRetention {
++
++    private static final String UNSENT_STATUSES = "('" + InstanceProviderAPI.STATUS_INCOMPLETE + "', '"
++            + InstanceProviderAPI.STATUS_COMPLETE + "', '"
++            + InstanceProviderAPI.STATUS_SUBMISSION_FAILED + "')";
++
++    @Override
++    public boolean hasUnsentFilledForms(String jrFormId, @Nullable String jrVersion) {
++        String selection;
++        String[] selectionArgs;
++        if (jrVersion == null) {
++            selection = InstanceColumns.JR_FORM_ID + "=? AND " + InstanceColumns.JR_VERSION + " IS NULL";
++            selectionArgs = new String[]{jrFormId};
++        } else {
++            selection = InstanceColumns.JR_FORM_ID + "=? AND " + InstanceColumns.JR_VERSION + "=?";
++            selectionArgs = new String[]{jrFormId, jrVersion};
++        }
++        selection += " AND " + InstanceColumns.STATUS + " IN " + UNSENT_STATUSES
++                + " AND " + InstanceColumns.DELETED_DATE + " IS NULL";
++
++        try (Cursor cursor = contentResolver().query(InstanceColumns.CONTENT_URI, new String[]{InstanceColumns._ID}, selection, selectionArgs, null)) {
++            return cursor != null && cursor.getCount() > 0;
++        }
++    }
++
++    @Override
++    public boolean isWithdrawn(Long formId) {
++        try (Cursor cursor = contentResolver().query(FormsColumns.CONTENT_URI, new String[]{FormsColumns.WITHDRAWN_DATE},
++                FormsColumns._ID + "=?", new String[]{String.valueOf(formId)}, null)) {
++            return cursor != null && cursor.moveToFirst() && !cursor.isNull(0);
++        }
++    }
++
++    @Override
++    public void setWithdrawn(Long formId, boolean withdrawn) {
++        ContentValues values = new ContentValues();
++        if (withdrawn) {
++            values.put(FormsColumns.WITHDRAWN_DATE, System.currentTimeMillis());
++        } else {
++            values.putNull(FormsColumns.WITHDRAWN_DATE);
++        }
++        contentResolver().update(FormsColumns.CONTENT_URI, values, FormsColumns._ID + "=?", new String[]{String.valueOf(formId)});
++    }
++
++    private static ContentResolver contentResolver() {
++        return Collect.getInstance().getContentResolver();
++    }
++}
+diff --git a/collect_app/src/main/java/org/odk/collect/android/injection/config/AppDependencyComponent.java b/collect_app/src/main/java/org/odk/collect/android/injection/config/AppDependencyComponent.java
+index d86c4ff..0eeb76a 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/injection/config/AppDependencyComponent.java
++++ b/collect_app/src/main/java/org/odk/collect/android/injection/config/AppDependencyComponent.java
+@@ -26,6 +26,8 @@ import org.odk.collect.android.configure.qr.ShowQRCodeFragment;
+ import org.odk.collect.android.formentry.ODKView;
+ import org.odk.collect.android.formentry.QuitFormDialogFragment;
+ import org.odk.collect.android.formentry.saving.SaveFormProgressDialogFragment;
++import org.odk.collect.android.formmanagement.BlankFormUpdateScheduler;
++import org.odk.collect.android.formmanagement.BlankFormsListViewModel;
+ import org.odk.collect.android.formmanagement.SyncFormsTaskSpec;
+ import org.odk.collect.android.fragments.BarCodeScannerFragment;
+ import org.odk.collect.android.fragments.DataManagerList;
+@@ -37,7 +39,6 @@ import org.odk.collect.android.logic.PropertyManager;
+ import org.odk.collect.android.openrosa.OpenRosaHttpInterface;
+ import org.odk.collect.android.preferences.AdminPasswordDialogFragment;
+ import org.odk.collect.android.preferences.AdminSharedPreferences;
+-import org.odk.collect.android.preferences.ExperimentalPreferencesFragment;
+ import org.odk.collect.android.preferences.FormManagementPreferences;
+ import org.odk.collect.android.preferences.FormMetadataFragment;
+ import org.odk.collect.android.preferences.GeneralSharedPreferences;
+@@ -90,8 +91,6 @@ public interface AppDependencyComponent {
+ 
+     void inject(SyncFormsTaskSpec syncWork);
+ 
+-    void inject(ExperimentalPreferencesFragment experimentalPreferencesFragment);
+-
+     @Component.Builder
+     interface Builder {
+ 
+@@ -208,4 +207,8 @@ public interface AppDependencyComponent {
+     ApplicationInitializer applicationInitializer();
+ 
+     SettingsImporter settingsImporter();
++
++    BlankFormUpdateScheduler blankFormUpdateScheduler();
++
++    BlankFormsListViewModel.Factory blankFormsListViewModelFactory();
+ }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/injection/config/AppDependencyModule.java b/collect_app/src/main/java/org/odk/collect/android/injection/config/AppDependencyModule.java
+index 9fe0006..121943a 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/injection/config/AppDependencyModule.java
++++ b/collect_app/src/main/java/org/odk/collect/android/injection/config/AppDependencyModule.java
+@@ -31,11 +31,15 @@ import org.odk.collect.android.dao.InstancesDao;
+ import org.odk.collect.android.events.RxEventBus;
+ import org.odk.collect.android.formentry.media.AudioHelperFactory;
+ import org.odk.collect.android.formentry.media.ScreenContextAudioHelperFactory;
++import org.odk.collect.android.formmanagement.BlankFormUpdateScheduler;
+ import org.odk.collect.android.formmanagement.DiskFormsSynchronizer;
+ import org.odk.collect.android.formmanagement.FormDownloader;
++import org.odk.collect.android.formmanagement.FormSyncFailureNotifier;
++import org.odk.collect.android.formmanagement.NotificationFormSyncFailureNotifier;
+ import org.odk.collect.android.formmanagement.ServerFormsDetailsFetcher;
+ import org.odk.collect.android.formmanagement.ServerFormsSynchronizer;
+ import org.odk.collect.android.formmanagement.SyncStatusRepository;
++import org.odk.collect.android.forms.DatabaseBlankFormRetention;
+ import org.odk.collect.android.forms.DatabaseFormRepository;
+ import org.odk.collect.android.forms.DatabaseMediaFileRepository;
+ import org.odk.collect.android.forms.FormRepository;
+@@ -303,8 +307,13 @@ public class AppDependencyModule {
+     }
+ 
+     @Provides
+-    public BackgroundWorkManager providesBackgroundWorkManager(Scheduler scheduler) {
+-        return new JobManagerAndSchedulerBackgroundWorkManager(scheduler);
++    public BackgroundWorkManager providesBackgroundWorkManager(Scheduler scheduler, SyncStatusRepository syncStatusRepository) {
++        return new JobManagerAndSchedulerBackgroundWorkManager(scheduler, syncStatusRepository);
++    }
++
++    @Provides
++    public BlankFormUpdateScheduler providesBlankFormUpdateScheduler(BackgroundWorkManager backgroundWorkManager, PreferencesProvider preferencesProvider) {
++        return new BlankFormUpdateScheduler(backgroundWorkManager, preferencesProvider);
+     }
+ 
+     @Provides
+@@ -355,7 +364,7 @@ public class AppDependencyModule {
+     }
+ 
+     @Provides
+-    public SettingsImporter providesCollectSettingsImporter(PreferencesProvider preferencesProvider, PreferenceMigrator preferenceMigrator, PropertyManager propertyManager) {
++    public SettingsImporter providesCollectSettingsImporter(PreferencesProvider preferencesProvider, PreferenceMigrator preferenceMigrator, PropertyManager propertyManager, BlankFormUpdateScheduler blankFormUpdateScheduler) {
+         HashMap<String, Object> generalDefaults = GeneralKeys.DEFAULTS;
+         Map<String, Object> adminDefaults = AdminKeys.getDefaults();
+         return new SettingsImporter(
+@@ -365,7 +374,8 @@ public class AppDependencyModule {
+                 new StructureAndTypeSettingsValidator(generalDefaults, adminDefaults),
+                 generalDefaults,
+                 adminDefaults,
+-                propertyManager);
++                propertyManager,
++                blankFormUpdateScheduler::scheduleForCurrentSettings);
+     }
+ 
+     @Provides
+@@ -415,6 +425,11 @@ public class AppDependencyModule {
+ 
+     @Provides
+     public ServerFormsSynchronizer providesServerFormSynchronizer(ServerFormsDetailsFetcher serverFormsDetailsFetcher, FormRepository formRepository, FormDownloader formDownloader) {
+-        return new ServerFormsSynchronizer(serverFormsDetailsFetcher, formRepository, formDownloader);
++        return new ServerFormsSynchronizer(serverFormsDetailsFetcher, formRepository, formDownloader, new DatabaseBlankFormRetention());
++    }
++
++    @Provides
++    public FormSyncFailureNotifier providesFormSyncFailureNotifier(Application application) {
++        return new NotificationFormSyncFailureNotifier(application);
+     }
+ }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/preferences/AdminKeys.java b/collect_app/src/main/java/org/odk/collect/android/preferences/AdminKeys.java
+index 9d6dab5..265d6df 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/preferences/AdminKeys.java
++++ b/collect_app/src/main/java/org/odk/collect/android/preferences/AdminKeys.java
+@@ -73,7 +73,7 @@ public final class AdminKeys {
+             ag(KEY_CHANGE_SERVER,              GeneralKeys.KEY_PROTOCOL),
+             ag(KEY_CHANGE_FORM_METADATA,       GeneralKeys.KEY_FORM_METADATA),
+ 
+-            ag(KEY_PERIODIC_FORM_UPDATES_CHECK, GeneralKeys.KEY_PERIODIC_FORM_UPDATES_CHECK),
++            ag(KEY_PERIODIC_FORM_UPDATES_CHECK, GeneralKeys.KEY_FORM_UPDATE_INTERVAL),
+             ag(KEY_AUTOMATIC_UPDATE,           GeneralKeys.KEY_AUTOMATIC_UPDATE),
+             ag(KEY_HIDE_OLD_FORM_VERSIONS,     GeneralKeys.KEY_HIDE_OLD_FORM_VERSIONS),
+             ag(KEY_CHANGE_FONT_SIZE,           GeneralKeys.KEY_FONT_SIZE),
+diff --git a/collect_app/src/main/java/org/odk/collect/android/preferences/AndroidXPreferencesActivity.java b/collect_app/src/main/java/org/odk/collect/android/preferences/AndroidXPreferencesActivity.java
+index 2def806..da4f82e 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/preferences/AndroidXPreferencesActivity.java
++++ b/collect_app/src/main/java/org/odk/collect/android/preferences/AndroidXPreferencesActivity.java
+@@ -24,7 +24,6 @@ public class AndroidXPreferencesActivity extends CollectAbstractActivity {
+     public static final int EXTRA_FRAGMENT_FORM_METADATA = 1;
+     public static final int EXTRA_FRAGMENT_USER_INTERFACE = 2;
+     public static final int EXTRA_FRAGMENT_CUSTOM_SERVER_PATHS = 3;
+-    public static final int EXTRA_FRAGMENT_EXPERIMENTAL = 4;
+ 
+     public static <T extends PreferenceFragmentCompat> void start(Activity activity, Class<T> fragmentClass) {
+         Intent intent = new Intent(activity, AndroidXPreferencesActivity.class);
+@@ -35,8 +34,6 @@ public class AndroidXPreferencesActivity extends CollectAbstractActivity {
+             intent.putExtra(KEY_EXTRA_FRAGMENT, EXTRA_FRAGMENT_USER_INTERFACE);
+         } else if (fragmentClass.isAssignableFrom(CustomServerPathsFragment.class)) {
+             intent.putExtra(KEY_EXTRA_FRAGMENT, EXTRA_FRAGMENT_CUSTOM_SERVER_PATHS);
+-        } else if (fragmentClass.isAssignableFrom(ExperimentalPreferencesFragment.class)) {
+-            intent.putExtra(KEY_EXTRA_FRAGMENT, EXTRA_FRAGMENT_EXPERIMENTAL);
+         }
+ 
+         activity.startActivity(intent);
+@@ -64,10 +61,6 @@ public class AndroidXPreferencesActivity extends CollectAbstractActivity {
+                     fragment = new CustomServerPathsFragment();
+                     break;
+ 
+-                case EXTRA_FRAGMENT_EXPERIMENTAL:
+-                    fragment = new ExperimentalPreferencesFragment();
+-                    break;
+-
+                 default:
+                     fragment = null;
+             }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/preferences/ExperimentalPreferencesFragment.java b/collect_app/src/main/java/org/odk/collect/android/preferences/ExperimentalPreferencesFragment.java
+deleted file mode 100644
+index 0aab0bf..0000000
+--- a/collect_app/src/main/java/org/odk/collect/android/preferences/ExperimentalPreferencesFragment.java
++++ /dev/null
+@@ -1,56 +0,0 @@
+-package org.odk.collect.android.preferences;
+-
+-import android.content.Context;
+-import android.os.Bundle;
+-
+-import androidx.annotation.NonNull;
+-import androidx.annotation.Nullable;
+-import androidx.fragment.app.FragmentActivity;
+-import androidx.preference.PreferenceFragmentCompat;
+-import androidx.preference.SwitchPreferenceCompat;
+-
+-import org.odk.collect.android.R;
+-import org.odk.collect.android.activities.CollectAbstractActivity;
+-import org.odk.collect.android.backgroundwork.BackgroundWorkManager;
+-import org.odk.collect.android.injection.DaggerUtils;
+-
+-import javax.inject.Inject;
+-
+-public class ExperimentalPreferencesFragment extends PreferenceFragmentCompat {
+-
+-    @Inject
+-    BackgroundWorkManager backgroundWorkManager;
+-
+-    @Override
+-    public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+-        setPreferencesFromResource(R.xml.experimental_preferences, rootKey);
+-    }
+-
+-    @Override
+-    public void onAttach(@NonNull Context context) {
+-        super.onAttach(context);
+-        DaggerUtils.getComponent(context).inject(this);
+-    }
+-
+-    @Override
+-    public void onActivityCreated(@Nullable Bundle savedInstanceState) {
+-        super.onActivityCreated(savedInstanceState);
+-
+-        FragmentActivity activity = getActivity();
+-        if (activity instanceof CollectAbstractActivity) {
+-            ((CollectAbstractActivity) activity).initToolbar(getPreferenceScreen().getTitle());
+-        }
+-
+-        SwitchPreferenceCompat matchExactly = findPreference("match_exactly");
+-        matchExactly.setOnPreferenceChangeListener((preference, newValue) -> {
+-            if ((Boolean) newValue) {
+-                backgroundWorkManager.scheduleMatchExactlySync();
+-            } else {
+-                backgroundWorkManager.cancelMatchExactlySync();
+-            }
+-
+-            return true;
+-        });
+-    }
+-
+-}
+diff --git a/collect_app/src/main/java/org/odk/collect/android/preferences/FormManagementPreferences.java b/collect_app/src/main/java/org/odk/collect/android/preferences/FormManagementPreferences.java
+index d481f15..da8bc03 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/preferences/FormManagementPreferences.java
++++ b/collect_app/src/main/java/org/odk/collect/android/preferences/FormManagementPreferences.java
+@@ -21,19 +21,24 @@ import android.preference.Preference;
+ import org.odk.collect.android.R;
+ import org.odk.collect.android.analytics.Analytics;
+ import org.odk.collect.android.application.Collect;
+-import org.odk.collect.android.tasks.ServerPollingJob;
++import org.odk.collect.android.formmanagement.BlankFormUpdateScheduler;
++import org.odk.collect.android.formmanagement.BlankFormUpdateSettings;
+ 
+ import javax.inject.Inject;
+ 
+ import static org.odk.collect.android.analytics.AnalyticsEvents.AUTO_FORM_UPDATE_PREF_CHANGE;
+ import static org.odk.collect.android.preferences.AdminKeys.ALLOW_OTHER_WAYS_OF_EDITING_FORM;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_MANUAL;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED;
++import static org.odk.collect.android.preferences.GeneralKeys.FORM_UPDATE_METHOD_SERVER_MIRROR;
+ import static org.odk.collect.android.preferences.GeneralKeys.KEY_AUTOMATIC_UPDATE;
+ import static org.odk.collect.android.preferences.GeneralKeys.KEY_AUTOSEND;
+ import static org.odk.collect.android.preferences.GeneralKeys.KEY_CONSTRAINT_BEHAVIOR;
++import static org.odk.collect.android.preferences.GeneralKeys.KEY_FORM_UPDATE_INTERVAL;
++import static org.odk.collect.android.preferences.GeneralKeys.KEY_FORM_UPDATE_METHOD;
+ import static org.odk.collect.android.preferences.GeneralKeys.KEY_GUIDANCE_HINT;
+ import static org.odk.collect.android.preferences.GeneralKeys.KEY_HIDE_OLD_FORM_VERSIONS;
+ import static org.odk.collect.android.preferences.GeneralKeys.KEY_IMAGE_SIZE;
+-import static org.odk.collect.android.preferences.GeneralKeys.KEY_PERIODIC_FORM_UPDATES_CHECK;
+ import static org.odk.collect.android.preferences.PreferencesActivity.INTENT_KEY_ADMIN_MODE;
+ 
+ public class FormManagementPreferences extends BasePreferenceFragment {
+@@ -44,6 +49,9 @@ public class FormManagementPreferences extends BasePreferenceFragment {
+     @Inject
+     GeneralSharedPreferences generalSharedPreferences;
+ 
++    @Inject
++    BlankFormUpdateScheduler blankFormUpdateScheduler;
++
+     public static FormManagementPreferences newInstance(boolean adminMode) {
+         Bundle bundle = new Bundle();
+         bundle.putBoolean(INTENT_KEY_ADMIN_MODE, adminMode);
+@@ -60,19 +68,74 @@ public class FormManagementPreferences extends BasePreferenceFragment {
+         addPreferencesFromResource(R.xml.form_management_preferences);
+         Collect.getInstance().getComponent().inject(this);
+ 
+-        initListPref(KEY_PERIODIC_FORM_UPDATES_CHECK);
+-        initPref(KEY_AUTOMATIC_UPDATE);  
++        initFormUpdatePrefs();
++        initPref(KEY_AUTOMATIC_UPDATE);
+         initListPref(KEY_CONSTRAINT_BEHAVIOR);
+         initListPref(KEY_AUTOSEND);
+         initListPref(KEY_IMAGE_SIZE);
+         initGuidancePrefs();
+ 
+-        boolean matchExactlyEnabled = generalSharedPreferences.getSharedPreferences()
+-                .getBoolean(GeneralKeys.KEY_MATCH_EXACTLY, false);
++        updateFormUpdatePrefs(BlankFormUpdateSettings.getMethod(generalSharedPreferences.getSharedPreferences()));
++    }
++
++    /**
++     * The update method and frequency take effect on background work as soon as the user picks them (the picked
++     * value is only stored once the change listener has accepted it).
++     */
++    private void initFormUpdatePrefs() {
++        final ListPreference methodPref = (ListPreference) findPreference(KEY_FORM_UPDATE_METHOD);
++        if (methodPref != null) {
++            methodPref.setSummary(methodPref.getEntry());
++            methodPref.setOnPreferenceChangeListener((preference, newValue) -> {
++                String method = (String) newValue;
++                preference.setSummary(getEntry((ListPreference) preference, method));
++
++                String interval = BlankFormUpdateSettings.getInterval(generalSharedPreferences.getSharedPreferences());
++                blankFormUpdateScheduler.schedule(method, interval);
++                updateFormUpdatePrefs(method);
++
++                analytics.logEvent(AUTO_FORM_UPDATE_PREF_CHANGE, "Blank form update method", method);
++                return true;
++            });
++        }
+ 
+-        findPreference(KEY_PERIODIC_FORM_UPDATES_CHECK).setEnabled(!matchExactlyEnabled);
+-        findPreference(KEY_AUTOMATIC_UPDATE).setEnabled(!matchExactlyEnabled);
+-        findPreference(KEY_HIDE_OLD_FORM_VERSIONS).setEnabled(!matchExactlyEnabled);
++        final ListPreference intervalPref = (ListPreference) findPreference(KEY_FORM_UPDATE_INTERVAL);
++        if (intervalPref != null) {
++            intervalPref.setSummary(intervalPref.getEntry());
++            intervalPref.setOnPreferenceChangeListener((preference, newValue) -> {
++                String interval = (String) newValue;
++                preference.setSummary(getEntry((ListPreference) preference, interval));
++
++                String method = BlankFormUpdateSettings.getMethod(generalSharedPreferences.getSharedPreferences());
++                blankFormUpdateScheduler.schedule(method, interval);
++
++                analytics.logEvent(AUTO_FORM_UPDATE_PREF_CHANGE, "Automatic update frequency", interval);
++                return true;
++            });
++        }
++    }
++
++    /**
++     * With Manual neither the frequency nor automatic download apply; with Exactly match server the sync downloads
++     * everything itself, so automatic download (and hiding old versions) does not apply.
++     */
++    private void updateFormUpdatePrefs(String method) {
++        String current = BlankFormUpdateSettings.normalizeMethod(method);
++        setPrefEnabled(KEY_FORM_UPDATE_INTERVAL, !FORM_UPDATE_METHOD_MANUAL.equals(current));
++        setPrefEnabled(KEY_AUTOMATIC_UPDATE, FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED.equals(current));
++        setPrefEnabled(KEY_HIDE_OLD_FORM_VERSIONS, !FORM_UPDATE_METHOD_SERVER_MIRROR.equals(current));
++    }
++
++    private void setPrefEnabled(String key, boolean enabled) {
++        Preference pref = findPreference(key);
++        if (pref != null) {
++            pref.setEnabled(enabled);
++        }
++    }
++
++    private static CharSequence getEntry(ListPreference pref, String value) {
++        int index = pref.findIndexOfValue(value);
++        return index >= 0 ? pref.getEntries()[index] : null;
+     }
+ 
+     private void initListPref(String key) {
+@@ -84,20 +147,6 @@ public class FormManagementPreferences extends BasePreferenceFragment {
+                 int index = ((ListPreference) preference).findIndexOfValue(newValue.toString());
+                 CharSequence entry = ((ListPreference) preference).getEntries()[index];
+                 preference.setSummary(entry);
+-
+-                if (key.equals(KEY_PERIODIC_FORM_UPDATES_CHECK)) {
+-                    ServerPollingJob.schedulePeriodicJob((String) newValue);
+-
+-                    analytics.logEvent(AUTO_FORM_UPDATE_PREF_CHANGE, "Periodic form updates check", (String) newValue);
+-
+-                    if (newValue.equals(getString(R.string.never_value))) {
+-                        Preference automaticUpdatePreference = findPreference(KEY_AUTOMATIC_UPDATE);
+-                        if (automaticUpdatePreference != null) {
+-                            automaticUpdatePreference.setEnabled(false);
+-                        }
+-                    }
+-                    getActivity().recreate();
+-                }
+                 return true;
+             });
+             if (key.equals(KEY_CONSTRAINT_BEHAVIOR)) {
+@@ -111,14 +160,9 @@ public class FormManagementPreferences extends BasePreferenceFragment {
+ 
+         if (pref != null) {
+             if (key.equals(KEY_AUTOMATIC_UPDATE)) {
+-                String formUpdateCheckPeriod = (String) GeneralSharedPreferences.getInstance()
+-                        .get(KEY_PERIODIC_FORM_UPDATES_CHECK);
+-
+-                // Only enable automatic form updates if periodic updates are set
+-                pref.setEnabled(!formUpdateCheckPeriod.equals(getString(R.string.never_value)));
+-
+                 pref.setOnPreferenceChangeListener((preference, newValue) -> {
+-                    analytics.logEvent(AUTO_FORM_UPDATE_PREF_CHANGE, "Automatic form updates", newValue + " " + formUpdateCheckPeriod);
++                    String interval = BlankFormUpdateSettings.getInterval(generalSharedPreferences.getSharedPreferences());
++                    analytics.logEvent(AUTO_FORM_UPDATE_PREF_CHANGE, "Automatic form updates", newValue + " " + interval);
+ 
+                     return true;
+                 });
+diff --git a/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralKeys.java b/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralKeys.java
+index d631e5c..28ed331 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralKeys.java
++++ b/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralKeys.java
+@@ -46,7 +46,8 @@ public final class GeneralKeys {
+     public static final String KEY_REFERENCE_LAYER          = "reference_layer";
+ 
+     // form_management_preferences.xml
+-    public static final String KEY_PERIODIC_FORM_UPDATES_CHECK = "periodic_form_updates_check";
++    public static final String KEY_FORM_UPDATE_METHOD       = "blank_form_update_method";
++    public static final String KEY_FORM_UPDATE_INTERVAL     = "blank_form_update_interval";
+     public static final String KEY_AUTOMATIC_UPDATE         = "automatic_update";
+     public static final String KEY_HIDE_OLD_FORM_VERSIONS   = "hide_old_form_versions";
+     public static final String KEY_AUTOSEND                 = "autosend";
+@@ -57,7 +58,10 @@ public final class GeneralKeys {
+     public static final String KEY_IMAGE_SIZE               = "image_size";
+     public static final String KEY_GUIDANCE_HINT            = "guidance_hint";
+     public static final String KEY_INSTANCE_SYNC            = "instance_sync";
++
++    // settings of older versions, replaced by the blank form update method and frequency (only migrations read them)
+     public static final String KEY_MATCH_EXACTLY            = "match_exactly";
++    public static final String KEY_PERIODIC_FORM_UPDATES_CHECK = "periodic_form_updates_check";
+ 
+     // identity_preferences.xml
+     public static final String KEY_ANALYTICS                = "analytics";
+@@ -80,6 +84,15 @@ public final class GeneralKeys {
+     static final String KEY_AUTOSEND_WIFI                   = "autosend_wifi";
+     static final String KEY_AUTOSEND_NETWORK                = "autosend_network";
+ 
++    // blank form update method values
++    public static final String FORM_UPDATE_METHOD_MANUAL    = "manual";
++    public static final String FORM_UPDATE_METHOD_PREVIOUSLY_DOWNLOADED = "update_downloaded";
++    public static final String FORM_UPDATE_METHOD_SERVER_MIRROR = "mirror_server";
++
++    // blank form update frequencies, in minutes
++    public static final String[] FORM_UPDATE_INTERVALS      = {"15", "60", "360", "1440"};
++    public static final String FORM_UPDATE_INTERVAL_DEFAULT = "60";
++
+     // basemap section
+     public static final String CATEGORY_BASEMAP             = "category_basemap";
+ 
+@@ -106,8 +119,8 @@ public final class GeneralKeys {
+         hashMap.put(KEY_HIGH_RESOLUTION,            true);
+         hashMap.put(KEY_IMAGE_SIZE,                 "original_image_size");
+         hashMap.put(KEY_INSTANCE_SYNC,              true);
+-        hashMap.put(KEY_MATCH_EXACTLY,              false);
+-        hashMap.put(KEY_PERIODIC_FORM_UPDATES_CHECK, "never");
++        hashMap.put(KEY_FORM_UPDATE_METHOD,         FORM_UPDATE_METHOD_MANUAL);
++        hashMap.put(KEY_FORM_UPDATE_INTERVAL,       FORM_UPDATE_INTERVAL_DEFAULT);
+         hashMap.put(KEY_AUTOMATIC_UPDATE,           false);
+         hashMap.put(KEY_HIDE_OLD_FORM_VERSIONS,     true);
+         hashMap.put(KEY_BACKGROUND_LOCATION,        true);
+diff --git a/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralPreferencesFragment.java b/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralPreferencesFragment.java
+index 3465369..405edf3 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralPreferencesFragment.java
++++ b/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralPreferencesFragment.java
+@@ -50,7 +50,6 @@ public class GeneralPreferencesFragment extends BasePreferenceFragment implement
+         findPreference("maps").setOnPreferenceClickListener(this);
+         findPreference("form_management").setOnPreferenceClickListener(this);
+         findPreference("user_and_device_identity").setOnPreferenceClickListener(this);
+-        findPreference("experimental").setOnPreferenceClickListener(this);
+ 
+         if (!getArguments().getBoolean(INTENT_KEY_ADMIN_MODE)) {
+             setPreferencesVisibility();
+@@ -78,9 +77,6 @@ public class GeneralPreferencesFragment extends BasePreferenceFragment implement
+                 case "user_and_device_identity":
+                     basePreferenceFragment = IdentityPreferences.newInstance(adminMode);
+                     break;
+-                case "experimental":
+-                    AndroidXPreferencesActivity.start(getActivity(), ExperimentalPreferencesFragment.class);
+-                    break;
+             }
+             if (basePreferenceFragment != null) {
+                 getActivity().getFragmentManager()
+diff --git a/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralSharedPreferences.java b/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralSharedPreferences.java
+index af88199..2e2b9b8 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralSharedPreferences.java
++++ b/collect_app/src/main/java/org/odk/collect/android/preferences/GeneralSharedPreferences.java
+@@ -23,7 +23,6 @@ import androidx.annotation.Nullable;
+ 
+ import org.odk.collect.android.application.Collect;
+ import org.odk.collect.android.injection.DaggerUtils;
+-import org.odk.collect.android.tasks.ServerPollingJob;
+ 
+ import java.util.Map;
+ import java.util.Set;
+@@ -31,7 +30,6 @@ import java.util.Set;
+ import timber.log.Timber;
+ 
+ import static org.odk.collect.android.preferences.GeneralKeys.DEFAULTS;
+-import static org.odk.collect.android.preferences.GeneralKeys.KEY_PERIODIC_FORM_UPDATES_CHECK;
+ 
+ public class GeneralSharedPreferences {
+ 
+@@ -88,9 +86,6 @@ public class GeneralSharedPreferences {
+         Editor editor = sharedPreferences.edit();
+ 
+         if (value == null || value instanceof String) {
+-            if (key.equals(KEY_PERIODIC_FORM_UPDATES_CHECK) && get(KEY_PERIODIC_FORM_UPDATES_CHECK) != value) {
+-                ServerPollingJob.schedulePeriodicJob((String) value);
+-            }
+             editor.putString(key, (String) value);
+         } else if (value instanceof Boolean) {
+             editor.putBoolean(key, (Boolean) value);
+diff --git a/collect_app/src/main/java/org/odk/collect/android/provider/FormsProvider.java b/collect_app/src/main/java/org/odk/collect/android/provider/FormsProvider.java
+index b26c52d..545e0ab 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/provider/FormsProvider.java
++++ b/collect_app/src/main/java/org/odk/collect/android/provider/FormsProvider.java
+@@ -564,5 +564,6 @@ public class FormsProvider extends ContentProvider {
+         sFormsProjectionMap.put(FormsColumns.AUTO_SEND, FormsColumns.AUTO_SEND);
+         sFormsProjectionMap.put(FormsColumns.LAST_DETECTED_FORM_VERSION_HASH, FormsColumns.LAST_DETECTED_FORM_VERSION_HASH);
+         sFormsProjectionMap.put(FormsColumns.GEOMETRY_XPATH, FormsColumns.GEOMETRY_XPATH);
++        sFormsProjectionMap.put(FormsColumns.WITHDRAWN_DATE, FormsColumns.WITHDRAWN_DATE);
+     }
+ }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/provider/FormsProviderAPI.java b/collect_app/src/main/java/org/odk/collect/android/provider/FormsProviderAPI.java
+index a8f9b6a..dbb327e 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/provider/FormsProviderAPI.java
++++ b/collect_app/src/main/java/org/odk/collect/android/provider/FormsProviderAPI.java
+@@ -78,5 +78,9 @@ public final class FormsProviderAPI {
+ 
+         // this is null on create, and can only be set on an update.
+         public static final String LANGUAGE = "language";
++
++        // when a server sync kept this form only because it still has unsent filled forms (null otherwise);
++        // such a form is not offered for new filling
++        public static final String WITHDRAWN_DATE = "withdrawnDate";
+     }
+ }
+diff --git a/collect_app/src/main/java/org/odk/collect/android/tasks/ServerPollingJob.java b/collect_app/src/main/java/org/odk/collect/android/tasks/ServerPollingJob.java
+index 7214fcc..34603f7 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/tasks/ServerPollingJob.java
++++ b/collect_app/src/main/java/org/odk/collect/android/tasks/ServerPollingJob.java
+@@ -24,17 +24,17 @@ import android.database.Cursor;
+ import androidx.annotation.NonNull;
+ 
+ import com.evernote.android.job.Job;
+-import com.evernote.android.job.JobManager;
+-import com.evernote.android.job.JobRequest;
+ 
+ import org.odk.collect.android.R;
+ import org.odk.collect.android.activities.FormDownloadListActivity;
+ import org.odk.collect.android.activities.NotificationActivity;
+ import org.odk.collect.android.application.Collect;
+ import org.odk.collect.android.dao.FormsDao;
++import org.odk.collect.android.formmanagement.BlankFormUpdateSettings;
+ import org.odk.collect.android.formmanagement.ServerFormDetails;
+ import org.odk.collect.android.network.NetworkStateProvider;
+ import org.odk.collect.android.preferences.GeneralSharedPreferences;
++import org.odk.collect.android.preferences.PreferencesProvider;
+ import org.odk.collect.android.storage.migration.StorageMigrationRepository;
+ import org.odk.collect.android.utilities.FormListDownloader;
+ import org.odk.collect.android.utilities.MultiFormDownloader;
+@@ -59,11 +59,6 @@ import static org.odk.collect.android.utilities.NotificationUtils.FORM_UPDATE_NO
+ 
+ public class ServerPollingJob extends Job {
+ 
+-    private static final long FIFTEEN_MINUTES_PERIOD = 900000;
+-    private static final long ONE_HOUR_PERIOD = 3600000;
+-    private static final long SIX_HOURS_PERIOD = 21600000;
+-    private static final long ONE_DAY_PERIOD = 86400000;
+-
+     public static final String TAG = "serverPollingJob";
+ 
+     @Inject
+@@ -75,6 +70,9 @@ public class ServerPollingJob extends Job {
+     @Inject
+     NetworkStateProvider connectivityProvider;
+ 
++    @Inject
++    PreferencesProvider preferencesProvider;
++
+     public ServerPollingJob() {
+         Collect.getInstance().getComponent().inject(this);
+     }
+@@ -82,6 +80,11 @@ public class ServerPollingJob extends Job {
+     @Override
+     @NonNull
+     protected Result onRunJob(@NonNull Params params) {
++        // the job may have been queued (or woken up) before the user switched to another update method
++        if (!BlankFormUpdateSettings.isPreviouslyDownloadedOnly(preferencesProvider.getGeneralSharedPreferences())) {
++            return Result.SUCCESS;
++        }
++
+         if (!connectivityProvider.isDeviceOnline() || storageMigrationRepository.isMigrationBeingPerformed()) {
+             return Result.FAILURE;
+         }
+@@ -130,28 +133,6 @@ public class ServerPollingJob extends Job {
+         }
+     }
+ 
+-    public static void schedulePeriodicJob(String selectedOption) {
+-        if (selectedOption.equals(Collect.getInstance().getString(R.string.never_value))) {
+-            JobManager.instance().cancelAllForTag(TAG);
+-        } else {
+-            long period = FIFTEEN_MINUTES_PERIOD;
+-            if (selectedOption.equals(Collect.getInstance().getString(R.string.every_one_hour_value))) {
+-                period = ONE_HOUR_PERIOD;
+-            } else if (selectedOption.equals(Collect.getInstance().getString(R.string.every_six_hours_value))) {
+-                period = SIX_HOURS_PERIOD;
+-            } else if (selectedOption.equals(Collect.getInstance().getString(R.string.every_24_hours_value))) {
+-                period = ONE_DAY_PERIOD;
+-            }
+-
+-            new JobRequest.Builder(TAG)
+-                    .setPeriodic(period, 300000)
+-                    .setUpdateCurrent(true)
+-                    .setRequiredNetworkType(JobRequest.NetworkType.CONNECTED)
+-                    .build()
+-                    .schedule();
+-        }
+-    }
+-
+     private boolean wasThisNewerFormVersionAlreadyDetected(String formVersionHash) {
+         Cursor cursor = new FormsDao().getFormsCursor(LAST_DETECTED_FORM_VERSION_HASH + "=?", new String[]{formVersionHash});
+         return cursor == null || cursor.getCount() > 0;
+diff --git a/collect_app/src/main/java/org/odk/collect/android/utilities/ApplicationResetter.java b/collect_app/src/main/java/org/odk/collect/android/utilities/ApplicationResetter.java
+index 4ecfb30..341ed6c 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/utilities/ApplicationResetter.java
++++ b/collect_app/src/main/java/org/odk/collect/android/utilities/ApplicationResetter.java
+@@ -22,6 +22,7 @@ import org.odk.collect.android.application.Collect;
+ import org.odk.collect.android.dao.FormsDao;
+ import org.odk.collect.android.dao.InstancesDao;
+ import org.odk.collect.android.database.ItemsetDbAdapter;
++import org.odk.collect.android.formmanagement.BlankFormUpdateScheduler;
+ import org.odk.collect.android.injection.DaggerUtils;
+ import org.odk.collect.android.logic.PropertyManager;
+ import org.odk.collect.android.preferences.AdminSharedPreferences;
+@@ -46,6 +47,9 @@ public class ApplicationResetter {
+     @Inject
+     PropertyManager propertyManager;
+ 
++    @Inject
++    BlankFormUpdateScheduler blankFormUpdateScheduler;
++
+     public ApplicationResetter() {
+         // This should probably just take arguments in the constructor rather than use Dagger
+         DaggerUtils.getComponent(Collect.getInstance()).inject(this);
+@@ -92,6 +96,7 @@ public class ApplicationResetter {
+ 
+         GeneralSharedPreferences.getInstance().loadDefaultPreferences();
+         AdminSharedPreferences.getInstance().loadDefaultPreferences();
++        blankFormUpdateScheduler.scheduleForCurrentSettings();
+ 
+         boolean deletedSettingsFolderContest = !new File(storagePathProvider.getDirPath(StorageSubdirectory.SETTINGS)).exists()
+                 || deleteFolderContents(storagePathProvider.getDirPath(StorageSubdirectory.SETTINGS));
+diff --git a/collect_app/src/main/java/org/odk/collect/android/utilities/NotificationUtils.java b/collect_app/src/main/java/org/odk/collect/android/utilities/NotificationUtils.java
+index c1085eb..ec74f5b 100644
+--- a/collect_app/src/main/java/org/odk/collect/android/utilities/NotificationUtils.java
++++ b/collect_app/src/main/java/org/odk/collect/android/utilities/NotificationUtils.java
+@@ -30,6 +30,7 @@ public class NotificationUtils {
+ 
+     public static final String CHANNEL_ID = "collect_notification_channel";
+     public static final int FORM_UPDATE_NOTIFICATION_ID = 0;
++    public static final int FORM_SYNC_FAILED_NOTIFICATION_ID = 7700;
+ 
+     private NotificationUtils() {
+     }
+diff --git a/collect_app/src/main/res/values/arrays.xml b/collect_app/src/main/res/values/arrays.xml
+index f65ca03..49c9955 100644
+--- a/collect_app/src/main/res/values/arrays.xml
++++ b/collect_app/src/main/res/values/arrays.xml
+@@ -156,15 +156,23 @@ the specific language governing permissions and limitations under the License. -
+         <item>@string/persian_month_11</item>
+         <item>@string/persian_month_12</item>
+     </string-array>
+-    <string-array name="periodic_form_updates_check_entry_values">
+-        <item>@string/never_value</item>
+-        <item>@string/every_fifteen_minutes_value</item>
+-        <item>@string/every_one_hour_value</item>
+-        <item>@string/every_six_hours_value</item>
+-        <item>@string/every_24_hours_value</item>
+-    </string-array>
+-    <string-array name="periodic_form_updates_check_entries">
+-        <item>@string/never</item>
++    <string-array name="form_update_method_entry_values">
++        <item>@string/form_update_method_manual_value</item>
++        <item>@string/form_update_method_previously_downloaded_value</item>
++        <item>@string/form_update_method_server_mirror_value</item>
++    </string-array>
++    <string-array name="form_update_method_entries">
++        <item>@string/form_update_method_manual</item>
++        <item>@string/form_update_method_previously_downloaded</item>
++        <item>@string/match_exactly</item>
++    </string-array>
++    <string-array name="form_update_interval_entry_values">
++        <item>@string/form_update_interval_15_value</item>
++        <item>@string/form_update_interval_60_value</item>
++        <item>@string/form_update_interval_360_value</item>
++        <item>@string/form_update_interval_1440_value</item>
++    </string-array>
++    <string-array name="form_update_interval_entries">
+         <item>@string/every_fifteen_minutes</item>
+         <item>@string/every_one_hour</item>
+         <item>@string/every_six_hours</item>
+diff --git a/collect_app/src/main/res/values/strings.xml b/collect_app/src/main/res/values/strings.xml
+index 97c063a..7012456 100644
+--- a/collect_app/src/main/res/values/strings.xml
++++ b/collect_app/src/main/res/values/strings.xml
+@@ -707,4 +707,10 @@
+     <string name="legacy_custom_server_paths_summary">Will be removed in a future version. Please use /formList and /submission on your server.</string>
+     <string name="experimental">Experimental</string>
+     <string name="match_exactly">Exactly match server</string>
++    <string name="form_update_method_title">Blank form update method</string>
++    <string name="form_update_method_manual">Manual</string>
++    <string name="form_update_method_previously_downloaded">Previously downloaded forms only</string>
++    <string name="form_update_interval_title">Automatic update frequency</string>
++    <string name="form_sync_failed_title">Blank forms could not be updated</string>
++    <string name="form_sync_failed_text">The form list could not be fetched from the server. Blank forms will be updated after the next successful sync.</string>
+ </resources>
+diff --git a/collect_app/src/main/res/values/untranslated.xml b/collect_app/src/main/res/values/untranslated.xml
+index e869f24..ae8ea6e 100644
+--- a/collect_app/src/main/res/values/untranslated.xml
++++ b/collect_app/src/main/res/values/untranslated.xml
+@@ -14,11 +14,13 @@ the specific language governing permissions and limitations under the License. -
+     <string name="default_odk_formlist" translatable="false">/formList</string>
+     <string name="default_odk_submission" translatable="false">/submission</string>
+     <string name="app_url" translatable="false">http://getodk.org</string>
+-    <string name="never_value" translatable="false">never</string>
+-    <string name="every_fifteen_minutes_value" translatable="false">every_fifteen_minutes</string>
+-    <string name="every_one_hour_value" translatable="false">every_one_hour</string>
+-    <string name="every_six_hours_value" translatable="false">every_six_hours</string>
+-    <string name="every_24_hours_value" translatable="false">every_24_hours</string>
++    <string name="form_update_method_manual_value" translatable="false">manual</string>
++    <string name="form_update_method_previously_downloaded_value" translatable="false">update_downloaded</string>
++    <string name="form_update_method_server_mirror_value" translatable="false">mirror_server</string>
++    <string name="form_update_interval_15_value" translatable="false">15</string>
++    <string name="form_update_interval_60_value" translatable="false">60</string>
++    <string name="form_update_interval_360_value" translatable="false">360</string>
++    <string name="form_update_interval_1440_value" translatable="false">1440</string>
+     <string name="app_theme_light" translatable="false">light_theme</string>
+     <string name="app_theme_dark" translatable="false">dark_theme</string>
+     <string name="app_theme_magenta" translatable="false">magenta_theme</string>
+diff --git a/collect_app/src/main/res/xml/experimental_preferences.xml b/collect_app/src/main/res/xml/experimental_preferences.xml
+deleted file mode 100644
+index b0e5c3e..0000000
+--- a/collect_app/src/main/res/xml/experimental_preferences.xml
++++ /dev/null
+@@ -1,9 +0,0 @@
+-<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+-    xmlns:app="http://schemas.android.com/apk/res-auto"
+-    android:title="@string/experimental">
+-
+-    <SwitchPreferenceCompat
+-        app:key="match_exactly"
+-        app:title="@string/match_exactly"/>
+-
+-</PreferenceScreen>
+\ No newline at end of file
+diff --git a/collect_app/src/main/res/xml/form_management_preferences.xml b/collect_app/src/main/res/xml/form_management_preferences.xml
+index 9e692c9..961d0c2 100644
+--- a/collect_app/src/main/res/xml/form_management_preferences.xml
++++ b/collect_app/src/main/res/xml/form_management_preferences.xml
+@@ -6,12 +6,19 @@
+     <PreferenceCategory
+         android:title="@string/form_update_category">
+         <ListPreference
+-            android:dialogTitle="@string/periodic_form_updates_check_title"
+-            android:entries="@array/periodic_form_updates_check_entries"
+-            android:entryValues="@array/periodic_form_updates_check_entry_values"
+-            android:defaultValue="@string/never_value"
+-            android:key="periodic_form_updates_check"
+-            android:title="@string/periodic_form_updates_check_title" />
++            android:dialogTitle="@string/form_update_method_title"
++            android:entries="@array/form_update_method_entries"
++            android:entryValues="@array/form_update_method_entry_values"
++            android:defaultValue="@string/form_update_method_manual_value"
++            android:key="blank_form_update_method"
++            android:title="@string/form_update_method_title" />
++        <ListPreference
++            android:dialogTitle="@string/form_update_interval_title"
++            android:entries="@array/form_update_interval_entries"
++            android:entryValues="@array/form_update_interval_entry_values"
++            android:defaultValue="@string/form_update_interval_60_value"
++            android:key="blank_form_update_interval"
++            android:title="@string/form_update_interval_title" />
+         <CheckBoxPreference
+             android:key="automatic_update"
+             android:summary="@string/automatic_download_summary"
+diff --git a/collect_app/src/main/res/xml/general_preferences.xml b/collect_app/src/main/res/xml/general_preferences.xml
+index 1b6d2a1..953e537 100644
+--- a/collect_app/src/main/res/xml/general_preferences.xml
++++ b/collect_app/src/main/res/xml/general_preferences.xml
+@@ -33,8 +33,4 @@ limitations under the License.
+         android:icon="@drawable/ic_face"
+         android:key="user_and_device_identity"
+         android:title="@string/user_and_device_identity_title" />
+-    <Preference
+-        android:icon="@drawable/ic_baseline_warning_24"
+-        android:key="experimental"
+-        android:title="@string/experimental" />
+ </PreferenceScreen>
+diff --git a/collect_app/src/main/res/xml/user_settings_access_preferences.xml b/collect_app/src/main/res/xml/user_settings_access_preferences.xml
+index da1a3ad..75b3ed2 100644
+--- a/collect_app/src/main/res/xml/user_settings_access_preferences.xml
++++ b/collect_app/src/main/res/xml/user_settings_access_preferences.xml
+@@ -32,7 +32,7 @@
+             android:title="@string/maps" />
+         <CheckBoxPreference
+             android:key="periodic_form_updates_check"
+-            android:title="@string/periodic_form_updates_check_title" />
++            android:title="@string/form_update_interval_title" />
+         <CheckBoxPreference
+             android:key="automatic_update"
+             android:title="@string/automatic_download" />

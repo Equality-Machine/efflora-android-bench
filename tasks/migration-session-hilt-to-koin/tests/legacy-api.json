@@ -1,0 +1,22 @@
+{
+ "patterns": [
+  {
+   "kind": "text",
+   "pattern": "^\\s*import\\s+(dagger|javax\\.inject|androidx\\.hilt)\\.",
+   "paths": ["app/src"],
+   "why": "imports of the old framework (dagger, javax.inject, androidx.hilt): the statement's import ban; the gate's import pattern found nothing on the start"
+  },
+  {
+   "kind": "annotation",
+   "pattern": "@(Inject|Singleton)\\b",
+   "paths": ["app/src"],
+   "why": "@Inject and @Singleton, which the statement names and the gate's annotation list leaves out"
+  },
+  {
+   "kind": "symbol",
+   "pattern": "\\bjavax\\.inject\\.",
+   "paths": ["app/src"],
+   "why": "fully qualified javax.inject types (javax.inject.Provider and the like) used without an import"
+  }
+ ]
+}

@@ -1,0 +1,17 @@
+{"version": 1, "screen": "actors_and_objects", "width": 1080, "height": 2209,
+ "nodes": [
+  {"text": "", "desc": "Navigate up", "res": "", "cls": "android.widget.ImageButton", "checked": null, "selected": false, "enabled": true, "bounds": [0, 0, 147, 147]},
+  {"text": "Actors and Objects", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [231, 45, 587, 102]},
+  {"text": "", "desc": "checkbox", "res": "org.catrobat.catroid:id/view_holder_with_checkbox", "cls": "android.widget.LinearLayout", "checked": null, "selected": false, "enabled": true, "bounds": [0, 147, 1080, 383]},
+  {"text": "Turtle", "desc": "", "res": "org.catrobat.catroid:id/title_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 233, 1054, 296]},
+  {"text": "", "desc": "checkbox", "res": "org.catrobat.catroid:id/view_holder_with_checkbox", "cls": "android.widget.LinearLayout", "checked": null, "selected": false, "enabled": true, "bounds": [0, 383, 1080, 619]},
+  {"text": "Plotter", "desc": "", "res": "org.catrobat.catroid:id/title_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 469, 1054, 532]},
+  {"text": "", "desc": "checkbox", "res": "org.catrobat.catroid:id/view_holder_with_checkbox", "cls": "android.widget.LinearLayout", "checked": null, "selected": false, "enabled": true, "bounds": [0, 619, 1080, 855]},
+  {"text": "PandaA", "desc": "", "res": "org.catrobat.catroid:id/title_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 705, 1054, 768]},
+  {"text": "", "desc": "checkbox", "res": "org.catrobat.catroid:id/view_holder_with_checkbox", "cls": "android.widget.LinearLayout", "checked": null, "selected": false, "enabled": true, "bounds": [0, 855, 1080, 1091]},
+  {"text": "PandaB", "desc": "", "res": "org.catrobat.catroid:id/title_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 941, 1054, 1004]},
+  {"text": "", "desc": "checkbox", "res": "org.catrobat.catroid:id/view_holder_with_checkbox", "cls": "android.widget.LinearLayout", "checked": null, "selected": false, "enabled": true, "bounds": [0, 1091, 1080, 1327]},
+  {"text": "Apple", "desc": "", "res": "org.catrobat.catroid:id/title_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 1177, 1054, 1240]},
+  {"text": "", "desc": "checkbox", "res": "org.catrobat.catroid:id/view_holder_with_checkbox", "cls": "android.widget.LinearLayout", "checked": null, "selected": false, "enabled": true, "bounds": [0, 1327, 1080, 1563]},
+  {"text": "LynxA", "desc": "", "res": "org.catrobat.catroid:id/title_view", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [263, 1413, 1054, 1476]}
+ ]}

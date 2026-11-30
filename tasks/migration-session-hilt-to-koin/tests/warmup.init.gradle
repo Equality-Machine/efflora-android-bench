@@ -1,0 +1,12 @@
+// Used only while the image is built (passed with -I, never left in init.d): the start's own unit tests run once so
+// that the Robolectric runtime jars they need land in /root/.m2 for offline builds. Robolectric fetches them itself,
+// outside Gradle, from the Maven Central mirror of this build.
+allprojects {
+    tasks.withType(Test).configureEach {
+        maxHeapSize = '3g'
+        ignoreFailures = true
+        testLogging { events 'failed'; exceptionFormat 'short' }
+        def central = System.getenv('BENCH_MAVEN_CENTRAL') ?: 'https://maven.aliyun.com/repository/central/'
+        systemProperty 'robolectric.dependency.repo.url', central.endsWith('/') ? central[0..-2] : central
+    }
+}

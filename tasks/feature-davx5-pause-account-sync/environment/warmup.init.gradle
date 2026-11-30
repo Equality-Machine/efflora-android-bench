@@ -1,0 +1,13 @@
+// Used by warmup.sh only (passed with -I, never left in init.d): runs the start's unit tests once with network so that
+// Robolectric fetches its android-all runtime jars (into /root/.m2) from the build kit's Maven Central mirror. The
+// results are recorded, not enforced.
+def benchCentral = new File('/opt/bench-build/mirrors.properties').readLines()
+    .find { it.startsWith('BENCH_MAVEN_CENTRAL=') }?.substring('BENCH_MAVEN_CENTRAL='.length())
+allprojects {
+  tasks.withType(Test).configureEach {
+    ignoreFailures = true
+    maxParallelForks = 1
+    if (benchCentral) systemProperty 'robolectric.dependency.repo.url', benchCentral
+    testLogging { events 'failed'; exceptionFormat 'short' }
+  }
+}

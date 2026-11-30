@@ -1,0 +1,28 @@
+{
+  "explicit_files": [
+    "/usr/bin/git",
+    "/usr/bin/python3",
+    "/usr/bin/python3.10",
+    "/usr/bin/bash",
+    "/usr/bin/tar",
+    "/usr/bin/env",
+    "/bin/sh"
+  ],
+  "finished_unix": 1792348547.6259596,
+  "ignored_generated_names": [
+    "__pycache__",
+    "*.pyc",
+    "*.pyo"
+  ],
+  "image_digest": "sha256:f39f9e2d677448cdc7d725df8e7ef79f2d24fdbaee879d2eac7a22209656ae9e",
+  "regular_file_bytes": 17020589809,
+  "roots": [
+    "/opt/bench",
+    "/opt/signal-authoring",
+    "/opt/android-sdk",
+    "/opt/signal-jdk21",
+    "/usr/lib/python3.10"
+  ],
+  "scope": "Frozen A2 image baseline content inventory for handbook shared-mode defenses, not a claim of independent verifier isolation",
+  "started_unix": 1792348525.8053396
+}

@@ -1,0 +1,898 @@
+diff --git a/owncloudApp/src/main/AndroidManifest.xml b/owncloudApp/src/main/AndroidManifest.xml
+index b0ffcebf8e1f75e893995bc3218a629e6f9f17fd..738c89a974694fb4f5a743162334aa29270004ab 100644
+--- a/owncloudApp/src/main/AndroidManifest.xml
++++ b/owncloudApp/src/main/AndroidManifest.xml
+@@ -229,6 +229,13 @@
+             android:theme="@style/Theme.ownCloud.Fullscreen" />
+         <activity android:name=".ui.activity.PatternLockActivity" />
+         <activity android:name=".ui.activity.BiometricActivity" />
++        <receiver
++            android:name=".presentation.ui.security.LockBootReceiver"
++            android:exported="false">
++            <intent-filter>
++                <action android:name="android.intent.action.BOOT_COMPLETED" />
++            </intent-filter>
++        </receiver>
+         <activity
+             android:name=".presentation.ui.authentication.LoginActivity"
+             android:exported="true"
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/MainApp.kt b/owncloudApp/src/main/java/com/owncloud/android/MainApp.kt
+index 78a94fd2e739d2a69f62683a6b8ffcf6bcbd5e1f..5b269b8c9f4fad3d2007c1959ac2c2160d788c3b 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/MainApp.kt
++++ b/owncloudApp/src/main/java/com/owncloud/android/MainApp.kt
+@@ -30,9 +30,7 @@ import android.content.pm.PackageManager
+ import android.os.Build
+ import android.os.Bundle
+ import android.view.WindowManager
+-import com.owncloud.android.authentication.BiometricManager
+-import com.owncloud.android.presentation.ui.security.PassCodeManager
+-import com.owncloud.android.authentication.PatternManager
++import com.owncloud.android.presentation.ui.security.LockManager
+ import com.owncloud.android.datamodel.ThumbnailsCacheManager
+ import com.owncloud.android.db.PreferenceManager
+ import com.owncloud.android.dependecyinjection.commonModule
+@@ -117,11 +115,7 @@ class MainApp : Application() {
+ 
+             override fun onActivityStarted(activity: Activity) {
+                 Timber.v("${activity.javaClass.simpleName} onStart() starting")
+-                PassCodeManager.onActivityStarted(activity)
+-                PatternManager.getPatternManager().onActivityStarted(activity)
+-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+-                    BiometricManager.getBiometricManager(activity).onActivityStarted(activity)
+-                }
++                LockManager.onActivityStarted(activity)
+             }
+ 
+             override fun onActivityResumed(activity: Activity) {
+@@ -134,11 +128,7 @@ class MainApp : Application() {
+ 
+             override fun onActivityStopped(activity: Activity) {
+                 Timber.v("${activity.javaClass.simpleName} onStop() ending")
+-                PassCodeManager.onActivityStopped(activity)
+-                PatternManager.getPatternManager().onActivityStopped(activity)
+-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+-                    BiometricManager.getBiometricManager(activity).onActivityStopped(activity)
+-                }
++                LockManager.onActivityStopped(activity)
+                 if (activity is PassCodeActivity ||
+                     activity is PatternLockActivity ||
+                     activity is BiometricActivity
+@@ -153,6 +143,7 @@ class MainApp : Application() {
+ 
+             override fun onActivityDestroyed(activity: Activity) {
+                 Timber.v("${activity.javaClass.simpleName} onDestroy() ending")
++                LockManager.onActivityDestroyed(activity)
+             }
+         })
+ 
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/authentication/BiometricManager.java b/owncloudApp/src/main/java/com/owncloud/android/authentication/BiometricManager.java
+index cbd6f018eeb19bec18de1716bfd05943f2babbdd..46144b27af803a6f7b3808966024a09c3a109cc5 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/authentication/BiometricManager.java
++++ b/owncloudApp/src/main/java/com/owncloud/android/authentication/BiometricManager.java
+@@ -20,43 +20,25 @@
+  */
+ package com.owncloud.android.authentication;
+ 
+-import android.app.Activity;
+ import android.content.Context;
+-import android.content.Intent;
+ import android.content.SharedPreferences;
+ import android.os.Build;
+-import android.os.PowerManager;
+-import android.os.SystemClock;
+ import android.preference.PreferenceManager;
+ 
+ import androidx.annotation.RequiresApi;
+ import com.owncloud.android.MainApp;
+-import com.owncloud.android.presentation.ui.security.PassCodeManager;
++import com.owncloud.android.presentation.ui.security.LockManager;
+ import com.owncloud.android.ui.activity.BiometricActivity;
+ 
+-import java.util.HashSet;
+-import java.util.Set;
+-
+ @RequiresApi(api = Build.VERSION_CODES.M)
+ /**
+- * Handle biometric requests. Besides, is a facade to access some
+- * {@link androidx.biometric.BiometricMananager} methods
++ * Facade to access some {@link androidx.biometric.BiometricMananager} methods. When the app has to be unlocked
++ * again (with the biometric prompt first, if enabled) is decided by {@link LockManager}.
+  */
+     public class BiometricManager {
+ 
+-    private static final Set<Class> sExemptOfBiometricActivites;
+-
+     private androidx.biometric.BiometricManager mBiometricManager;
+ 
+-    static {
+-        sExemptOfBiometricActivites = new HashSet<>();
+-        sExemptOfBiometricActivites.add(BiometricActivity.class);
+-        // other activities may be exempted, if needed
+-    }
+-
+-    private static int BIOMETRIC_TIMEOUT = 1000;
+-    // keeping a "low" positive value is the easiest way to prevent the biometric is requested on rotations
+-
+     private static BiometricManager mBiometricManagerInstance = null;
+ 
+     public static BiometricManager getBiometricManager(Context context) {
+@@ -68,62 +50,9 @@ import java.util.Set;
+         return mBiometricManagerInstance;
+     }
+ 
+-    private Long mTimestamp = 0l;
+-    private int mVisibleActivitiesCounter = 0;
+-
+     private BiometricManager() {
+     }
+ 
+-    public void onActivityStarted(Activity activity) {
+-
+-        if (!sExemptOfBiometricActivites.contains(activity.getClass())) {
+-
+-            if (biometricShouldBeRequested()) {
+-
+-                if (isHardwareDetected() && hasEnrolledBiometric()) {
+-                    // Use biometric lock
+-                    Intent i = new Intent(MainApp.Companion.getAppContext(), BiometricActivity.class);
+-                    activity.startActivity(i);
+-                } else if (PassCodeManager.INSTANCE.isPassCodeEnabled()) {
+-                    // Cancel biometric lock and use passcode unlock method
+-                    PassCodeManager.INSTANCE.onBiometricCancelled(activity);
+-                    mVisibleActivitiesCounter++;
+-                } else if (PatternManager.getPatternManager().isPatternEnabled()) {
+-                    // Cancel biometric lock and use pattern unlock method
+-                    PatternManager.getPatternManager().onBiometricCancelled(activity);
+-                    mVisibleActivitiesCounter++;
+-                }
+-
+-            }
+-        }
+-
+-        mVisibleActivitiesCounter++;    // keep it AFTER biometricShouldBeRequested was checked
+-    }
+-
+-    public void onActivityStopped(Activity activity) {
+-        if (mVisibleActivitiesCounter > 0) {
+-            mVisibleActivitiesCounter--;
+-        }
+-        setUnlockTimestamp();
+-        PowerManager powerMgr = (PowerManager) activity.getSystemService(Context.POWER_SERVICE);
+-        if (isBiometricEnabled() && powerMgr != null && !powerMgr.isScreenOn()) {
+-            activity.moveTaskToBack(true);
+-        }
+-    }
+-
+-    private void setUnlockTimestamp() {
+-        mTimestamp = SystemClock.elapsedRealtime();
+-    }
+-
+-    private boolean biometricShouldBeRequested() {
+-
+-        if ((SystemClock.elapsedRealtime() - mTimestamp) > BIOMETRIC_TIMEOUT && mVisibleActivitiesCounter <= 0) {
+-            return isBiometricEnabled();
+-        }
+-
+-        return false;
+-    }
+-
+     public boolean isBiometricEnabled() {
+         SharedPreferences appPrefs = PreferenceManager.getDefaultSharedPreferences(MainApp.Companion.getAppContext());
+         return (appPrefs.getBoolean(BiometricActivity.PREFERENCE_SET_BIOMETRIC, false));
+@@ -145,6 +74,6 @@ import java.util.Set;
+      * USE WITH CARE
+      */
+     public void bayPassUnlockOnce() {
+-        setUnlockTimestamp();
++        LockManager.INSTANCE.bayPassUnlockOnce();
+     }
+ }
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/authentication/PatternManager.java b/owncloudApp/src/main/java/com/owncloud/android/authentication/PatternManager.java
+index 7ee6fcf46b578272030d601eb2c70158b6cb6360..2f1e38d2379bd9ccabdb5f973426070440016ac9 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/authentication/PatternManager.java
++++ b/owncloudApp/src/main/java/com/owncloud/android/authentication/PatternManager.java
+@@ -21,31 +21,19 @@
+ package com.owncloud.android.authentication;
+ 
+ import android.app.Activity;
+-import android.content.Context;
+ import android.content.Intent;
+ import android.content.SharedPreferences;
+-import android.os.Build;
+-import android.os.PowerManager;
+-import android.os.SystemClock;
+ import android.preference.PreferenceManager;
+ 
+ import com.owncloud.android.MainApp;
++import com.owncloud.android.presentation.ui.security.LockManager;
+ import com.owncloud.android.ui.activity.PatternLockActivity;
+ 
+-import java.util.HashSet;
+-import java.util.Set;
+-
++/**
++ * Pattern lock. When the app has to be unlocked again is decided by {@link LockManager}.
++ */
+ public class PatternManager {
+ 
+-    private static final Set<Class> sExemptOfPatternActivites;
+-    private Long timeStamp = 0L;
+-    private int mVisibleActivitiesCounter = 0;
+-
+-    static {
+-        sExemptOfPatternActivites = new HashSet<>();
+-        sExemptOfPatternActivites.add(PatternLockActivity.class);
+-    }
+-
+     private static PatternManager mPatternManagerInstance = null;
+ 
+     public static PatternManager getPatternManager() {
+@@ -58,35 +46,6 @@ public class PatternManager {
+     private PatternManager() {
+     }
+ 
+-    public void onActivityStarted(Activity activity) {
+-        if (!sExemptOfPatternActivites.contains(activity.getClass()) && patternShouldBeRequested()) {
+-
+-            // Do not ask for pattern if biometric is enabled
+-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && BiometricManager.getBiometricManager(activity).
+-                    isBiometricEnabled()) {
+-                mVisibleActivitiesCounter++;
+-                return;
+-            }
+-            checkPattern(activity);
+-        }
+-        mVisibleActivitiesCounter++;
+-    }
+-
+-    private void setUnlockTimestamp() {
+-        timeStamp = SystemClock.elapsedRealtime();
+-    }
+-
+-    public void onActivityStopped(Activity activity) {
+-        if (mVisibleActivitiesCounter > 0) {
+-            mVisibleActivitiesCounter--;
+-        }
+-        setUnlockTimestamp();
+-        PowerManager powerMgr = (PowerManager) activity.getSystemService(Context.POWER_SERVICE);
+-        if (isPatternEnabled() && powerMgr != null && !powerMgr.isScreenOn()) {
+-            activity.moveTaskToBack(true);
+-        }
+-    }
+-
+     public void onBiometricCancelled(Activity activity) {
+         // Ask user for pattern
+         checkPattern(activity);
+@@ -99,16 +58,6 @@ public class PatternManager {
+         activity.startActivity(i);
+     }
+ 
+-    private boolean patternShouldBeRequested() {
+-        int PATTERN_TIMEOUT = 1000;
+-        if ((SystemClock.elapsedRealtime() - timeStamp) > PATTERN_TIMEOUT &&
+-                mVisibleActivitiesCounter <= 0
+-        ) {
+-            return isPatternEnabled();
+-        }
+-        return false;
+-    }
+-
+     public boolean isPatternEnabled() {
+         SharedPreferences appPrefs = PreferenceManager.getDefaultSharedPreferences(MainApp.Companion.getAppContext());
+         return appPrefs.getBoolean(PatternLockActivity.PREFERENCE_SET_PATTERN, false);
+@@ -121,6 +70,6 @@ public class PatternManager {
+      * USE WITH CARE
+      */
+     public void bayPassUnlockOnce() {
+-        setUnlockTimestamp();
++        LockManager.INSTANCE.bayPassUnlockOnce();
+     }
+ }
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/LockBootReceiver.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/LockBootReceiver.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2f251ddbe620dde4bfd2552a1ca1c42245c3308
+--- /dev/null
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/LockBootReceiver.kt
+@@ -0,0 +1,36 @@
++/**
++ * ownCloud Android client application
++ *
++ * Copyright (C) 2021 ownCloud GmbH.
++ * <p>
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2,
++ * as published by the Free Software Foundation.
++ * <p>
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ * <p>
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++package com.owncloud.android.presentation.ui.security
++
++import android.content.BroadcastReceiver
++import android.content.Context
++import android.content.Intent
++
++/**
++ * After a device reboot the app has to be unlocked the first time it is opened, whatever "Lock application" delay
++ * is selected.
++ */
++class LockBootReceiver : BroadcastReceiver() {
++
++    override fun onReceive(context: Context, intent: Intent) {
++        if (intent.action == Intent.ACTION_BOOT_COMPLETED) {
++            LockManager.onDeviceRebooted(context)
++        }
++    }
++}
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/LockManager.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/LockManager.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..11192796f8a8f46b298dda7d9ff244ab1dd3139f
+--- /dev/null
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/LockManager.kt
+@@ -0,0 +1,228 @@
++/**
++ * ownCloud Android client application
++ *
++ * Copyright (C) 2021 ownCloud GmbH.
++ * <p>
++ * This program is free software: you can redistribute it and/or modify
++ * it under the terms of the GNU General Public License version 2,
++ * as published by the Free Software Foundation.
++ * <p>
++ * This program is distributed in the hope that it will be useful,
++ * but WITHOUT ANY WARRANTY; without even the implied warranty of
++ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++ * GNU General Public License for more details.
++ * <p>
++ * You should have received a copy of the GNU General Public License
++ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
++ */
++
++package com.owncloud.android.presentation.ui.security
++
++import android.app.Activity
++import android.content.Context
++import android.content.Intent
++import android.content.SharedPreferences
++import android.os.Build
++import android.os.PowerManager
++import android.os.SystemClock
++import android.preference.PreferenceManager
++import android.provider.Settings
++import com.owncloud.android.MainApp.Companion.appContext
++import com.owncloud.android.authentication.BiometricManager
++import com.owncloud.android.authentication.PatternManager
++import com.owncloud.android.ui.activity.BiometricActivity
++import com.owncloud.android.ui.activity.PatternLockActivity
++import java.util.Collections
++import java.util.WeakHashMap
++
++/**
++ * Single place deciding when the app has to be unlocked again (passcode, pattern and biometric locks).
++ *
++ * The app is locked again when the user comes back after having been away (none of the app's screens visible)
++ * for longer than the delay selected in the "Lock application" setting. The moment the app was left while unlocked,
++ * and whether an unlock is pending, are persisted, so the decision survives process death. Time is measured with
++ * the elapsed-realtime clock; a device reboot always requires to unlock again.
++ */
++object LockManager {
++
++    /** Selected "Lock application" delay, in seconds (string, ListPreference value) */
++    const val PREFERENCE_LOCK_DELAY = "lock_delay"
++    const val LOCK_DELAY_IMMEDIATELY = "0"
++
++    private const val PREFERENCE_LEFT_UNLOCKED_AT = "lock_left_unlocked_elapsed_realtime"
++    private const val PREFERENCE_LEFT_UNLOCKED_BOOT_COUNT = "lock_left_unlocked_boot_count"
++    private const val PREFERENCE_UNLOCK_PENDING = "lock_unlock_pending"
++
++    // keeping a "low" positive value is the easiest way to prevent the lock is requested on rotations
++    private const val MIN_LOCK_TIMEOUT_MS = 1_000L
++
++    private const val UNKNOWN_BOOT_COUNT = -1
++
++    private val lockActivities: Set<Class<*>> = setOf(
++        PassCodeActivity::class.java,
++        PatternLockActivity::class.java,
++        BiometricActivity::class.java
++    )
++
++    private val visibleActivities: MutableSet<Activity> = Collections.newSetFromMap(WeakHashMap())
++    // A configuration recreation temporarily has no started Activity, but does not leave the app.
++    private var foreground = false
++
++    fun onActivityStarted(activity: Activity) {
++        val pendingUnlock = preferences().getBoolean(PREFERENCE_UNLOCK_PENDING, false)
++        val entering = visibleActivities.isEmpty() && !foreground
++        val lockRequested = !isLockActivity(activity) && visibleActivities.isEmpty() &&
++            (pendingUnlock || (entering && lockShouldBeRequested()))
++        foreground = true
++        if (lockRequested) {
++            requestUnlock(activity)
++        } else {
++            PassCodeManager.requestMigrationIfNeeded(activity)
++        }
++        visibleActivities.add(activity) // keep it AFTER lockShouldBeRequested was checked
++    }
++
++    fun onActivityStopped(activity: Activity) {
++        onActivityNotVisible(activity)
++
++        val powerMgr = activity.getSystemService(Context.POWER_SERVICE) as PowerManager?
++        if (isLockEnabled(isBiometricEnabled()) && powerMgr != null && !powerMgr.isScreenOn) {
++            activity.moveTaskToBack(true)
++        }
++    }
++
++    fun onActivityDestroyed(activity: Activity) {
++        onActivityNotVisible(activity)
++    }
++
++    /**
++     * To be called by the lock screens when the user unlocked the app successfully.
++     */
++    fun onUnlockSucceeded() {
++        val prefs = preferences()
++        if (prefs.getBoolean(PREFERENCE_UNLOCK_PENDING, false)) {
++            prefs.edit().putBoolean(PREFERENCE_UNLOCK_PENDING, false).commit()
++        }
++    }
++
++    /**
++     * To be called after a device reboot: the app has to be unlocked the next time it is opened.
++     */
++    fun onDeviceRebooted(context: Context) {
++        PreferenceManager.getDefaultSharedPreferences(context).edit()
++            .remove(PREFERENCE_LEFT_UNLOCKED_AT)
++            .remove(PREFERENCE_LEFT_UNLOCKED_BOOT_COUNT)
++            .commit()
++    }
++
++    /**
++     * This can be used for example for onActivityResult, where you don't want to re authenticate
++     * again. It never skips an unlock that is still pending.
++     *
++     * USE WITH CARE
++     */
++    fun bayPassUnlockOnce() {
++        if (!preferences().getBoolean(PREFERENCE_UNLOCK_PENDING, false)) {
++            saveLeftUnlockedNow()
++        }
++    }
++
++    fun getLockDelayMillis(): Long {
++        val value = preferences().getString(PREFERENCE_LOCK_DELAY, LOCK_DELAY_IMMEDIATELY)
++        val seconds = value?.toLongOrNull() ?: 0L
++        return if (seconds > 0) seconds * 1_000L else 0L
++    }
++
++    fun saveLockDelay(context: Context, value: String) {
++        PreferenceManager.getDefaultSharedPreferences(context).edit()
++            .putString(PREFERENCE_LOCK_DELAY, value)
++            .commit()
++    }
++
++    private fun onActivityNotVisible(activity: Activity) {
++        if (!visibleActivities.remove(activity)) return
++        if (visibleActivities.isNotEmpty()) return
++        if (activity.isChangingConfigurations) return
++        foreground = false
++
++        // None of the app's screens is visible any more: the app has been left
++        val prefs = preferences()
++        val unlockPending = prefs.getBoolean(PREFERENCE_UNLOCK_PENDING, false)
++        if (unlockPending && isLockEnabled()) {
++            // Left while a lock screen is waiting to be answered: the delay does not start
++            return
++        }
++        saveLeftUnlockedNow()
++    }
++
++    private fun lockShouldBeRequested(): Boolean {
++        val prefs = preferences()
++        if (!isLockEnabled()) {
++            if (prefs.getBoolean(PREFERENCE_UNLOCK_PENDING, false)) {
++                prefs.edit().putBoolean(PREFERENCE_UNLOCK_PENDING, false).commit()
++            }
++            return false
++        }
++        if (prefs.getBoolean(PREFERENCE_UNLOCK_PENDING, false)) return true
++
++        val now = SystemClock.elapsedRealtime()
++        if (!prefs.contains(PREFERENCE_LEFT_UNLOCKED_AT)) {
++            // The app was never left unlocked since the device started (first start, after a reboot or after
++            // clearing data): as if it had been left when the device started, without any delay
++            return now > MIN_LOCK_TIMEOUT_MS
++        }
++
++        val leftAt = prefs.getLong(PREFERENCE_LEFT_UNLOCKED_AT, 0L)
++        if (now < leftAt) return true // elapsed-realtime restarted: the device was rebooted
++        if (prefs.getInt(PREFERENCE_LEFT_UNLOCKED_BOOT_COUNT, UNKNOWN_BOOT_COUNT) != getBootCount()) return true
++
++        val timeout = maxOf(getLockDelayMillis(), MIN_LOCK_TIMEOUT_MS)
++        return now - leftAt > timeout
++    }
++
++    private fun requestUnlock(activity: Activity) {
++        preferences().edit().putBoolean(PREFERENCE_UNLOCK_PENDING, true).commit()
++
++        if (isBiometricEnabled()) {
++            val biometricManager = BiometricManager.getBiometricManager(activity)
++            if (biometricManager.isHardwareDetected && biometricManager.hasEnrolledBiometric()) {
++                // Use biometric lock; the passcode or pattern is asked if it is cancelled or fails
++                val intent = Intent(appContext, BiometricActivity::class.java)
++                activity.startActivity(intent)
++                return
++            }
++        }
++
++        if (PassCodeManager.isPassCodeEnabled()) {
++            PassCodeManager.onBiometricCancelled(activity)
++        } else if (PatternManager.getPatternManager().isPatternEnabled) {
++            PatternManager.getPatternManager().onBiometricCancelled(activity)
++        }
++    }
++
++    private fun saveLeftUnlockedNow() {
++        preferences().edit()
++            .putLong(PREFERENCE_LEFT_UNLOCKED_AT, SystemClock.elapsedRealtime())
++            .putInt(PREFERENCE_LEFT_UNLOCKED_BOOT_COUNT, getBootCount())
++            .putBoolean(PREFERENCE_UNLOCK_PENDING, false)
++            .commit()
++    }
++
++    private fun isLockEnabled(alsoBiometric: Boolean = false): Boolean =
++        PassCodeManager.isPassCodeEnabled() || PatternManager.getPatternManager().isPatternEnabled || alsoBiometric
++
++    private fun isBiometricEnabled(): Boolean =
++        Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
++                preferences().getBoolean(BiometricActivity.PREFERENCE_SET_BIOMETRIC, false)
++
++    private fun isLockActivity(activity: Activity) = lockActivities.contains(activity.javaClass)
++
++    private fun getBootCount(): Int =
++        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
++            Settings.Global.getInt(appContext.contentResolver, Settings.Global.BOOT_COUNT, UNKNOWN_BOOT_COUNT)
++        } else {
++            UNKNOWN_BOOT_COUNT
++        }
++
++    private fun preferences(): SharedPreferences = PreferenceManager.getDefaultSharedPreferences(appContext)
++}
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/PassCodeActivity.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/PassCodeActivity.kt
+index 9a1f415a8654e216b72219cdd669789a1b7fb6cb..b3b8a10ec35d817775b737616842153d6698c432 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/PassCodeActivity.kt
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/PassCodeActivity.kt
+@@ -214,6 +214,7 @@ class PassCodeActivity : BaseActivity() {
+         if (ACTION_CHECK == intent.action) {
+             if (passCodeViewModel.checkPassCodeIsValid(passCodeDigits)) {
+                 /// pass code accepted in request, user is allowed to access the app
++                LockManager.onUnlockSucceeded()
+                 passCodeError.visibility = View.INVISIBLE
+                 hideSoftKeyboard()
+                 val passCode = passCodeViewModel.getPassCode()
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/PassCodeManager.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/PassCodeManager.kt
+index dfbb9b44fa98b6ebf037aa349abfe8aef8f92adb..b3b79282d18ca08d4a39ccbfd933756e76cc6da0 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/PassCodeManager.kt
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/security/PassCodeManager.kt
+@@ -21,38 +21,21 @@
+ package com.owncloud.android.presentation.ui.security
+ 
+ import android.app.Activity
+-import android.content.Context
+ import android.content.Intent
+-import android.os.Build
+-import android.os.PowerManager
+-import android.os.SystemClock
+ import android.preference.PreferenceManager
+ import com.owncloud.android.MainApp.Companion.appContext
+-import com.owncloud.android.authentication.BiometricManager
+ 
++/**
++ * Passcode lock. When the app has to be unlocked again is decided by [LockManager].
++ */
+ object PassCodeManager {
+ 
+-    private val exemptOfPasscodeActivites: MutableSet<Class<*>> = mutableSetOf(PassCodeActivity::class.java)
+-
+-    private var timestamp = 0L
+-    private var visibleActivitiesCounter = 0
+-
+-    // keeping a "low" positive value is the easiest way to prevent the pass code is requested on rotations
+-    private const val PASS_CODE_TIMEOUT = 1_000
+-
+-    fun onActivityStarted(activity: Activity) {
++    /**
++     * Asks the user to configure a new passcode when the stored one has to be migrated.
++     */
++    fun requestMigrationIfNeeded(activity: Activity) {
+         val appPrefs = PreferenceManager.getDefaultSharedPreferences(appContext)
+-
+-        if (!exemptOfPasscodeActivites.contains(activity.javaClass) && passCodeShouldBeRequested()) {
+-
+-            // Do not ask for passcode if biometric is enabled
+-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && BiometricManager.getBiometricManager(activity).isBiometricEnabled) {
+-                visibleActivitiesCounter++
+-                return
+-            }
+-
+-            checkPasscode(activity)
+-        } else if (appPrefs.getBoolean(PassCodeActivity.PREFERENCE_MIGRATION_REQUIRED, false)) {
++        if (appPrefs.getBoolean(PassCodeActivity.PREFERENCE_MIGRATION_REQUIRED, false)) {
+             val intent = Intent(appContext, PassCodeActivity::class.java).apply {
+                 action = PassCodeActivity.ACTION_REQUEST_WITH_RESULT
+                 flags = Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP
+@@ -60,23 +43,6 @@ object PassCodeManager {
+             }
+             activity.startActivity(intent)
+         }
+-
+-        visibleActivitiesCounter++ // keep it AFTER passCodeShouldBeRequested was checked
+-    }
+-
+-    fun onActivityStopped(activity: Activity) {
+-        if (visibleActivitiesCounter > 0) visibleActivitiesCounter--
+-
+-        setUnlockTimestamp()
+-        val powerMgr = activity.getSystemService(Context.POWER_SERVICE) as PowerManager
+-        if (isPassCodeEnabled() && !powerMgr.isScreenOn) {
+-            activity.moveTaskToBack(true)
+-        }
+-    }
+-
+-    private fun passCodeShouldBeRequested(): Boolean {
+-        return if (SystemClock.elapsedRealtime() - timestamp > PASS_CODE_TIMEOUT && visibleActivitiesCounter <= 0) isPassCodeEnabled()
+-        else false
+     }
+ 
+     fun isPassCodeEnabled(): Boolean {
+@@ -92,10 +58,6 @@ object PassCodeManager {
+         activity.startActivity(i)
+     }
+ 
+-    private fun setUnlockTimestamp() {
+-        timestamp = SystemClock.elapsedRealtime()
+-    }
+-
+     fun onBiometricCancelled(activity: Activity) {
+         // Ask user for passcode
+         checkPasscode(activity)
+@@ -109,7 +71,7 @@ object PassCodeManager {
+      * USE WITH CARE
+      */
+     fun bayPassUnlockOnce() {
+-        setUnlockTimestamp()
++        LockManager.bayPassUnlockOnce()
+     }
+ 
+ }
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/settings/fragments/SettingsSecurityFragment.kt b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/settings/fragments/SettingsSecurityFragment.kt
+index cd6ee44fe119f2aad88602e5a1a4f7ec186086ac..c6877725e0068bbb0efdd45309a39ebcb8428331 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/settings/fragments/SettingsSecurityFragment.kt
++++ b/owncloudApp/src/main/java/com/owncloud/android/presentation/ui/settings/fragments/SettingsSecurityFragment.kt
+@@ -28,12 +28,14 @@ import android.os.Bundle
+ import androidx.activity.result.contract.ActivityResultContracts
+ import androidx.appcompat.app.AlertDialog
+ import androidx.preference.CheckBoxPreference
++import androidx.preference.ListPreference
+ import androidx.preference.Preference
+ import androidx.preference.PreferenceFragmentCompat
+ import androidx.preference.PreferenceScreen
+ import com.owncloud.android.R
+ import com.owncloud.android.authentication.BiometricManager
+ import com.owncloud.android.extensions.showMessageInSnackbar
++import com.owncloud.android.presentation.ui.security.LockManager
+ import com.owncloud.android.presentation.viewmodels.settings.SettingsSecurityViewModel
+ import com.owncloud.android.ui.activity.BiometricActivity
+ import com.owncloud.android.presentation.ui.security.PassCodeActivity
+@@ -49,6 +51,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+     private var prefPasscode: CheckBoxPreference? = null
+     private var prefPattern: CheckBoxPreference? = null
+     private var prefBiometric: CheckBoxPreference? = null
++    private var prefLockApplication: ListPreference? = null
+     private var prefTouchesWithOtherVisibleWindows: CheckBoxPreference? = null
+ 
+     private var biometricManager: BiometricManager? = null
+@@ -61,6 +64,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+ 
+                 // Allow to use biometric lock since Passcode lock has been enabled
+                 enableBiometric()
++                enableLockApplication(true)
+             }
+         }
+ 
+@@ -72,6 +76,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+ 
+                 // Do not allow to use biometric lock since Passcode lock has been disabled
+                 disableBiometric()
++                enableLockApplication(false)
+             }
+         }
+ 
+@@ -84,6 +89,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+ 
+                 // Allow to use biometric lock since Pattern lock has been enabled
+                 enableBiometric()
++                enableLockApplication(true)
+             } else {
+                 showMessageInSnackbar(getString(R.string.pattern_error_set))
+             }
+@@ -98,6 +104,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+ 
+                 // Do not allow to use biometric lock since Pattern lock has been disabled
+                 disableBiometric()
++                enableLockApplication(false)
+             } else {
+                 showMessageInSnackbar(getString(R.string.pattern_error_remove))
+             }
+@@ -111,6 +118,7 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+         prefPattern = findPreference(PatternLockActivity.PREFERENCE_SET_PATTERN)
+         prefBiometric = findPreference(BiometricActivity.PREFERENCE_SET_BIOMETRIC)
+         prefTouchesWithOtherVisibleWindows = findPreference(PREFERENCE_TOUCHES_WITH_OTHER_VISIBLE_WINDOWS)
++        prefLockApplication = findPreference(LockManager.PREFERENCE_LOCK_DELAY)
+ 
+         // Passcode lock
+         prefPasscode?.setOnPreferenceChangeListener { preference: Preference?, newValue: Any ->
+@@ -172,6 +180,14 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+             }
+         }
+ 
++        // Lock application: only available while Passcode or Pattern lock is enabled
++        enableLockApplication(securityViewModel.isPasscodeSet() || securityViewModel.isPatternSet())
++        prefLockApplication?.setOnPreferenceChangeListener { preference: Preference?, newValue: Any ->
++            // Save it right away, so that the selected delay is kept even if the app is killed
++            LockManager.saveLockDelay(requireContext(), newValue as String)
++            true
++        }
++
+         // Touches with other visible windows
+         prefTouchesWithOtherVisibleWindows?.setOnPreferenceChangeListener { preference: Preference?, newValue: Any ->
+             if (newValue as Boolean) {
+@@ -199,6 +215,10 @@ class SettingsSecurityFragment : PreferenceFragmentCompat() {
+         prefBiometric?.summary = null
+     }
+ 
++    private fun enableLockApplication(enable: Boolean) {
++        prefLockApplication?.isEnabled = enable
++    }
++
+     private fun disableBiometric() {
+         prefBiometric?.isChecked = false
+         prefBiometric?.isEnabled = false
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/ui/activity/BiometricActivity.java b/owncloudApp/src/main/java/com/owncloud/android/ui/activity/BiometricActivity.java
+index bf8b92430ed7ec2d6b2bbdf073d7e630d3ac0807..009310e54ca3b3800306ba5efb222d8de455774f 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/ui/activity/BiometricActivity.java
++++ b/owncloudApp/src/main/java/com/owncloud/android/ui/activity/BiometricActivity.java
+@@ -37,6 +37,7 @@ import com.owncloud.android.R;
+ import com.owncloud.android.authentication.PatternManager;
+ import com.owncloud.android.data.preferences.datasources.SharedPreferencesProvider;
+ import com.owncloud.android.data.preferences.datasources.implementation.SharedPreferencesProviderImpl;
++import com.owncloud.android.presentation.ui.security.LockManager;
+ import com.owncloud.android.presentation.ui.security.PassCodeActivity;
+ import com.owncloud.android.presentation.ui.security.PassCodeManager;
+ import timber.log.Timber;
+@@ -131,6 +132,7 @@ public class BiometricActivity extends AppCompatActivity {
+             @Override
+             public void onAuthenticationSucceeded(@NonNull BiometricPrompt.AuthenticationResult result) {
+                 super.onAuthenticationSucceeded(result);
++                LockManager.INSTANCE.onUnlockSucceeded();
+                 SharedPreferencesProvider preferencesProvider = new SharedPreferencesProviderImpl(getApplicationContext());
+                 // In this line, null is only provisional until the rearchitecture of BiometricActivity
+                 String passCode = preferencesProvider.getString(PassCodeActivity.PREFERENCE_PASSCODE, null);
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/ui/activity/ManageSpaceActivity.java b/owncloudApp/src/main/java/com/owncloud/android/ui/activity/ManageSpaceActivity.java
+index 3d5d8687accb7b81116a67c956ba4a2675521334..18af1830becad080667b0d20104f3ab147f81e0e 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/ui/activity/ManageSpaceActivity.java
++++ b/owncloudApp/src/main/java/com/owncloud/android/ui/activity/ManageSpaceActivity.java
+@@ -35,6 +35,7 @@ import androidx.appcompat.app.AppCompatActivity;
+ import com.google.android.material.snackbar.Snackbar;
+ import com.owncloud.android.R;
+ import com.owncloud.android.extensions.ActivityExtKt;
++import com.owncloud.android.presentation.ui.security.LockManager;
+ import com.owncloud.android.presentation.ui.security.PassCodeActivity;
+ import com.owncloud.android.utils.FileStorageUtils;
+ import com.owncloud.android.utils.PreferenceUtils;
+@@ -120,6 +121,8 @@ public class ManageSpaceActivity extends AppCompatActivity {
+                 patternValue = appPrefs.getString(PatternLockActivity.KEY_PATTERN, null);
+             }
+ 
++            final String lockDelay = appPrefs.getString(LockManager.PREFERENCE_LOCK_DELAY, null);
++
+             // Clear data
+             result = clearApplicationData();
+ 
+@@ -143,6 +146,11 @@ public class ManageSpaceActivity extends AppCompatActivity {
+             // Reenable biometric
+             appPrefsEditor.putBoolean(BiometricActivity.PREFERENCE_SET_BIOMETRIC, biometricEnabled);
+ 
++            // Keep the "Lock application" delay
++            if (lockDelay != null) {
++                appPrefsEditor.putString(LockManager.PREFERENCE_LOCK_DELAY, lockDelay);
++            }
++
+             appPrefsEditor.putBoolean(PassCodeActivity.PREFERENCE_SET_PASSCODE, passCodeEnable);
+             appPrefsEditor.putBoolean(PatternLockActivity.PREFERENCE_SET_PATTERN, patternEnabled);
+             result = result && appPrefsEditor.commit();
+diff --git a/owncloudApp/src/main/java/com/owncloud/android/ui/activity/PatternLockActivity.java b/owncloudApp/src/main/java/com/owncloud/android/ui/activity/PatternLockActivity.java
+index c348de1ba14982ef229038669f8839a3c5ac4d58..cb9d3db01cbb64708ef805a890066584c0557f89 100644
+--- a/owncloudApp/src/main/java/com/owncloud/android/ui/activity/PatternLockActivity.java
++++ b/owncloudApp/src/main/java/com/owncloud/android/ui/activity/PatternLockActivity.java
+@@ -39,6 +39,7 @@ import com.andrognito.patternlockview.listener.PatternLockViewListener;
+ import com.andrognito.patternlockview.utils.PatternLockUtils;
+ import com.owncloud.android.BuildConfig;
+ import com.owncloud.android.R;
++import com.owncloud.android.presentation.ui.security.LockManager;
+ import com.owncloud.android.utils.DocumentProviderUtils;
+ import com.owncloud.android.utils.PreferenceUtils;
+ import timber.log.Timber;
+@@ -192,6 +193,7 @@ public class PatternLockActivity extends AppCompatActivity {
+              * this block takes the pattern input by the user and check it with the pattern intially set by the user.
+              */
+             if (checkPattern()) {
++                LockManager.INSTANCE.onUnlockSucceeded();
+                 mPatternError.setVisibility(View.INVISIBLE);
+                 finish();
+             } else {
+diff --git a/owncloudApp/src/main/res/values/strings.xml b/owncloudApp/src/main/res/values/strings.xml
+index 212c31af8fdc64b62f3c416316c59933f31a7826..2672228871fd7aaad5006fafcace1afd0b19bf46 100644
+--- a/owncloudApp/src/main/res/values/strings.xml
++++ b/owncloudApp/src/main/res/values/strings.xml
+@@ -43,6 +43,17 @@
+     <string name="prefs_passcode">Passcode lock</string>
+     <string name="prefs_biometric">Biometric lock</string>
+     <string name="prefs_biometric_summary">Enable passcode or pattern lock to enable this option</string>
++    <string name="prefs_lock_application">Lock application</string>
++    <string name="prefs_lock_application_immediately">Immediately</string>
++    <string name="prefs_lock_application_1_minute">After 1 minute</string>
++    <string name="prefs_lock_application_5_minutes">After 5 minutes</string>
++    <string name="prefs_lock_application_30_minutes">After 30 minutes</string>
++    <string-array name="prefs_lock_application_entries">
++        <item>@string/prefs_lock_application_immediately</item>
++        <item>@string/prefs_lock_application_1_minute</item>
++        <item>@string/prefs_lock_application_5_minutes</item>
++        <item>@string/prefs_lock_application_30_minutes</item>
++    </string-array>
+     <string name="prefs_touches_with_other_visible_windows">Touches with other visible windows</string>
+     <string name="prefs_touches_with_other_visible_windows_summary">Allow touches when the view is obscured by another visible window. Enable it to use light filtering apps.</string>
+     <string name="confirmation_touches_with_other_windows_title">Are you sure you want to enable this feature?</string>
+diff --git a/owncloudApp/src/main/res/values/strings__not_to_translate.xml b/owncloudApp/src/main/res/values/strings__not_to_translate.xml
+index 228f0168affb1aafaeb8e436a4372a59f73c9444..bc6050646116a1750ff6e5294648583861509bcf 100644
+--- a/owncloudApp/src/main/res/values/strings__not_to_translate.xml
++++ b/owncloudApp/src/main/res/values/strings__not_to_translate.xml
+@@ -18,4 +18,12 @@
+ -->
+ <resources>
+     <string name="empty" />
++
++    <!-- "Lock application" delay values, in seconds; same order as prefs_lock_application_entries -->
++    <string-array name="prefs_lock_application_values" translatable="false">
++        <item>0</item>
++        <item>60</item>
++        <item>300</item>
++        <item>1800</item>
++    </string-array>
+ </resources>
+diff --git a/owncloudApp/src/main/res/xml/settings_security.xml b/owncloudApp/src/main/res/xml/settings_security.xml
+index fe2c0de7e8b8834f800cccfcdd072279c34fdb79..984abdc4bcb247f0758d974a9bcf78ca70215488 100644
+--- a/owncloudApp/src/main/res/xml/settings_security.xml
++++ b/owncloudApp/src/main/res/xml/settings_security.xml
+@@ -30,6 +30,15 @@
+         app:iconSpaceReserved="false"
+         app:key="set_biometric"
+         app:title="@string/prefs_biometric" />
++    <ListPreference
++        app:defaultValue="0"
++        app:enabled="false"
++        app:entries="@array/prefs_lock_application_entries"
++        app:entryValues="@array/prefs_lock_application_values"
++        app:iconSpaceReserved="false"
++        app:key="lock_delay"
++        app:title="@string/prefs_lock_application"
++        app:useSimpleSummaryProvider="true" />
+     <CheckBoxPreference
+         app:iconSpaceReserved="false"
+         app:key="touches_with_other_visible_windows"

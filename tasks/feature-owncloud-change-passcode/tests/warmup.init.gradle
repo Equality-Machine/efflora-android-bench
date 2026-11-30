@@ -1,0 +1,9 @@
+allprojects {
+  tasks.withType(Test).configureEach {
+    maxHeapSize = '3g'
+    maxParallelForks = 1
+    ignoreFailures = true
+    testLogging { events 'passed', 'failed', 'skipped'; exceptionFormat 'full' }
+    systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+  }
+}

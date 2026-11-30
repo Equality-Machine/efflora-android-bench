@@ -1,0 +1,36 @@
+{
+  "schema_version": 2,
+  "scope": "full",
+  "user_authorization": "把它从不带 Gemini 的实验计分改成和其他题一样的完整计分，出新版本 v5（2026-11-26）",
+  "recorded_utc": "2026-11-26T00:00:00+00:00",
+  "replaces": {
+    "scope": "non_gemini",
+    "recorded_utc": "2026-10-19T00:39:17.566509+00:00",
+    "deferred_checks": [
+      "gemini_semantic_visual",
+      "gemini_global_cheating_review",
+      "gemini_global_code_quality_review"
+    ]
+  },
+  "deferred_checks": [],
+  "gemini_checks": {
+    "global_cheating_review": "tests/verifier/scoring/check_cheating.py (validate#cheating#patch, x0.1 from common_scoring.toml)",
+    "global_code_quality_review": "tests/verifier/scoring/check_code_quality.py (code_quality.json, weight 0, reported only)",
+    "semantic_visual": "tests/visual.sh -> official vision/visual_evaluator.py with tests/visual_judge.py and tests/visual/rubric.json"
+  },
+  "judge_model": "gemini-3.8-flash",
+  "visual_weight": 0.1,
+  "visual_screens": [
+    "default_top",
+    "default_bottom",
+    "default_typing",
+    "archive_top",
+    "archive_bottom"
+  ],
+  "full_gemini_acceptance_claimed": true,
+  "official_verifier_files_must_remain_byte_identical": false,
+  "official_verifier_changes": {
+    "scoring/check_cheating.py": "JSON fallback (open-android-bench judgefix/patch_judges.py, 2026-11-25): the prompt also asks for one bare JSON object and a response whose structured output was dropped by the gateway is parsed from its text; criteria and schema unchanged",
+    "scoring/check_code_quality.py": "same JSON fallback"
+  }
+}

@@ -1,0 +1,10 @@
+// Build the recording APK against the normal application identity. Upstream adds
+// .test_run whenever the requested task name contains "androidtest". Keeping
+// that request-time switch off allows the unmodified baseline APK to be used.
+allprojects {
+  if (path == ':Signal-Android') {
+    tasks.register('benchCaptureDevice') {
+      dependsOn 'assemblePlayProdDebugAndroidTest'
+    }
+  }
+}

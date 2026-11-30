@@ -1,0 +1,1334 @@
+diff --git a/app/src/main/java/org/wikipedia/feed/ForYouCard.kt b/app/src/main/java/org/wikipedia/feed/ForYouCard.kt
+index e02a5ae2b65fae86aef9549ff2358c9503d51aba..c44291a85150a1dcc5ffda28998744dd7812c46f 100644
+--- a/app/src/main/java/org/wikipedia/feed/ForYouCard.kt
++++ b/app/src/main/java/org/wikipedia/feed/ForYouCard.kt
+@@ -467,6 +467,86 @@ fun ForYouCardDropdownMenu(
+     }
+ }
+ 
++/**
++ * A "More options" button for module content that is not an article (prompts, "See all" and game cards),
++ * with "Hide this card" (when there is a card to hide) and "Hide module".
++ */
++@Composable
++fun ForYouModuleOverflowButton(
++    wikiSite: WikiSite,
++    tint: Color,
++    modifier: Modifier = Modifier,
++    onHideCardClick: (() -> Unit)? = null,
++    onHideModuleClick: () -> Unit = {}
++) {
++    val context = LocalContext.current
++    var overflowMenuExpanded by remember { mutableStateOf(false) }
++    Box(modifier = modifier) {
++        IconButton(
++            modifier = Modifier.size(48.dp),
++            onClick = { overflowMenuExpanded = true }
++        ) {
++            Icon(
++                painter = painterResource(R.drawable.ic_more_vert_white_24dp),
++                contentDescription = context.getString(wikiSite.languageCode, R.string.menu_feed_overflow_label),
++                tint = tint,
++                modifier = Modifier.size(24.dp)
++            )
++        }
++        DropdownMenu(
++            offset = DpOffset(x = (-16).dp, y = 0.dp),
++            expanded = overflowMenuExpanded,
++            onDismissRequest = { overflowMenuExpanded = false },
++            containerColor = WikipediaTheme.colors.paperColor
++        ) {
++            if (onHideCardClick != null) {
++                DropdownMenuItem(
++                    leadingIcon = {
++                        Icon(
++                            painter = painterResource(R.drawable.ic_no_sim_24dp),
++                            contentDescription = null,
++                            tint = WikipediaTheme.colors.secondaryColor,
++                            modifier = Modifier.size(24.dp)
++                        )
++                    },
++                    text = {
++                        Text(
++                            text = context.getString(wikiSite.languageCode, R.string.menu_feed_card_dismiss),
++                            style = MaterialTheme.typography.bodyLarge,
++                            color = WikipediaTheme.colors.primaryColor
++                        )
++                    },
++                    onClick = {
++                        onHideCardClick()
++                        overflowMenuExpanded = false
++                    }
++                )
++            }
++            DropdownMenuItem(
++                leadingIcon = {
++                    Icon(
++                        painter = painterResource(R.drawable.ic_visibility_off_24dp),
++                        contentDescription = null,
++                        tint = WikipediaTheme.colors.secondaryColor,
++                        modifier = Modifier.size(24.dp)
++                    )
++                },
++                text = {
++                    Text(
++                        text = context.getString(wikiSite.languageCode, R.string.explore_feed_header_overflow_hide_module_label),
++                        style = MaterialTheme.typography.bodyLarge,
++                        color = WikipediaTheme.colors.primaryColor
++                    )
++                },
++                onClick = {
++                    onHideModuleClick()
++                    overflowMenuExpanded = false
++                }
++            )
++        }
++    }
++}
++
+ @Preview
+ @Composable
+ fun ForYouModulePreviewWithImage() {
+diff --git a/app/src/main/java/org/wikipedia/feed/ForYouContentTab.kt b/app/src/main/java/org/wikipedia/feed/ForYouContentTab.kt
+index 78db6b67b0167e66c22eb879d9dfd8e6cc3f44db..4920b4757c4aaea5066ba22f6cff8a650d827c68 100644
+--- a/app/src/main/java/org/wikipedia/feed/ForYouContentTab.kt
++++ b/app/src/main/java/org/wikipedia/feed/ForYouContentTab.kt
+@@ -59,14 +59,19 @@ import org.wikipedia.dataclient.WikiSite
+ import org.wikipedia.extensions.getString
+ import org.wikipedia.feed.becauseyouread.BecauseYouReadModule
+ import org.wikipedia.feed.continuereading.ContinueReadingModule
++import org.wikipedia.feed.discover.DiscoverArticlesModule
++import org.wikipedia.feed.discover.DiscoverEnablePromptModule
+ import org.wikipedia.feed.interests.BasedOnInterestModule
+ import org.wikipedia.feed.model.Card
+ import org.wikipedia.feed.model.EmptyForYouCard
+ import org.wikipedia.feed.model.ForYouCard
+ import org.wikipedia.feed.model.PlacesOfInterestLocationPromptCard
++import org.wikipedia.feed.model.WikiGameCard
+ import org.wikipedia.feed.places.PlacesOfInterestArticlesModule
+ import org.wikipedia.feed.places.PlacesOfInterestLocationPromptModule
+ import org.wikipedia.feed.random.RandomModule
++import org.wikipedia.feed.wikigames.GamesModule
++import org.wikipedia.feed.wikigames.OnThisDayGameAction
+ import org.wikipedia.history.HistoryEntry
+ import org.wikipedia.theme.Theme
+ import org.wikipedia.util.L10nUtil
+@@ -87,7 +92,11 @@ fun ForYouContentTab(
+     onManageModulesClick: () -> Unit,
+     onSelectTab: (HomeTab, Card?) -> Unit = { _, _ -> },
+     onShuffleClick: () -> Unit = {},
+-    onPlacesCtaClick: () -> Unit = {}
++    onPlacesCtaClick: () -> Unit = {},
++    onDiscoverSeeAllClick: () -> Unit = {},
++    onDiscoverGetStartedClick: () -> Unit = {},
++    onGameClick: (card: WikiGameCard, action: OnThisDayGameAction) -> Unit = { _, _ -> },
++    onGamesHubClick: () -> Unit = {}
+ ) {
+     when {
+         state.isInitialLoading -> {
+@@ -188,7 +197,11 @@ fun ForYouContentTab(
+                                 onCardImpression = onCardImpression,
+                                 onCustomizeInterestsClick = onCustomizeInterestsClick,
+                                 onShuffleClick = onShuffleClick,
+-                                onPlacesCtaClick = onPlacesCtaClick
++                                onPlacesCtaClick = onPlacesCtaClick,
++                                onDiscoverSeeAllClick = onDiscoverSeeAllClick,
++                                onDiscoverGetStartedClick = onDiscoverGetStartedClick,
++                                onGameClick = onGameClick,
++                                onGamesHubClick = onGamesHubClick
+                             )
+                         }
+ 
+@@ -246,7 +259,11 @@ fun ForYouContentTab(
+                                 onCardImpression = { _, _ -> },
+                                 onCustomizeInterestsClick = onCustomizeInterestsClick,
+                                 onShuffleClick = onShuffleClick,
+-                                onPlacesCtaClick = onPlacesCtaClick
++                                onPlacesCtaClick = onPlacesCtaClick,
++                                onDiscoverSeeAllClick = onDiscoverSeeAllClick,
++                                onDiscoverGetStartedClick = onDiscoverGetStartedClick,
++                                onGameClick = onGameClick,
++                                onGamesHubClick = onGamesHubClick
+                             )
+                         }
+                     }
+@@ -270,7 +287,11 @@ private fun LazyListScope.forYouModuleItem(
+     onCardImpression: (card: Card, index: Int) -> Unit,
+     onCustomizeInterestsClick: (card: Card) -> Unit,
+     onShuffleClick: () -> Unit,
+-    onPlacesCtaClick: () -> Unit
++    onPlacesCtaClick: () -> Unit,
++    onDiscoverSeeAllClick: () -> Unit,
++    onDiscoverGetStartedClick: () -> Unit,
++    onGameClick: (card: WikiGameCard, action: OnThisDayGameAction) -> Unit,
++    onGamesHubClick: () -> Unit
+ ) {
+     val key = "${module.javaClass.simpleName}-${module.age}-$index"
+     when (module) {
+@@ -393,6 +414,60 @@ private fun LazyListScope.forYouModuleItem(
+                 )
+             }
+         }
++        is ForYouModule.Discover -> {
++            item(key = key) {
++                if (!module.isEnabled) {
++                    DiscoverEnablePromptModule(
++                        modifier = Modifier
++                            .fillMaxWidth()
++                            .height(viewPortHeight)
++                            .background(colorResource(R.color.purple800))
++                            .padding(horizontal = 16.dp)
++                            .padding(top = (topInset * 2 + 64).dp)
++                            .navigationBarsPadding(),
++                        wikiSite = wikiSite,
++                        onGetStartedClick = onDiscoverGetStartedClick,
++                        onHideModuleClick = { onHideModuleClick(module.moduleKey()) }
++                    )
++                } else {
++                    DiscoverArticlesModule(
++                        modifier = Modifier
++                            .fillMaxWidth()
++                            .height(viewPortHeight),
++                        wikiSite = wikiSite,
++                        module = module,
++                        onPageClick = onPageClick,
++                        onPageShareClick = onPageShareClick,
++                        onPageBookmarkClick = onPageBookmarkClick,
++                        onHideCardClick = onHideCardClick,
++                        onHideModuleClick = { onHideModuleClick(module.moduleKey()) },
++                        onCardInView = { onCardImpression(it, index) },
++                        onCustomizeInterestsClick = onCustomizeInterestsClick,
++                        onSeeAllClick = onDiscoverSeeAllClick
++                    )
++                }
++            }
++        }
++        is ForYouModule.Games -> {
++            item(key = key) {
++                GamesModule(
++                    modifier = Modifier
++                        .fillMaxWidth()
++                        .height(viewPortHeight)
++                        .background(WikipediaTheme.colors.paperColor)
++                        .padding(horizontal = 16.dp)
++                        .padding(top = (topInset * 2 + 64).dp)
++                        .navigationBarsPadding(),
++                    wikiSite = wikiSite,
++                    module = module,
++                    onGameClick = onGameClick,
++                    onGamesHubClick = onGamesHubClick,
++                    onHideCardClick = onHideCardClick,
++                    onHideModuleClick = { onHideModuleClick(module.moduleKey()) },
++                    onCardInView = { onCardImpression(it, index) }
++                )
++            }
++        }
+     }
+ }
+ 
+diff --git a/app/src/main/java/org/wikipedia/feed/HomeFragment.kt b/app/src/main/java/org/wikipedia/feed/HomeFragment.kt
+index 1850f7f8d9e34b41832668fb15401c4ed2e94231..5dfee5d9f219a9c4d37c034771804429bd675bd6 100644
+--- a/app/src/main/java/org/wikipedia/feed/HomeFragment.kt
++++ b/app/src/main/java/org/wikipedia/feed/HomeFragment.kt
+@@ -26,12 +26,14 @@ import org.wikipedia.analytics.testkitchen.TestKitchenAdapter
+ import org.wikipedia.compose.components.WikipediaAlertDialog
+ import org.wikipedia.compose.components.menu.PageOverflowMenuViewModel
+ import org.wikipedia.compose.theme.BaseTheme
++import org.wikipedia.dataclient.WikiSite
+ import org.wikipedia.feed.didyouknow.DidYouKnowActivity
+ import org.wikipedia.feed.didyouknow.DidYouKnowCard
+ import org.wikipedia.feed.model.Card
+ import org.wikipedia.feed.model.EmptyCommunityCard
+ import org.wikipedia.feed.model.EmptyForYouCard
+ import org.wikipedia.feed.model.PlacesOfInterestLocationPromptCard
++import org.wikipedia.feed.model.SeeAllRecommendationCard
+ import org.wikipedia.feed.onboarding.ExploreFeedUpdatePromptActivity
+ import org.wikipedia.feed.onthisday.OnThisDayActivity
+ import org.wikipedia.feed.onthisday.OnThisDayCard
+@@ -40,6 +42,11 @@ import org.wikipedia.feed.personalization.PersonalizationActivity.Companion.RESU
+ import org.wikipedia.feed.personalization.homepreference.HomePreferenceType
+ import org.wikipedia.feed.topread.TopReadArticlesActivity
+ import org.wikipedia.feed.topread.TopReadCard
++import org.wikipedia.feed.wikigames.OnThisDayCardGameState
++import org.wikipedia.feed.wikigames.OnThisDayGameAction
++import org.wikipedia.games.GamesHubActivity
++import org.wikipedia.games.db.DailyGameHistory
++import org.wikipedia.games.onthisday.OnThisDayGameActivity
+ import org.wikipedia.main.MainActivity
+ import org.wikipedia.main.MainFragment
+ import org.wikipedia.navtab.NavTab
+@@ -47,13 +54,18 @@ import org.wikipedia.notifications.NotificationActivity
+ import org.wikipedia.page.tabs.TabActivity
+ import org.wikipedia.places.PlacesActivity
+ import org.wikipedia.random.RandomActivity
++import org.wikipedia.readinglist.ReadingListActivity
++import org.wikipedia.readinglist.ReadingListMode
++import org.wikipedia.readinglist.recommended.RecommendedReadingListOnboardingActivity
+ import org.wikipedia.settings.Prefs
++import org.wikipedia.settings.homefeed.ForYouModuleType
+ import org.wikipedia.settings.homefeed.HomeFeedSettingsActivity
+ import org.wikipedia.settings.homefeed.HomeFeedSettingsStartDestination
+ import org.wikipedia.settings.languages.WikipediaLanguagesActivity
+ import org.wikipedia.theme.Theme
+ import org.wikipedia.util.FeedbackUtil
+ import org.wikipedia.util.ShareUtil
++import java.time.LocalDate
+ 
+ class HomeFragment : Fragment() {
+     private val viewModel: HomeViewModel by viewModels()
+@@ -281,6 +293,31 @@ class HomeFragment : Fragment() {
+                         onPlacesCtaClick = {
+                             instrument.submitInteraction("click", actionSource = PlacesOfInterestLocationPromptCard::class.java.simpleName, elementId = "go_to_places")
+                             requireActivity().startActivity(PlacesActivity.newIntent(requireContext()))
++                        },
++                        onDiscoverSeeAllClick = {
++                            instrument.submitInteraction("click", actionSource = SeeAllRecommendationCard::class.java.simpleName, elementId = "discover_see_all")
++                            requireActivity().startActivity(ReadingListActivity.newIntent(requireActivity(), ReadingListMode.RECOMMENDED, InvokeSource.FEED))
++                        },
++                        onDiscoverGetStartedClick = {
++                            instrument.submitInteraction("click", actionSource = ForYouModuleType.DISCOVER.name, elementId = "discover_get_started")
++                            requireActivity().startActivity(RecommendedReadingListOnboardingActivity.newIntent(requireActivity()))
++                        },
++                        onGameClick = { card, action ->
++                            instrument.submitInteraction("click", actionSource = card.javaClass.simpleName, elementId = "game_play")
++                            // Always open today's game (by its date), so that an unfinished archive game is never resumed instead.
++                            val date = runCatching { LocalDate.parse(card.date) }.getOrElse { LocalDate.now() }
++                            requireActivity().startActivity(OnThisDayGameActivity.newIntent(
++                                context = requireActivity(),
++                                invokeSource = InvokeSource.FEED,
++                                wikiSite = WikiSite.forLanguageCode(card.langCode),
++                                date = date,
++                                gameStatus = if (action == OnThisDayGameAction.ReviewResults || card.state is OnThisDayCardGameState.Completed)
++                                    DailyGameHistory.GAME_COMPLETED else DailyGameHistory.GAME_IN_PROGRESS
++                            ))
++                        },
++                        onGamesHubClick = {
++                            instrument.submitInteraction("click", actionSource = ForYouModuleType.GAMES.name, elementId = "games_hub")
++                            requireActivity().startActivity(GamesHubActivity.newIntent(requireActivity()))
+                         }
+                     )
+ 
+diff --git a/app/src/main/java/org/wikipedia/feed/HomeScreen.kt b/app/src/main/java/org/wikipedia/feed/HomeScreen.kt
+index ea13f2df22b63274dba72fcf2117ba3c18897745..240bcc3c14f96c1ccb24b8ba80a4b8a3ce3d8992 100644
+--- a/app/src/main/java/org/wikipedia/feed/HomeScreen.kt
++++ b/app/src/main/java/org/wikipedia/feed/HomeScreen.kt
+@@ -60,8 +60,10 @@ import org.wikipedia.extensions.getString
+ import org.wikipedia.feed.image.FeaturedImageCard
+ import org.wikipedia.feed.model.Card
+ import org.wikipedia.feed.model.ForYouCard
++import org.wikipedia.feed.model.WikiGameCard
+ import org.wikipedia.feed.news.NewsCard
+ import org.wikipedia.feed.news.NewsItem
++import org.wikipedia.feed.wikigames.OnThisDayGameAction
+ import org.wikipedia.history.HistoryEntry
+ import org.wikipedia.language.AppLanguageState
+ import org.wikipedia.main.MainActivity
+@@ -105,7 +107,11 @@ fun HomeScreen(
+     onNotificationClick: () -> Unit = {},
+     onManageModulesClick: () -> Unit = {},
+     onShuffleClick: () -> Unit = {},
+-    onPlacesCtaClick: () -> Unit = {}
++    onPlacesCtaClick: () -> Unit = {},
++    onDiscoverSeeAllClick: () -> Unit = {},
++    onDiscoverGetStartedClick: () -> Unit = {},
++    onGameClick: (card: WikiGameCard, action: OnThisDayGameAction) -> Unit = { _, _ -> },
++    onGamesHubClick: () -> Unit = {}
+ ) {
+     val context = LocalContext.current
+     val topInset = if (context is MainActivity) {
+@@ -203,7 +209,11 @@ fun HomeScreen(
+                         onManageModulesClick = onManageModulesClick,
+                         onSelectTab = onSelectTab,
+                         onShuffleClick = onShuffleClick,
+-                        onPlacesCtaClick = onPlacesCtaClick
++                        onPlacesCtaClick = onPlacesCtaClick,
++                        onDiscoverSeeAllClick = onDiscoverSeeAllClick,
++                        onDiscoverGetStartedClick = onDiscoverGetStartedClick,
++                        onGameClick = onGameClick,
++                        onGamesHubClick = onGamesHubClick
+                     )
+ 
+                     // Floating toolbar with gradient scrim, wordmark, and tab selector.
+diff --git a/app/src/main/java/org/wikipedia/feed/HomeViewModel.kt b/app/src/main/java/org/wikipedia/feed/HomeViewModel.kt
+index c0552c3baa56243d2df2726d80244b1232371adb..d4959b1f3439b78531fef1596007a3af041bc51d 100644
+--- a/app/src/main/java/org/wikipedia/feed/HomeViewModel.kt
++++ b/app/src/main/java/org/wikipedia/feed/HomeViewModel.kt
+@@ -7,9 +7,11 @@ import androidx.compose.ui.util.fastJoinToString
+ import androidx.core.content.ContextCompat
+ import androidx.lifecycle.ViewModel
+ import androidx.lifecycle.viewModelScope
++import kotlinx.coroutines.CancellationException
+ import kotlinx.coroutines.CoroutineExceptionHandler
+ import kotlinx.coroutines.Dispatchers
+ import kotlinx.coroutines.ExperimentalCoroutinesApi
++import kotlinx.coroutines.flow.Flow
+ import kotlinx.coroutines.flow.MutableStateFlow
+ import kotlinx.coroutines.flow.SharingStarted
+ import kotlinx.coroutines.flow.StateFlow
+@@ -17,7 +19,10 @@ import kotlinx.coroutines.flow.asStateFlow
+ import kotlinx.coroutines.flow.catch
+ import kotlinx.coroutines.flow.combine
+ import kotlinx.coroutines.flow.distinctUntilChanged
++import kotlinx.coroutines.flow.filterIsInstance
+ import kotlinx.coroutines.flow.first
++import kotlinx.coroutines.flow.map
++import kotlinx.coroutines.flow.onStart
+ import kotlinx.coroutines.flow.stateIn
+ import kotlinx.coroutines.flow.transformLatest
+ import kotlinx.coroutines.flow.update
+@@ -29,10 +34,12 @@ import org.wikipedia.R
+ import org.wikipedia.WikipediaApp
+ import org.wikipedia.auth.AccountUtil
+ import org.wikipedia.compose.components.NotificationBellState
++import org.wikipedia.concurrency.FlowEventBus
+ import org.wikipedia.database.AppDatabase
+ import org.wikipedia.dataclient.ServiceFactory
+ import org.wikipedia.dataclient.WikiSite
+ import org.wikipedia.dataclient.page.PageSummary
++import org.wikipedia.events.NewRecommendedReadingListEvent
+ import org.wikipedia.feed.dayheader.DayHeaderCard
+ import org.wikipedia.feed.didyouknow.DidYouKnowCard
+ import org.wikipedia.feed.featured.FeaturedArticleCard
+@@ -41,18 +48,26 @@ import org.wikipedia.feed.model.BasedOnInterestCard
+ import org.wikipedia.feed.model.BecauseYouReadCard
+ import org.wikipedia.feed.model.Card
+ import org.wikipedia.feed.model.ContinueReadingCard
++import org.wikipedia.feed.model.DiscoverCard
+ import org.wikipedia.feed.model.ForYouCard
+ import org.wikipedia.feed.model.PlacesOfInterestCard
+ import org.wikipedia.feed.model.RandomCard
++import org.wikipedia.feed.model.SeeAllRecommendationCard
++import org.wikipedia.feed.model.WikiGameCard
+ import org.wikipedia.feed.news.NewsCard
+ import org.wikipedia.feed.onthisday.OnThisDayCard
+ import org.wikipedia.feed.personalization.homepreference.HomePreferenceType
+ import org.wikipedia.feed.topread.TopReadCard
++import org.wikipedia.feed.wikigames.OnThisDayCardGameState
++import org.wikipedia.games.WikiGames
++import org.wikipedia.games.onthisday.OnThisDayGameProvider
+ import org.wikipedia.history.HistoryEntry
+ import org.wikipedia.json.JsonUtil
+ import org.wikipedia.json.LocalDateTimeSerializer
+ import org.wikipedia.page.PageTitle
+ import org.wikipedia.readinglist.database.ReadingListPage
++import org.wikipedia.readinglist.recommended.RecommendedReadingListHelper
++import org.wikipedia.readinglist.recommended.RecommendedReadingListUpdateFrequency
+ import org.wikipedia.settings.Prefs
+ import org.wikipedia.settings.SettingsRepository
+ import org.wikipedia.settings.homefeed.CommunityModuleType
+@@ -70,6 +85,8 @@ enum class HomeTab { COMMUNITY, FOR_YOU }
+ private const val MAX_STOP_TIMEOUT_MILLIS = 5000L
+ private const val PLACES_ARTICLES_REQUEST_LIMIT = 10
+ private const val PLACES_SEARCH_RADIUS_METERS = 10000
++private const val DISCOVER_MAX_ARTICLE_CARDS = 4
++private const val DAILY_GAME_HISTORY_TABLE = "DailyGameHistory"
+ 
+ @Serializable
+ sealed class ForYouModule {
+@@ -131,6 +148,35 @@ sealed class ForYouModule {
+         override fun withCards(cards: List<ForYouCard>): ForYouModule = copy(cards = cards)
+         override fun moduleKey(): String = ForYouModuleType.RANDOM.name
+     }
++
++    /**
++     * Articles from the Discover (recommended reading list). When Discover is turned off, this module has no cards
++     * and shows a prompt to turn it on instead.
++     */
++    @Serializable
++    data class Discover(
++        override val age: Int,
++        override val index: Int,
++        override val cards: List<ForYouCard>,
++        val isEnabled: Boolean,
++        val updateFrequency: RecommendedReadingListUpdateFrequency
++    ) : ForYouModule() {
++        override fun withCards(cards: List<ForYouCard>): ForYouModule = copy(cards = cards)
++        override fun moduleKey(): String = ForYouModuleType.DISCOVER.name
++    }
++
++    /**
++     * Today's game card, together with an entry point to the Games hub.
++     */
++    @Serializable
++    data class Games(
++        override val age: Int,
++        override val index: Int,
++        override val cards: List<ForYouCard>
++    ) : ForYouModule() {
++        override fun withCards(cards: List<ForYouCard>): ForYouModule = copy(cards = cards)
++        override fun moduleKey(): String = ForYouModuleType.GAMES.name
++    }
+ }
+ 
+ @Serializable
+@@ -221,14 +267,93 @@ class HomeViewModel : ViewModel() {
+             null
+         )
+ 
++    /**
++     * Tells whether the Discover list is up to date with the current Discover settings. Whenever the settings change
++     * (wherever they are changed), the list is generated by the same logic as the rest of the app (which does not ask
++     * the server when the current list already has enough articles), and only then is the module rebuilt.
++     * Newly generated lists only rebuild the module from the database and never generate again, so a rebuild
++     * never sets off a chain of generations.
++     */
++    @OptIn(ExperimentalCoroutinesApi::class)
++    private val discoverListReady: Flow<Boolean> = Prefs.recommendedReadingListSettingsFlow
++        .transformLatest {
++            emit(false)
++            try {
++                RecommendedReadingListHelper.generateRecommendedReadingList(shouldExpireOldPages = Prefs.resetRecommendedReadingList)
++            } catch (e: Exception) {
++                if (e is CancellationException) throw e
++                L.e(e)
++            }
++            emit(true)
++        }
++
++    private val newRecommendedListEvents: Flow<Unit> = FlowEventBus.events
++        .filterIsInstance<NewRecommendedReadingListEvent>()
++        .map { }
++        .onStart { emit(Unit) }
++
++    @OptIn(ExperimentalCoroutinesApi::class)
++    private val discoverModule: StateFlow<ForYouModule.Discover?> =
++        combine(discoverListReady, _wikiSite, newRecommendedListEvents) { isReady, _, _ -> isReady }
++        .transformLatest { isReady ->
++            if (isReady) {
++                emit(
++                    try {
++                        buildDiscoverModule()
++                    } catch (e: Exception) {
++                        if (e is CancellationException) throw e
++                        L.e(e)
++                        null
++                    }
++                )
++            }
++        }
++        .stateIn(
++            viewModelScope,
++            SharingStarted.WhileSubscribed(MAX_STOP_TIMEOUT_MILLIS),
++            null
++        )
++
++    /**
++     * Today's game for the feed language (or the first app language that supports games), rebuilt whenever the
++     * feed language or the game history changes.
++     */
++    @OptIn(ExperimentalCoroutinesApi::class)
++    private val gamesModule: StateFlow<ForYouModule.Games?> =
++        combine(_wikiSite, AppDatabase.instance.invalidationTracker.createFlow(DAILY_GAME_HISTORY_TABLE)) { site, _ -> site }
++        .transformLatest { site ->
++            emit(
++                try {
++                    buildGamesModule(site)
++                } catch (e: Exception) {
++                    if (e is CancellationException) throw e
++                    L.e(e)
++                    null
++                }
++            )
++        }
++        .stateIn(
++            viewModelScope,
++            SharingStarted.WhileSubscribed(MAX_STOP_TIMEOUT_MILLIS),
++            null
++        )
++
++    private var cachedGamePreview: OnThisDayCardGameState.Preview? = null
++    private var cachedGamePreviewDate: LocalDate? = null
++
++    // Modules that are built on their own, outside of the cached batch of "For you" modules.
++    private val separateModules: Flow<List<ForYouModule>> = combine(placesModule, discoverModule, gamesModule) { places, discover, games ->
++        listOfNotNull(places, discover, games)
++    }
++
+     private val _forYouState = MutableStateFlow(ForYouContentState())
+     val forYouState = combine(
+         _forYouState,
+         SettingsRepository.hiddenModules,
+         SettingsRepository.hiddenCards,
+-        placesModule
+-    ) { state, hiddenModules, hiddenCards, placesModule ->
+-        val visibleItems = (state.modules + listOfNotNull(placesModule))
++        separateModules
++    ) { state, hiddenModules, hiddenCards, separateModules ->
++        val visibleItems = (state.modules + separateModules)
+             .sortedBy { ForYouModuleType.valueOf(it.moduleKey()).ordinal }
+             .filterNot { hiddenModules.contains(it.moduleKey()) }
+             .mapNotNull { module ->
+@@ -678,6 +803,84 @@ class HomeViewModel : ViewModel() {
+             }
+     }
+ 
++    private suspend fun buildDiscoverModule(): ForYouModule.Discover? {
++        val updateFrequency = Prefs.recommendedReadingListUpdateFrequency
++        if (!Prefs.isRecommendedReadingListEnabled) {
++            return ForYouModule.Discover(age = 0, index = 0, cards = emptyList(), isEnabled = false, updateFrequency = updateFrequency)
++        }
++        if (!RecommendedReadingListHelper.readyToGenerateList()) {
++            return null
++        }
++        // The same "new" recommended articles that the Discover reading list shows.
++        val pages = AppDatabase.instance.recommendedPageDao().getNewRecommendedPages()
++            .take(Prefs.recommendedReadingListArticlesNumber)
++        if (pages.isEmpty()) {
++            return null
++        }
++        val titles = pages.take(DISCOVER_MAX_ARTICLE_CARDS).map {
++            PageTitle(it.apiTitle, it.wiki, it.thumbUrl, it.description, it.displayTitle)
++        }
++        fetchDiscoverSummaries(titles)
++        val cards = titles.map { DiscoverCard(it) } +
++                if (pages.size > DISCOVER_MAX_ARTICLE_CARDS) listOf(SeeAllRecommendationCard()) else emptyList()
++        return ForYouModule.Discover(age = 0, index = 0, cards = cards, isEnabled = true, updateFrequency = updateFrequency)
++    }
++
++    /**
++     * Fetches the summaries of the given titles, each from the wiki that the article belongs to.
++     */
++    private suspend fun fetchDiscoverSummaries(titles: List<PageTitle>) {
++        titles.groupBy { it.wikiSite.languageCode }.values.forEach { group ->
++            val wiki = group.first().wikiSite
++            try {
++                ServiceFactory.get(wiki).getInfoWithExtractsByPageTitles(group.joinToString("|") { it.prefixedText })
++                    .query?.pages?.forEach { page ->
++                        val pageTitles = listOfNotNull(page.title, page.redirectFrom, page.convertedFrom).map { StringUtil.addUnderscores(it) }
++                        group.filter { pageTitles.contains(it.prefixedText) }.forEach {
++                            it.extract = page.extract
++                            if (!page.description.isNullOrEmpty()) {
++                                it.description = page.description
++                            }
++                            if (!page.thumbUrl().isNullOrEmpty()) {
++                                it.thumbUrl = page.thumbUrl()
++                            }
++                        }
++                    }
++            } catch (e: Exception) {
++                if (e is CancellationException) throw e
++                L.e(e)
++            }
++        }
++    }
++
++    private suspend fun buildGamesModule(site: WikiSite): ForYouModule.Games? {
++        val game = WikiGames.WHICH_CAME_FIRST
++        val appLanguageCodes = WikipediaApp.instance.languageState.appLanguageCodes
++        if (!game.isLangSupported(*appLanguageCodes.toTypedArray())) {
++            return null
++        }
++        val langCode = site.languageCode.takeIf { game.isLangSupported(it) }
++            ?: appLanguageCodes.first { game.isLangSupported(it) }
++        val gameWikiSite = WikiSite.forLanguageCode(langCode)
++        val date = LocalDate.now()
++        var state = OnThisDayGameProvider.getGameState(gameWikiSite, date, skipLoadingEvents = true)
++        if (state is OnThisDayCardGameState.Preview) {
++            // Not started yet: load the events of today's game (only once per language and day).
++            val cached = cachedGamePreview
++            state = if (cached != null && cached.langCode == langCode && cachedGamePreviewDate == date) {
++                cached
++            } else {
++                OnThisDayGameProvider.getGameState(gameWikiSite, date).also {
++                    if (it is OnThisDayCardGameState.Preview) {
++                        cachedGamePreview = it
++                        cachedGamePreviewDate = date
++                    }
++                }
++            }
++        }
++        return ForYouModule.Games(age = 0, index = 0, cards = listOf(WikiGameCard(langCode, date.toString(), state)))
++    }
++
+     private fun hasLocationPermission(): Boolean {
+         val context = WikipediaApp.instance
+         return ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+diff --git a/app/src/main/java/org/wikipedia/feed/discover/DiscoverModule.kt b/app/src/main/java/org/wikipedia/feed/discover/DiscoverModule.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..5aab5a2d7f73ebb4e716f6b6a925e027bbb8075c
+--- /dev/null
++++ b/app/src/main/java/org/wikipedia/feed/discover/DiscoverModule.kt
+@@ -0,0 +1,281 @@
++package org.wikipedia.feed.discover
++
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Arrangement
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.material3.Button
++import androidx.compose.material3.ButtonDefaults
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.colorResource
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.text.font.FontFamily
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.tooling.preview.Preview
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import org.wikipedia.R
++import org.wikipedia.compose.theme.BaseTheme
++import org.wikipedia.compose.theme.WikipediaTheme
++import org.wikipedia.dataclient.WikiSite
++import org.wikipedia.extensions.getString
++import org.wikipedia.feed.ForYouCardContent
++import org.wikipedia.feed.ForYouModule
++import org.wikipedia.feed.ForYouModuleOverflowButton
++import org.wikipedia.feed.ForYouModulePager
++import org.wikipedia.feed.model.Card
++import org.wikipedia.feed.model.DiscoverCard
++import org.wikipedia.feed.model.ForYouCard
++import org.wikipedia.feed.model.SeeAllRecommendationCard
++import org.wikipedia.history.HistoryEntry
++import org.wikipedia.page.PageTitle
++import org.wikipedia.readinglist.recommended.RecommendedReadingListUpdateFrequency
++import org.wikipedia.theme.Theme
++
++@Composable
++fun DiscoverArticlesModule(
++    modifier: Modifier = Modifier,
++    wikiSite: WikiSite,
++    module: ForYouModule.Discover,
++    onPageClick: (card: Card, historyEntry: HistoryEntry) -> Unit = { _, _ -> },
++    onPageBookmarkClick: (card: Card, historyEntry: HistoryEntry) -> Unit = { _, _ -> },
++    onPageShareClick: (card: Card, historyEntry: HistoryEntry) -> Unit = { _, _ -> },
++    onHideCardClick: (module: ForYouModule, card: ForYouCard) -> Unit = { _, _ -> },
++    onHideModuleClick: () -> Unit = {},
++    onCardInView: (card: Card) -> Unit = {},
++    onCustomizeInterestsClick: (card: Card) -> Unit = {},
++    onSeeAllClick: () -> Unit = {}
++) {
++    val context = LocalContext.current
++    val updatesText = context.getString(wikiSite.languageCode, R.string.recommended_reading_list_settings_updates_frequency,
++        context.getString(wikiSite.languageCode, module.updateFrequency.displayStringRes))
++    ForYouModulePager(
++        modifier = modifier,
++        module = module,
++        onCardInView = onCardInView
++    ) { pageIndex ->
++        when (val card = module.cards[pageIndex]) {
++            is DiscoverCard -> {
++                val historyEntry = HistoryEntry(card.title, HistoryEntry.SOURCE_RECOMMENDED_READING_LIST)
++                ForYouCardContent(
++                    wikiSite = wikiSite,
++                    title = card.title,
++                    backgroundColorIndex = pageIndex,
++                    module = module,
++                    card = card,
++                    footerIcon = painterResource(R.drawable.ic_wikipedia_w),
++                    footerText = context.getString(wikiSite.languageCode, R.string.home_feed_discover_card_footer, updatesText),
++                    onPageClick = { onPageClick(card, historyEntry) },
++                    onShareClick = { onPageShareClick(card, historyEntry) },
++                    onSaveClick = { onPageBookmarkClick(card, historyEntry) },
++                    onHideCardClick = onHideCardClick,
++                    onHideModuleClick = onHideModuleClick,
++                    onCustomizeInterestsClick = { onCustomizeInterestsClick(card) }
++                )
++            }
++            is SeeAllRecommendationCard -> {
++                DiscoverSeeAllPage(
++                    modifier = Modifier.fillMaxSize(),
++                    wikiSite = wikiSite,
++                    updatesText = updatesText,
++                    showSpaceForPagerDots = module.cards.size > 1,
++                    onSeeAllClick = onSeeAllClick,
++                    onHideCardClick = { onHideCardClick(module, card) },
++                    onHideModuleClick = onHideModuleClick
++                )
++            }
++            else -> {}
++        }
++    }
++}
++
++@Composable
++private fun DiscoverSeeAllPage(
++    modifier: Modifier = Modifier,
++    wikiSite: WikiSite,
++    updatesText: String,
++    showSpaceForPagerDots: Boolean,
++    onSeeAllClick: () -> Unit,
++    onHideCardClick: () -> Unit,
++    onHideModuleClick: () -> Unit
++) {
++    val context = LocalContext.current
++    Box(
++        modifier = modifier.background(colorResource(R.color.purple800))
++    ) {
++        Column(
++            modifier = Modifier
++                .align(Alignment.BottomStart)
++                .fillMaxWidth()
++                .padding(start = 16.dp, end = 16.dp, bottom = if (showSpaceForPagerDots) 40.dp else 16.dp)
++        ) {
++            Row(
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Text(
++                    modifier = Modifier.weight(1f),
++                    text = context.getString(wikiSite.languageCode, R.string.home_feed_settings_discover_title),
++                    style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif),
++                    color = Color.White
++                )
++                ForYouModuleOverflowButton(
++                    wikiSite = wikiSite,
++                    tint = Color.White,
++                    onHideCardClick = onHideCardClick,
++                    onHideModuleClick = onHideModuleClick
++                )
++            }
++            Spacer(modifier = Modifier.height(8.dp))
++            Text(
++                text = context.getString(wikiSite.languageCode, R.string.home_feed_discover_see_all_description),
++                style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.25.sp),
++                color = Color.White
++            )
++            Spacer(modifier = Modifier.height(8.dp))
++            Row(
++                verticalAlignment = Alignment.CenterVertically
++            ) {
++                Icon(
++                    painter = painterResource(R.drawable.ic_wikipedia_w),
++                    contentDescription = null,
++                    tint = Color.White,
++                    modifier = Modifier.padding(end = 4.dp).size(16.dp)
++                )
++                Text(
++                    text = updatesText,
++                    style = MaterialTheme.typography.labelSmall,
++                    color = Color.White
++                )
++            }
++            Spacer(modifier = Modifier.height(16.dp))
++            Button(
++                onClick = onSeeAllClick,
++                colors = ButtonDefaults.buttonColors(
++                    containerColor = WikipediaTheme.colors.progressiveColor,
++                    contentColor = WikipediaTheme.colors.paperColor,
++                )
++            ) {
++                Text(
++                    text = context.getString(wikiSite.languageCode, R.string.home_feed_discover_see_all),
++                    style = MaterialTheme.typography.titleMedium,
++                    fontWeight = FontWeight.Medium,
++                    color = WikipediaTheme.colors.paperColor
++                )
++            }
++        }
++    }
++}
++
++@Composable
++fun DiscoverEnablePromptModule(
++    modifier: Modifier = Modifier,
++    wikiSite: WikiSite,
++    onGetStartedClick: () -> Unit = {},
++    onHideModuleClick: () -> Unit = {}
++) {
++    val context = LocalContext.current
++    Column(
++        modifier = modifier,
++        verticalArrangement = Arrangement.Center
++    ) {
++        Box(
++            modifier = Modifier
++                .fillMaxWidth()
++                .weight(1f),
++            contentAlignment = Alignment.Center
++        ) {
++            Icon(
++                painter = painterResource(R.drawable.ic_wikipedia_w),
++                contentDescription = null,
++                tint = WikipediaTheme.colors.primaryColor,
++                modifier = Modifier.size(96.dp)
++            )
++        }
++
++        Row(
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            Text(
++                modifier = Modifier.weight(1f),
++                text = context.getString(wikiSite.languageCode, R.string.recommended_reading_list_onboarding_card_title),
++                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif),
++                color = WikipediaTheme.colors.primaryColor
++            )
++            ForYouModuleOverflowButton(
++                wikiSite = wikiSite,
++                tint = WikipediaTheme.colors.primaryColor,
++                onHideModuleClick = onHideModuleClick
++            )
++        }
++
++        Spacer(modifier = Modifier.height(12.dp))
++
++        Text(
++            modifier = Modifier.fillMaxWidth(),
++            text = context.getString(wikiSite.languageCode, R.string.recommended_reading_list_onboarding_card_message),
++            style = MaterialTheme.typography.bodyMedium.copy(letterSpacing = 0.25.sp),
++            color = WikipediaTheme.colors.primaryColor
++        )
++
++        Spacer(modifier = Modifier.height(24.dp))
++
++        Button(
++            modifier = Modifier.align(Alignment.CenterHorizontally),
++            onClick = onGetStartedClick,
++            colors = ButtonDefaults.buttonColors(
++                containerColor = WikipediaTheme.colors.progressiveColor,
++                contentColor = WikipediaTheme.colors.paperColor,
++            )
++        ) {
++            Text(
++                text = context.getString(wikiSite.languageCode, R.string.recommended_reading_list_onboarding_card_positive_button),
++                style = MaterialTheme.typography.labelLarge,
++                color = WikipediaTheme.colors.paperColor
++            )
++        }
++
++        Spacer(modifier = Modifier.height(16.dp))
++    }
++}
++
++@Preview
++@Composable
++private fun DiscoverEnablePromptModulePreview() {
++    BaseTheme(currentTheme = Theme.DARK) {
++        DiscoverEnablePromptModule(
++            modifier = Modifier
++                .fillMaxSize()
++                .background(colorResource(R.color.purple800))
++                .padding(horizontal = 16.dp),
++            wikiSite = WikiSite.preview()
++        )
++    }
++}
++
++@Preview
++@Composable
++private fun DiscoverArticlesModulePreview() {
++    val card = DiscoverCard(PageTitle.preview())
++    BaseTheme(currentTheme = Theme.LIGHT) {
++        DiscoverArticlesModule(
++            modifier = Modifier.fillMaxSize(),
++            wikiSite = WikiSite.preview(),
++            module = ForYouModule.Discover(0, 0, listOf(card, SeeAllRecommendationCard()), isEnabled = true,
++                updateFrequency = RecommendedReadingListUpdateFrequency.WEEKLY)
++        )
++    }
++}
+diff --git a/app/src/main/java/org/wikipedia/feed/model/DiscoverCard.kt b/app/src/main/java/org/wikipedia/feed/model/DiscoverCard.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..caef75c2bad576caf48d4d825503878dbf9886d8
+--- /dev/null
++++ b/app/src/main/java/org/wikipedia/feed/model/DiscoverCard.kt
+@@ -0,0 +1,18 @@
++package org.wikipedia.feed.model
++
++import kotlinx.serialization.Serializable
++import org.wikipedia.page.PageTitle
++
++/**
++ * A recommended article from the Discover (recommended reading list) shown in the
++ * Discover module of the "For you" feed.
++ */
++@Serializable
++class DiscoverCard(
++    val title: PageTitle
++) : ForYouCard() {
++    override fun dismissHashCode(): Int {
++        // Prefix the hash so that hiding this card does not hide the same article in other modules.
++        return "discover:${title.hashCode()}".hashCode()
++    }
++}
+diff --git a/app/src/main/java/org/wikipedia/feed/model/SeeAllRecommendationCard.kt b/app/src/main/java/org/wikipedia/feed/model/SeeAllRecommendationCard.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..17cdac7f1a9274a6104e6c886c4aafbf923caa38
+--- /dev/null
++++ b/app/src/main/java/org/wikipedia/feed/model/SeeAllRecommendationCard.kt
+@@ -0,0 +1,13 @@
++package org.wikipedia.feed.model
++
++import kotlinx.serialization.Serializable
++
++/**
++ * The last card of the Discover module, which opens the full Discover reading list.
++ */
++@Serializable
++class SeeAllRecommendationCard : ForYouCard() {
++    override fun dismissHashCode(): Int {
++        return this.javaClass.simpleName.hashCode()
++    }
++}
+diff --git a/app/src/main/java/org/wikipedia/feed/model/WikiGameCard.kt b/app/src/main/java/org/wikipedia/feed/model/WikiGameCard.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..51173d3983c09bcef2b080c812105cfa79024220
+--- /dev/null
++++ b/app/src/main/java/org/wikipedia/feed/model/WikiGameCard.kt
+@@ -0,0 +1,33 @@
++package org.wikipedia.feed.model
++
++import kotlinx.serialization.Serializable
++import org.wikipedia.feed.wikigames.OnThisDayCardGameState
++
++/**
++ * Today's game card in the Games module of the "For you" feed.
++ * The hide key depends only on the language and the date of the game, so that hiding the card
++ * survives changes of the game status.
++ */
++@Serializable
++class WikiGameCard(
++    val langCode: String,
++    val date: String,
++    val state: OnThisDayCardGameState
++) : ForYouCard() {
++    override fun dismissHashCode(): Int {
++        return "games:$langCode:$date".hashCode()
++    }
++
++    override fun equals(other: Any?): Boolean {
++        if (this === other) return true
++        if (other !is WikiGameCard) return false
++        return langCode == other.langCode && date == other.date && state == other.state
++    }
++
++    override fun hashCode(): Int {
++        var result = langCode.hashCode()
++        result = 31 * result + date.hashCode()
++        result = 31 * result + state.hashCode()
++        return result
++    }
++}
+diff --git a/app/src/main/java/org/wikipedia/feed/wikigames/GamesModule.kt b/app/src/main/java/org/wikipedia/feed/wikigames/GamesModule.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..7a02a8813caa0a44b08aace51bb6cdd0b01f69e9
+--- /dev/null
++++ b/app/src/main/java/org/wikipedia/feed/wikigames/GamesModule.kt
+@@ -0,0 +1,154 @@
++package org.wikipedia.feed.wikigames
++
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextButton
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.text.font.FontFamily
++import androidx.compose.ui.text.font.FontWeight
++import androidx.compose.ui.tooling.preview.Preview
++import androidx.compose.ui.unit.dp
++import org.wikipedia.R
++import org.wikipedia.compose.theme.BaseTheme
++import org.wikipedia.compose.theme.WikipediaTheme
++import org.wikipedia.dataclient.WikiSite
++import org.wikipedia.extensions.getString
++import org.wikipedia.feed.ForYouModule
++import org.wikipedia.feed.ForYouModuleOverflowButton
++import org.wikipedia.feed.model.Card
++import org.wikipedia.feed.model.ForYouCard
++import org.wikipedia.feed.model.WikiGameCard
++import org.wikipedia.theme.Theme
++import org.wikipedia.util.DateUtil
++import java.time.LocalDate
++
++@Composable
++fun GamesModule(
++    modifier: Modifier = Modifier,
++    wikiSite: WikiSite,
++    module: ForYouModule.Games,
++    onGameClick: (card: WikiGameCard, action: OnThisDayGameAction) -> Unit = { _, _ -> },
++    onGamesHubClick: () -> Unit = {},
++    onHideCardClick: (module: ForYouModule, card: ForYouCard) -> Unit = { _, _ -> },
++    onHideModuleClick: () -> Unit = {},
++    onCardInView: (card: Card) -> Unit = {}
++) {
++    val context = LocalContext.current
++    val gameCard = module.cards.filterIsInstance<WikiGameCard>().firstOrNull()
++
++    Column(
++        modifier = modifier
++    ) {
++        Row(
++            modifier = Modifier.fillMaxWidth(),
++            verticalAlignment = Alignment.CenterVertically
++        ) {
++            Text(
++                modifier = Modifier.weight(1f),
++                text = context.getString(wikiSite.languageCode, R.string.home_feed_settings_games_title),
++                style = MaterialTheme.typography.headlineSmall.copy(fontFamily = FontFamily.Serif),
++                color = WikipediaTheme.colors.primaryColor
++            )
++            TextButton(
++                onClick = onGamesHubClick
++            ) {
++                Text(
++                    text = context.getString(wikiSite.languageCode, R.string.home_feed_games_all_games),
++                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Medium),
++                    color = WikipediaTheme.colors.progressiveColor
++                )
++            }
++            ForYouModuleOverflowButton(
++                wikiSite = wikiSite,
++                tint = WikipediaTheme.colors.primaryColor,
++                onHideCardClick = gameCard?.let { card -> { onHideCardClick(module, card) } },
++                onHideModuleClick = onHideModuleClick
++            )
++        }
++
++        Spacer(modifier = Modifier.height(8.dp))
++
++        if (gameCard != null) {
++            LaunchedEffect(gameCard.hideKey) {
++                onCardInView(gameCard)
++            }
++            TodayGameCard(
++                modifier = Modifier
++                    .fillMaxWidth()
++                    .weight(1f)
++                    .padding(bottom = 16.dp),
++                card = gameCard,
++                onGameClick = { onGameClick(gameCard, it) },
++                onGamesHubClick = onGamesHubClick
++            )
++        } else {
++            Spacer(modifier = Modifier.weight(1f))
++        }
++    }
++}
++
++@Composable
++private fun TodayGameCard(
++    modifier: Modifier,
++    card: WikiGameCard,
++    onGameClick: (OnThisDayGameAction) -> Unit,
++    onGamesHubClick: () -> Unit
++) {
++    val dateTitle = DateUtil.getMonthOnlyDateString(runCatching { LocalDate.parse(card.date) }.getOrElse { LocalDate.now() })
++    when (val state = card.state) {
++        is OnThisDayCardGameState.Preview -> {
++            OnThisDayGameCardPreview(
++                modifier = modifier,
++                state = state,
++                titleText = dateTitle,
++                onPlayClick = { onGameClick(OnThisDayGameAction.Play) }
++            )
++        }
++        is OnThisDayCardGameState.InProgress -> {
++            OnThisDayGameCardProgress(
++                modifier = modifier,
++                isArchiveGame = false,
++                state = state,
++                titleText = dateTitle,
++                onContinueClick = { onGameClick(OnThisDayGameAction.Play) }
++            )
++        }
++        is OnThisDayCardGameState.Completed -> {
++            OnThisDayGameCardCompleted(
++                modifier = modifier,
++                isArchiveGame = false,
++                state = state,
++                titleText = dateTitle,
++                onPlayClick = { onGameClick(OnThisDayGameAction.Play) },
++                onReviewResult = { onGameClick(OnThisDayGameAction.ReviewResults) },
++                onPlayTheArchive = onGamesHubClick,
++                onCountDownFinished = {}
++            )
++        }
++    }
++}
++
++@Preview
++@Composable
++private fun GamesModulePreview() {
++    BaseTheme(currentTheme = Theme.BLACK) {
++        GamesModule(
++            modifier = Modifier.fillMaxSize().padding(16.dp),
++            wikiSite = WikiSite.preview(),
++            module = ForYouModule.Games(0, 0, listOf(
++                WikiGameCard("en", LocalDate.now().toString(), OnThisDayCardGameState.InProgress("en", 2))
++            ))
++        )
++    }
++}
+diff --git a/app/src/main/java/org/wikipedia/feed/wikigames/WikiGame.kt b/app/src/main/java/org/wikipedia/feed/wikigames/WikiGame.kt
+index a05b5852733d75f2e5b2d0a7926c1ead5f9a6e98..cb4ecee535a535c9e07e71364f7e5254d69a47dc 100644
+--- a/app/src/main/java/org/wikipedia/feed/wikigames/WikiGame.kt
++++ b/app/src/main/java/org/wikipedia/feed/wikigames/WikiGame.kt
+@@ -1,5 +1,6 @@
+ package org.wikipedia.feed.wikigames
+ 
++import kotlinx.serialization.Serializable
+ import org.wikipedia.feed.onthisday.OnThisDay
+ 
+ // Represents all game types that can appear in the Explore feed and GamesHub.
+@@ -12,9 +13,13 @@ sealed class WikiGame {
+ // Preview --> state where user has not started today's game yet.
+ // InProgress --> state where user started but hasn't finished
+ // Completed --> state where user finished today's game and can see the results
++@Serializable
+ sealed class OnThisDayCardGameState {
++    @Serializable
+     data class Preview(val langCode: String, val event1: OnThisDay.Event, val event2: OnThisDay.Event) : OnThisDayCardGameState()
++    @Serializable
+     data class InProgress(val langCode: String, val currentQuestion: Int) : OnThisDayCardGameState()
++    @Serializable
+     data class Completed(val langCode: String, val score: Int, val totalQuestions: Int) : OnThisDayCardGameState()
+ }
+ 
+diff --git a/app/src/main/java/org/wikipedia/readinglist/recommended/RecommendedReadingListOptions.kt b/app/src/main/java/org/wikipedia/readinglist/recommended/RecommendedReadingListOptions.kt
+index fbb8c7db2803caa80638de5a01988ce61baf730b..1afbbde29f10fc63f0d2bcb427d96a7b32f4075b 100644
+--- a/app/src/main/java/org/wikipedia/readinglist/recommended/RecommendedReadingListOptions.kt
++++ b/app/src/main/java/org/wikipedia/readinglist/recommended/RecommendedReadingListOptions.kt
+@@ -32,3 +32,15 @@ enum class RecommendedReadingListSource(
+     READING_LIST("saved"),
+     HISTORY("history")
+ }
++
++/**
++ * A snapshot of the Discover settings that affect the recommended reading list.
++ */
++data class RecommendedReadingListSettings(
++    val isEnabled: Boolean,
++    val articlesNumber: Int,
++    val updateFrequency: RecommendedReadingListUpdateFrequency,
++    val source: RecommendedReadingListSource,
++    val interests: String,
++    val resetCount: Int
++)
+diff --git a/app/src/main/java/org/wikipedia/settings/Prefs.kt b/app/src/main/java/org/wikipedia/settings/Prefs.kt
+index ad0490f8dc08350660a956d12918fd3c8b035b3f..9bb758c43c9764012ce4332d30481e33668a3703 100644
+--- a/app/src/main/java/org/wikipedia/settings/Prefs.kt
++++ b/app/src/main/java/org/wikipedia/settings/Prefs.kt
+@@ -26,6 +26,7 @@ import org.wikipedia.json.JsonUtil
+ import org.wikipedia.page.PageTitle
+ import org.wikipedia.page.action.PageActionItem
+ import org.wikipedia.page.tabs.Tab
++import org.wikipedia.readinglist.recommended.RecommendedReadingListSettings
+ import org.wikipedia.readinglist.recommended.RecommendedReadingListSource
+ import org.wikipedia.readinglist.recommended.RecommendedReadingListUpdateFrequency
+ import org.wikipedia.readinglist.recommended.SourceWithOffset
+@@ -859,6 +860,45 @@ object Prefs {
+         get() = PrefsIoUtil.getBoolean(R.string.preference_key_recommended_reading_list_reset, false)
+         set(value) = PrefsIoUtil.setBoolean(R.string.preference_key_recommended_reading_list_reset, value)
+ 
++    /**
++     * Emits the Discover (recommended reading list) settings whenever one of them changes, wherever it is changed.
++     * The reset request is reported as a counter that grows every time the reset flag is turned on, so that
++     * clearing the flag after the list is regenerated does not count as a new change.
++     */
++    val recommendedReadingListSettingsFlow: Flow<RecommendedReadingListSettings> = callbackFlow {
++        val app = WikipediaApp.instance
++        val resetKey = app.getString(R.string.preference_key_recommended_reading_list_reset)
++        val keys = setOf(
++            app.getString(R.string.preference_key_recommended_reading_list_enabled),
++            app.getString(R.string.preference_key_recommended_reading_list_articles_number),
++            app.getString(R.string.preference_key_recommended_reading_list_update_frequency),
++            app.getString(R.string.preference_key_recommended_reading_list_source),
++            app.getString(R.string.preference_key_recommended_reading_list_interests),
++            resetKey
++        )
++        val prefs = PreferenceManager.getDefaultSharedPreferences(app)
++        var resetCount = 0
++        fun current() = RecommendedReadingListSettings(
++            isEnabled = isRecommendedReadingListEnabled,
++            articlesNumber = recommendedReadingListArticlesNumber,
++            updateFrequency = recommendedReadingListUpdateFrequency,
++            source = recommendedReadingListSource,
++            interests = PrefsIoUtil.getString(R.string.preference_key_recommended_reading_list_interests, null).orEmpty(),
++            resetCount = resetCount
++        )
++        trySend(current())
++        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, changedKey ->
++            if (changedKey == null || keys.contains(changedKey)) {
++                if (changedKey == resetKey && resetRecommendedReadingList) {
++                    resetCount++
++                }
++                trySend(current())
++            }
++        }
++        prefs.registerOnSharedPreferenceChangeListener(listener)
++        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
++    }.distinctUntilChanged()
++
+     var impactLastQueryTime
+         get() = PrefsIoUtil.getLong(R.string.preference_key_impact_last_query_time, 0)
+         set(value) = PrefsIoUtil.setLong(R.string.preference_key_impact_last_query_time, value)
+diff --git a/app/src/main/java/org/wikipedia/settings/homefeed/ForYouModulesScreen.kt b/app/src/main/java/org/wikipedia/settings/homefeed/ForYouModulesScreen.kt
+index 720aa81dc7e29f28e086c28afe2fe13c647834e9..20110689ee9a6386b7045019a8bef95434db8072 100644
+--- a/app/src/main/java/org/wikipedia/settings/homefeed/ForYouModulesScreen.kt
++++ b/app/src/main/java/org/wikipedia/settings/homefeed/ForYouModulesScreen.kt
+@@ -36,9 +36,17 @@ enum class ForYouModuleType(
+         title = R.string.home_feed_settings_places_of_interest_title,
+         subtitle = R.string.home_feed_settings_places_of_interest_subtitle
+     ),
++    DISCOVER(
++        title = R.string.home_feed_settings_discover_title,
++        subtitle = R.string.home_feed_settings_discover_subtitle
++    ),
+     RANDOM(
+         title = R.string.home_feed_random_title,
+         subtitle = R.string.home_feed_random_subtitle
++    ),
++    GAMES(
++        title = R.string.home_feed_settings_games_title,
++        subtitle = R.string.home_feed_settings_games_subtitle
+     );
+ 
+     fun toEntry() = ToggleSettingItem(title, subtitle, name)
+diff --git a/app/src/main/res/values-qq/strings.xml b/app/src/main/res/values-qq/strings.xml
+index 628868c24d6a888f19d1471e7056c074b5de34b0..e0474307d6e9aad7d94c3ab57f91695f0b9bdfd6 100644
+--- a/app/src/main/res/values-qq/strings.xml
++++ b/app/src/main/res/values-qq/strings.xml
+@@ -2305,4 +2305,12 @@
+   <string name="home_feed_for_you_screen_end_of_feed_description">Description text encouraging the user to return later for refreshed personalized articles.</string>
+   <string name="home_feed_for_you_screen_end_of_feed_ways_to_keep_learning">Section header introducing additional actions the user can take after reaching the end of the feed.</string>
+   <string name="home_feed_for_you_screen_end_of_feed_add_interests">Link text prompting the user to add new interests to improve personalized recommendations.</string>
++  <string name="home_feed_settings_discover_title">Title of the Discover module in the For You feed and in the For You modules settings. The Discover module shows articles from the recommended reading list.</string>
++  <string name="home_feed_settings_discover_subtitle">Subtitle in the For You modules settings, describing that the Discover module shows articles from the recommended (Discover) reading list.</string>
++  <string name="home_feed_settings_games_title">Title of the Games module in the For You feed and in the For You modules settings.</string>
++  <string name="home_feed_settings_games_subtitle">Subtitle in the For You modules settings, describing that the Games module shows today\'s \"Which came first?\" game.</string>
++  <string name="home_feed_discover_card_footer">Footer text shown on a Discover article card in the For You feed. %s is replaced by how often the list updates, for example \"Updates weekly\".</string>
++  <string name="home_feed_discover_see_all">Label of the card and button at the end of the Discover module in the For You feed that opens the full Discover reading list.</string>
++  <string name="home_feed_discover_see_all_description">Description on the last card of the Discover module in the For You feed, which opens the full Discover reading list.</string>
++  <string name="home_feed_games_all_games">Label of the button in the Games module of the For You feed that opens the Games hub.</string>
+ </resources>
+diff --git a/app/src/main/res/values/strings.xml b/app/src/main/res/values/strings.xml
+index 9ad5c0e85878599b127fa1e4d7010e9195e76381..ae3e4b6b2a392de281dd7d2d640f2b3f504c499b 100644
+--- a/app/src/main/res/values/strings.xml
++++ b/app/src/main/res/values/strings.xml
+@@ -2566,4 +2566,12 @@
+     <string name="home_feed_for_you_screen_end_of_feed_description">Come back tomorrow to find fresh new articles customized for you.</string>
+     <string name="home_feed_for_you_screen_end_of_feed_ways_to_keep_learning">Ways to keep learning:</string>
+     <string name="home_feed_for_you_screen_end_of_feed_add_interests"><![CDATA[Add <a href="#add_interests">new interests</a>]]></string>
++    <string name="home_feed_settings_discover_title">Discover</string>
++    <string name="home_feed_settings_discover_subtitle">Articles from your recommended Discover reading list</string>
++    <string name="home_feed_settings_games_title">Games</string>
++    <string name="home_feed_settings_games_subtitle">Today\'s \"Which came first?\" game</string>
++    <string name="home_feed_discover_card_footer">Discover • %s</string>
++    <string name="home_feed_discover_see_all">See all</string>
++    <string name="home_feed_discover_see_all_description">Browse the full Discover reading list picked for you.</string>
++    <string name="home_feed_games_all_games">All games</string>
+ </resources>
+\ No newline at end of file

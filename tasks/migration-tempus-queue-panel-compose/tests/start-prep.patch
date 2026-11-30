@@ -1,0 +1,39 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index 02d04d1..2e208d6 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -116,6 +116,10 @@ dependencies {
+     implementation libs.androidx.compose.ui.graphics
+     implementation libs.androidx.compose.ui.tooling.preview
+     implementation libs.androidx.compose.foundation
++    implementation libs.androidx.compose.material3
++    implementation libs.androidx.compose.runtime.livedata
++    implementation libs.reorderable
++    implementation libs.glide.compose
+     debugImplementation libs.androidx.compose.ui.tooling
+ 
+     // Android Material
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+index 546adff..579b6d9 100644
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -36,6 +36,8 @@ androidxTestRunner = "1.6.2"
+ 
+ # Compose
+ composeBom = "2026.08.00"
++reorderable = "3.1.0"
++glideCompose = "1.0.0-alpha.5"
+ 
+ [libraries]
+ androidx-compose-bom = { group = "androidx.compose", name = "compose-bom", version.ref = "composeBom" }
+@@ -45,6 +47,10 @@ androidx-compose-ui-graphics = { group = "androidx.compose.ui", name = "ui-graph
+ androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
+ androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
+ androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
++androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
++androidx-compose-runtime-livedata = { group = "androidx.compose.runtime", name = "runtime-livedata" }
++reorderable = { group = "sh.calvin.reorderable", name = "reorderable", version.ref = "reorderable" }
++glide-compose = { group = "com.github.bumptech.glide", name = "compose", version.ref = "glideCompose" }
+ 
+ androidx-activity = { group = "androidx.activity", name="activity", version.ref = "activity" }
+ androidx-constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }

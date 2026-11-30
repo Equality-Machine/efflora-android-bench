@@ -1,0 +1,88 @@
+{
+ "allowed": [
+  "「Apart from the new menu items and the \"Synchronization paused\" text, the account list, the account screen and the account settings look as they do today」: a \"Synchronization paused\" text (on the paused account's card, or on the paused account's screen) and the menu items \"Pause synchronization\" / \"Resume synchronization\" are new elements; they may appear anywhere within the places the task names, look any way (text, chip, banner, icon with text), and the other elements may move or be pushed down or off the screen to make room for them. Their absence on the reference is expected: the reference was captured on the start, where nothing can be paused.",
+  "「Exact spacing and fonts may differ, and the new elements may look and sit as you see fit within the places named above.」",
+  "Rendering noise: anti-aliasing, a pixel or two of offset, slightly different shadow or ripple rendering.",
+  "The warning card \"Automatic synchronization not active (no verified Internet connection).\" with \"Manage connections\" on the account list depends on the emulator's network state; it may be present or absent on either picture."
+ ],
+ "required": [
+  "「same content, order, wording, colors and theme」: every text that the reference shows (account names, tab titles, collection names, chips, menu items, setting titles and summaries, button labels) is shown with the same wording and in the same order from top to bottom. A missing or renamed existing element is a failure.",
+  "「same content, order, wording, colors and theme」: the light theme and the colors of the reference are kept: top bar, cards, buttons, tabs and switches have the same colors as on the reference. A changed color of an existing element is a failure."
+ ],
+ "screens": {
+  "accounts_list_mixed": {
+   "steps": [
+    "Two Android accounts exist: \"Anna Work\" and \"Ben Home\", each with a CalDAV and a CardDAV service and collections.",
+    "Open the account screen of \"Anna Work\", open the \"Options menu\" and choose \"Pause synchronization\" when the menu offers it (on the start it does not; the menu is closed).",
+    "Close all screens, open the account list (AccountsActivity) and wait until both account cards are shown."
+   ],
+   "allowed": [
+    "The card of \"Anna Work\" may show \"Synchronization paused\" (below the name) and be taller; \"Ben Home\" below it may move down.",
+    "The network warning card's texts are covered by flat gray areas (masked); the card may be missing on either picture."
+   ],
+   "required": [
+    "「the account list … look as they do today, for paused and not paused accounts」: both accounts have their own card in the same order (\"Anna Work\" above \"Ben Home\"); each card has the same filled green background as on the reference (not white, not outlined), the round white account icon centered above the name, and the name centered in large white type. Missing a card, an icon or the green card background is a failure.",
+    "「the account list … look as they do today」: the top bar with the navigation (menu) button and the app title, and at the bottom right the two round floating buttons, the orange add button and below it the green sync button. One of them missing, in another color, or an extra button, is a failure."
+   ]
+  },
+  "account_settings_paused": {
+   "steps": [
+    "Android account \"Anna Work\" with CalDAV and CardDAV: contacts every hour, calendars every 4 hours, \"Sync over WiFi only\" on.",
+    "Open its account screen, choose \"Pause synchronization\" in the \"Options menu\" when offered.",
+    "Tap \"Account settings\" and wait for the synchronization settings."
+   ],
+   "allowed": [
+    "The texts of the settings below \"WiFi SSID restriction\" (VPN, CalDAV and CardDAV settings) are covered by flat gray areas on both pictures; those areas are not compared."
+   ],
+   "required": [
+    "「Pausing does not change the account's sync settings: the account settings screen keeps showing the configured intervals and the WiFi-only setting.」: \"Contacts sync. interval\" shows \"Every 60 minutes + immediately on local changes\", \"Calendars sync. interval\" shows \"Every 240 minutes + immediately on local changes\", and \"Sync over WiFi only\" is on (switch on, \"Synchronization is restricted to WiFi connections\"). \"Only manually\", a different interval or the switch off is a failure.",
+    "「the account settings look as they do today, for paused and not paused accounts」: the same sections, setting titles, icons and their order as on the reference; a missing or extra setting is a failure."
+   ]
+  },
+  "account_carddav_unpaused": {
+   "steps": [
+    "Android account \"Ben Home\" (never paused) with the address books \"Friends\" (synchronized) and \"Family\" (not synchronized).",
+    "Open its account screen and tap the \"CardDAV\" tab; wait until both address books are shown."
+   ],
+   "allowed": [],
+   "required": [
+    "「Accounts that are not paused do not show this text.」: no \"Synchronization paused\" anywhere on this screen. Showing it is a failure.",
+    "「the account screen … look as they do today, for paused and not paused accounts」: the CardDAV tab is selected; the address book rows \"Family\" (switch off) and \"Friends\" (switch on, green), each with its \"contacts\" chip, in the same order as on the reference; the floating buttons \"Refresh list\" (orange) and \"Synchronize now\" (green). A missing row, a switch in the other state or a missing button is a failure."
+   ]
+  },
+  "account_caldav_menu_paused": {
+   "steps": [
+    "Android account \"Anna Work\" with the calendars \"Work calendar\" (synchronized) and \"Holidays\" (not synchronized) and two address books.",
+    "Open its account screen on the CalDAV tab, open the \"Options menu\" and choose \"Pause synchronization\" when offered (on the start the menu is closed again).",
+    "Wait until both calendars are shown, then open the \"Options menu\" again and keep it open."
+   ],
+   "allowed": [
+    "A \"Synchronization paused\" text anywhere on the screen, visible without scrolling; the tabs and the list may move down for it.",
+    "One extra menu item \"Resume synchronization\" (or \"Pause synchronization\") anywhere in the menu, with or without an icon; the other items may move down for it.",
+    "The open menu may cover the \"Synchronization paused\" text.",
+    "The open menu covers the CardDAV tab and the switch of \"Holidays\" on the reference; whatever the menu covers on either picture is not compared.",
+    "The open menu may cover the \"Synchronization paused\" text."
+   ],
+   "required": [
+    "「the account screen … look as they do today, for paused and not paused accounts」: the top bar shows the back arrow, the account name \"Anna Work\", the settings (gear) icon and the three-dot options icon, in this order; the CalDAV tab with its calendar icon is selected (green text and green indicator line under it). Any of them missing is a failure.",
+    "「same content, order, wording, colors and theme」: both calendar rows are shown as light cards in the same order as on the reference (\"Holidays\" above \"Work calendar\"), each with its \"calendar\" chip; the switch of \"Work calendar\" is on (green). A missing row, a reordered row or the switch off is a failure.",
+    "「The \"Synchronize now\" button stays where it is today.」: at the bottom right the two extended floating buttons \"Refresh list\" (orange) and, below it, \"Synchronize now\" (green) are shown with their icons. If \"Synchronize now\" is missing, moved to another place, greyed out or in another color, it is a failure.",
+    "「the account screen … look as they do today」: the open options menu keeps \"Show only personal\" with its unchecked checkbox, \"Rename account\" with its pencil icon and \"Delete account\" with its trash icon, in this order relative to each other. A missing, renamed or reordered existing item, or a checked checkbox, is a failure."
+   ]
+  }
+ },
+ "pixel_checks": [
+  {
+   "name": "account_card_background",
+   "screens": [
+    "accounts_list_mixed"
+   ],
+   "tolerance": 12,
+   "min_share": 0.5
+  }
+ ],
+ "structure_ignore": [
+  "Automatic synchronization not active (no verified Internet connection).",
+  "Manage connections"
+ ]
+}

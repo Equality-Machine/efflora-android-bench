@@ -1,0 +1,117 @@
+{
+  "formatVersion" : "1.1",
+  "createdBy" : {
+    "gradle" : {
+      "version" : "8.2.1"
+    }
+  },
+  "component" : {
+    "group" : "com.github.AppIntro",
+    "module" : "AppIntro",
+    "version" : "6.3.1",
+    "attributes" : {
+      "org.gradle.status" : "release"
+    }
+  },
+  "variants" : [ {
+    "name" : "releaseVariantReleaseApiPublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-api"
+    },
+    "dependencies" : [ {
+      "group" : "org.jetbrains.kotlin",
+      "module" : "kotlin-stdlib-jdk8",
+      "version" : {
+        "requires" : "1.9.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "AppIntro-6.3.1.aar",
+      "url" : "AppIntro-6.3.1.aar",
+      "size" : 108688,
+      "sha512" : "b58e4b83b898d3f9a1ded5b0352fda22373849203a17f433a9f866d5bf478cb92c7b5b7131c974174b93c681f522bfdd70b2e4c02d8db3a331aea4cec9c61ead",
+      "sha256" : "263a1f321efd1fcdaa40f19089eb66cb3c8388f861fa1af6cebc08f532b31ca4",
+      "sha1" : "ade06bec83cebba2ff696904091387aa25a85e46",
+      "md5" : "4eea6ff01c4cf7fd6d7980ea7e0b1683"
+    } ]
+  }, {
+    "name" : "releaseVariantReleaseRuntimePublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "dependencies" : [ {
+      "group" : "androidx.appcompat",
+      "module" : "appcompat",
+      "version" : {
+        "requires" : "1.6.1"
+      }
+    }, {
+      "group" : "androidx.annotation",
+      "module" : "annotation",
+      "version" : {
+        "requires" : "1.6.0"
+      }
+    }, {
+      "group" : "androidx.constraintlayout",
+      "module" : "constraintlayout",
+      "version" : {
+        "requires" : "2.1.4"
+      }
+    }, {
+      "group" : "org.jetbrains.kotlin",
+      "module" : "kotlin-stdlib-jdk8",
+      "version" : {
+        "requires" : "1.9.0"
+      }
+    } ],
+    "files" : [ {
+      "name" : "AppIntro-6.3.1.aar",
+      "url" : "AppIntro-6.3.1.aar",
+      "size" : 108688,
+      "sha512" : "b58e4b83b898d3f9a1ded5b0352fda22373849203a17f433a9f866d5bf478cb92c7b5b7131c974174b93c681f522bfdd70b2e4c02d8db3a331aea4cec9c61ead",
+      "sha256" : "263a1f321efd1fcdaa40f19089eb66cb3c8388f861fa1af6cebc08f532b31ca4",
+      "sha1" : "ade06bec83cebba2ff696904091387aa25a85e46",
+      "md5" : "4eea6ff01c4cf7fd6d7980ea7e0b1683"
+    } ]
+  }, {
+    "name" : "releaseVariantReleaseSourcePublication",
+    "attributes" : {
+      "org.gradle.category" : "documentation",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.docstype" : "sources",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "files" : [ {
+      "name" : "AppIntro-6.3.1.jar",
+      "url" : "AppIntro-6.3.1.jar",
+      "size" : 31656,
+      "sha512" : "ceb6434cdf7cbdfc33e404d662ad36a61d38fad8702578c1a3aea0c63feeab5f4b3b211b00e20dd742515f6b6dfcfc96a637e214120b30f165888303ddaa2d1e",
+      "sha256" : "dd550c3b35ec7cd9de7d681669bc35e4de21978d9cfdec8deaed68890be5fdb7",
+      "sha1" : "fb06058fdfbfa552b162ecb6d46753672a357629",
+      "md5" : "79938980ad2be80871cbdc2d391a7db0"
+    } ]
+  }, {
+    "name" : "releaseVariantReleaseJavaDocPublication",
+    "attributes" : {
+      "org.gradle.category" : "documentation",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.docstype" : "javadoc",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "files" : [ {
+      "name" : "AppIntro-6.3.1.jar",
+      "url" : "AppIntro-6.3.1.jar",
+      "size" : 479492,
+      "sha512" : "bb8ff6ae4700ab9d93505a85771b512a6b8be4ee70a056d5d730ddb93587dfaeccdb2292e42646307d38a303820ab2132619155f0e3db80947d45bed8c1d4e33",
+      "sha256" : "62150cb0876f240863435c05e895c5844e8f28716e2ff9a302f3b2897af6c51f",
+      "sha1" : "50010e09d6957831cd5f6bedcb02eca8c744746a",
+      "md5" : "e4ad28ea1e3e8e432b6ffb4d31a8b6a4"
+    } ]
+  } ]
+}

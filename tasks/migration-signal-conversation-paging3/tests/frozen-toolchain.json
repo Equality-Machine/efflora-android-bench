@@ -1,0 +1,26 @@
+{
+  "resolved_kotlin_compilers": [
+    "2.2.21"
+  ],
+  "declared_kotlin_version": "2.2.20",
+  "source": {
+    "java_specification": "21",
+    "gradle": "9.6.0",
+    "agp": "9.4.0",
+    "kotlin_compilers": [
+      "2.2.21"
+    ],
+    "compile_sdk": 37,
+    "min_sdk": 23,
+    "target_sdk": 36,
+    "namespace": "org.thoughtcrime.securesms",
+    "source_commit": "abf47a7183849d73d706520eeecea01381327895",
+    "source_tree": "faedf1d63c4585cc06a9993485536fd4469c58bf",
+    "catalog_sha256": "cb6252a3ec8d1797524b7263c3b707844c8d6a8ef55b7948b71944adaf020465"
+  },
+  "provenance": {
+    "query": "Pure detached frozen State A; environment query only, no app compilation/test execution",
+    "log_sha256": "caa3ef39abf331b486ec26f778656a4671c65c7fe1fb6180a459bafde28ddaa1",
+    "a2_catalog_same_bytes": true
+  }
+}

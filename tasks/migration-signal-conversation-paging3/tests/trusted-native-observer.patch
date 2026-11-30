@@ -1,0 +1,38 @@
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/database/SQLiteDatabase.java b/app/src/main/java/org/thoughtcrime/securesms/database/SQLiteDatabase.java
+index a12f57d..25ebc7b 100644
+--- a/app/src/main/java/org/thoughtcrime/securesms/database/SQLiteDatabase.java
++++ b/app/src/main/java/org/thoughtcrime/securesms/database/SQLiteDatabase.java
+@@ -123,6 +123,7 @@ public class SQLiteDatabase implements SupportSQLiteDatabase {
+     if (result instanceof Cursor) {
+       // Triggers filling the window (which is about to be done anyway), but lets us capture that time inside the trace
+       ((Cursor) result).getCount();
++      NativeQueryObservation.returned(query, (Cursor) result);
+     }
+     if (locked) {
+       warnIfSlowDirectWrite(methodName, table, query, startNs);
+diff --git a/app/src/main/java/org/thoughtcrime/securesms/database/NativeQueryObservation.java b/app/src/main/java/org/thoughtcrime/securesms/database/NativeQueryObservation.java
+new file mode 100644
+--- /dev/null
++++ b/app/src/main/java/org/thoughtcrime/securesms/database/NativeQueryObservation.java
+@@ -0,0 +1,21 @@
++package org.thoughtcrime.securesms.database;
++
++import android.database.Cursor;
++
++/** Trusted verifier overlay. It neither changes SQL nor substitutes a cursor. */
++public final class NativeQueryObservation {
++  public interface Listener {
++    void returned(String sql, Cursor cursor);
++  }
++
++  private static volatile Listener listener;
++
++  public static void setListener(Listener value) {
++    listener = value;
++  }
++
++  public static void returned(String sql, Cursor cursor) {
++    Listener current = listener;
++    if (current != null) current.returned(sql, cursor);
++  }
++}

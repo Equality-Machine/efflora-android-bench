@@ -1,0 +1,36 @@
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+
+allprojects {
+  if (path == ':Signal-Android' || path == ':feature:media-send') {
+    tasks.register('benchStrictRuntimeDependencies') {
+      doLast {
+        def directory = new File('/opt/bench/preflight/dependencies-strict')
+        directory.mkdirs()
+        configurations.findAll {
+          it.canBeResolved && it.name.endsWith('RuntimeClasspath') && !it.name.toLowerCase().contains('test')
+        }.sort { it.name }.each { configuration ->
+          def unresolved = configuration.incoming.resolutionResult.allDependencies.findAll {
+            it instanceof UnresolvedDependencyResult
+          }
+          if (!unresolved.empty) {
+            throw new GradleException("Unresolved dependencies in ${project.path}:${configuration.name}: " +
+              unresolved.collect { "${it.requested.displayName}: ${it.failure.message}" }.join('; '))
+          }
+          def name = project.path.replace(':', '_') + '__' + configuration.name
+          def ids = configuration.incoming.resolutionResult.allComponents.collect { it.id.displayName }.sort()
+          new File(directory, name + '.txt').text = ids.join('\n') + '\n'
+          // Resolve the actual files as well as the graph; the later verifier is offline.
+          def artifacts = configuration.incoming.artifactView {
+            componentFilter { it instanceof ModuleComponentIdentifier }
+          }.artifacts.artifacts.collect {
+            if (!it.file.isFile()) throw new GradleException("Resolved module artifact missing: ${it.file}")
+            "${it.id.componentIdentifier.displayName}\t${it.file.name}\t${it.file.length()}"
+          }.sort()
+          new File(directory, name + '.artifacts.tsv').text = artifacts.join('\n') + '\n'
+          logger.lifecycle("Resolved ${project.path}:${configuration.name}: ${ids.size()} components / ${artifacts.size()} artifacts")
+        }
+      }
+    }
+  }
+}

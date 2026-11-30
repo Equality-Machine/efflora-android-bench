@@ -1,0 +1,1411 @@
+diff --git a/main/src/cgeo/geocaching/utils/calc/CoordinateFormula.java b/main/src/cgeo/geocaching/utils/calc/CoordinateFormula.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..9eacb594cfbb6a92b227f8f9a76ce0e629fb82cc
+--- /dev/null
++++ b/main/src/cgeo/geocaching/utils/calc/CoordinateFormula.java
+@@ -0,0 +1,460 @@
++package cgeo.geocaching.utils.calc;
++
++import cgeo.geocaching.location.Geopoint;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++
++import java.io.Serializable;
++import java.util.ArrayList;
++import java.util.HashSet;
++import java.util.List;
++import java.util.Objects;
++import java.util.Set;
++
++/**
++ * A waypoint coordinate formula: a latitude and a longitude text (e.g. "N 48° 12.ABC'" and "E 9° 7.(G*2)HJ'")
++ * which is evaluated on a bound {@link VariableList}.
++ *
++ * Rules:
++ * <ul>
++ *     <li>A leading hemisphere letter (N/S for latitude, E/W/O for longitude) is kept as is</li>
++ *     <li>The content of round, square and curly bracket groups is evaluated as {@link Calculator} expression,
++ *     the result truncated to an integer and inserted instead of the group</li>
++ *     <li>Every other uppercase letter is a single-letter variable and is replaced by the digits of its value</li>
++ *     <li>The resulting texts are parsed with {@link Geopoint#Geopoint(String, String)}</li>
++ * </ul>
++ */
++public class CoordinateFormula implements Serializable {
++
++    private static final long serialVersionUID = 1L;
++
++    private static final String STATE_PREFIX = "CF1:";
++    private static final String NOTE_PREFIX = "{CC|";
++    private static final String NOTE_SUFFIX = "}";
++    private static final char NOTE_SEPARATOR = '|';
++    private static final char NOTE_ESCAPE = '\\';
++
++    private static final String OPENING_BRACKETS = "([{";
++    private static final String CLOSING_BRACKETS = ")]}";
++
++    private String latFormula;
++    private String lonFormula;
++    private VariableList variableList;
++
++    private transient List<ChangeListener> listeners;
++
++    /** Listener informed about changes of the coordinates computed by a formula */
++    public interface ChangeListener {
++        void onCoordinatesChanged(CoordinateFormula formula);
++    }
++
++    public CoordinateFormula(@Nullable final String latFormula, @Nullable final String lonFormula) {
++        this.latFormula = latFormula == null ? "" : latFormula;
++        this.lonFormula = lonFormula == null ? "" : lonFormula;
++    }
++
++    @NonNull
++    public String getLatFormula() {
++        return latFormula;
++    }
++
++    @NonNull
++    public String getLonFormula() {
++        return lonFormula;
++    }
++
++    public void setLatFormula(@Nullable final String latFormula) {
++        final String newLat = latFormula == null ? "" : latFormula;
++        if (newLat.equals(this.latFormula)) {
++            return;
++        }
++        modify(() -> this.latFormula = newLat);
++    }
++
++    public void setLonFormula(@Nullable final String lonFormula) {
++        final String newLon = lonFormula == null ? "" : lonFormula;
++        if (newLon.equals(this.lonFormula)) {
++            return;
++        }
++        modify(() -> this.lonFormula = newLon);
++    }
++
++    /** binds this formula to a variable list. null unbinds */
++    public void bind(@Nullable final VariableList variables) {
++        if (variables == this.variableList) {
++            return;
++        }
++        modify(() -> {
++            if (this.variableList != null) {
++                this.variableList.unregisterFormula(this);
++            }
++            this.variableList = variables;
++            if (variables != null) {
++                variables.registerFormula(this);
++            }
++        });
++    }
++
++    /** the bound variable list or null */
++    @Nullable
++    public VariableList getVariableList() {
++        return variableList;
++    }
++
++    /** the variables needed to compute the coordinates of this formula (a copy) */
++    @NonNull
++    public Set<String> getNeededVariables() {
++        final Set<String> result = new HashSet<>();
++        collectNeededVariables(latFormula, true, result);
++        collectNeededVariables(lonFormula, false, result);
++        return result;
++    }
++
++    /** the coordinates computed from the current state of the bound list, null if not computable */
++    @Nullable
++    public Geopoint getCoordinates() {
++        final VariableList vars = variableList;
++        if (vars == null) {
++            return null;
++        }
++        for (String needed : getNeededVariables()) {
++            if (!vars.isOk(needed)) {
++                return null;
++            }
++        }
++        final String lat = substitute(latFormula, true, vars);
++        final String lon = substitute(lonFormula, false, vars);
++        if (lat == null || lon == null) {
++            return null;
++        }
++        try {
++            return new Geopoint(lat, lon);
++        } catch (RuntimeException re) {
++            return null;
++        }
++    }
++
++    // ------------------------------------------------------------------ state string
++
++    @NonNull
++    public String toStateString() {
++        final StringBuilder sb = new StringBuilder(STATE_PREFIX);
++        VariableList.appendToken(sb, latFormula);
++        VariableList.appendToken(sb, lonFormula);
++        return sb.toString();
++    }
++
++    /** creates a formula from a string created with {@link #toStateString()} and binds it to variables (unbound if null) */
++    @NonNull
++    public static CoordinateFormula fromStateString(@NonNull final String state, @Nullable final VariableList variables) {
++        if (state == null || !state.startsWith(STATE_PREFIX)) {
++            throw new IllegalArgumentException("Not a coordinate formula state: " + state);
++        }
++        final List<String> tokens = VariableList.readTokens(state, STATE_PREFIX.length());
++        if (tokens.size() != 2) {
++            throw new IllegalArgumentException("Invalid coordinate formula state: " + state);
++        }
++        final CoordinateFormula cf = new CoordinateFormula(tokens.get(0), tokens.get(1));
++        cf.bind(variables);
++        return cf;
++    }
++
++    // ------------------------------------------------------------------ personal note text
++
++    /**
++     * Exports this formula together with the variables it needs (directly or indirectly, defined in the bound list
++     * with a non-empty formula, in list order) as a single line of text.
++     */
++    @NonNull
++    public String toNoteText() {
++        final StringBuilder sb = new StringBuilder(NOTE_PREFIX);
++        sb.append(escapeNote(latFormula)).append(NOTE_SEPARATOR).append(escapeNote(lonFormula));
++        final VariableList vars = variableList;
++        if (vars != null) {
++            final Set<String> closure = new HashSet<>();
++            final List<String> todo = new ArrayList<>(getNeededVariables());
++            while (!todo.isEmpty()) {
++                final String v = todo.remove(todo.size() - 1);
++                if (closure.add(v)) {
++                    todo.addAll(VariableList.getReferencedVariables(vars.getFormula(v)));
++                }
++            }
++            for (String name : vars.getNames()) {
++                final String formula = vars.getFormula(name);
++                if (closure.contains(name) && formula != null && !formula.isEmpty()) {
++                    sb.append(NOTE_SEPARATOR).append(name).append('=').append(escapeNote(formula));
++                }
++            }
++        }
++        sb.append(NOTE_SUFFIX);
++        return sb.toString();
++    }
++
++    /**
++     * Imports a text created with {@link #toNoteText()}: merges its variables into the given list
++     * and returns a new formula bound to this list.
++     *
++     * @throws IllegalArgumentException if the text is not recognized (list is unchanged then)
++     */
++    @NonNull
++    public static CoordinateFormula fromNoteText(@Nullable final String note, @NonNull final VariableList variables) {
++        if (variables == null) {
++            throw new IllegalArgumentException("variable list must not be null");
++        }
++        final String text = note == null ? "" : note.trim();
++        if (!text.startsWith(NOTE_PREFIX) || !text.endsWith(NOTE_SUFFIX) || text.length() < NOTE_PREFIX.length() + NOTE_SUFFIX.length()) {
++            throw new IllegalArgumentException("Not a coordinate formula note: " + note);
++        }
++        final List<String> parts = splitNote(text.substring(NOTE_PREFIX.length(), text.length() - NOTE_SUFFIX.length()));
++        if (parts == null || parts.size() < 2) {
++            throw new IllegalArgumentException("Not a coordinate formula note: " + note);
++        }
++        final List<String[]> vars = new ArrayList<>();
++        for (int i = 2; i < parts.size(); i++) {
++            final String part = parts.get(i);
++            final int eq = part.indexOf('=');
++            if (eq < 0) {
++                throw new IllegalArgumentException("Not a coordinate formula note: " + note);
++            }
++            final String name = part.substring(0, eq);
++            if (!VariableList.isValidVariableName(name)) {
++                throw new IllegalArgumentException("Not a coordinate formula note: " + note);
++            }
++            vars.add(new String[]{name, part.substring(eq + 1)});
++        }
++        variables.merge(vars);
++        final CoordinateFormula cf = new CoordinateFormula(parts.get(0), parts.get(1));
++        cf.bind(variables);
++        return cf;
++    }
++
++    private static String escapeNote(final String text) {
++        final StringBuilder sb = new StringBuilder();
++        for (int i = 0; i < text.length(); i++) {
++            final char c = text.charAt(i);
++            switch (c) {
++                case NOTE_ESCAPE:
++                    sb.append(NOTE_ESCAPE).append(NOTE_ESCAPE);
++                    break;
++                case NOTE_SEPARATOR:
++                    sb.append(NOTE_ESCAPE).append(NOTE_SEPARATOR);
++                    break;
++                case '\n':
++                    sb.append(NOTE_ESCAPE).append('n');
++                    break;
++                case '\r':
++                    sb.append(NOTE_ESCAPE).append('r');
++                    break;
++                default:
++                    sb.append(c);
++                    break;
++            }
++        }
++        return sb.toString();
++    }
++
++    /** splits note content at unescaped separators and unescapes the parts. Returns null for invalid escapes */
++    @Nullable
++    private static List<String> splitNote(final String content) {
++        final List<String> parts = new ArrayList<>();
++        StringBuilder current = new StringBuilder();
++        boolean escaped = false;
++        for (int i = 0; i < content.length(); i++) {
++            final char c = content.charAt(i);
++            if (escaped) {
++                escaped = false;
++                if (c == 'n') {
++                    current.append('\n');
++                } else if (c == 'r') {
++                    current.append('\r');
++                } else if (c == NOTE_ESCAPE || c == NOTE_SEPARATOR) {
++                    current.append(c);
++                } else {
++                    return null;
++                }
++            } else if (c == NOTE_ESCAPE) {
++                escaped = true;
++            } else if (c == NOTE_SEPARATOR) {
++                parts.add(current.toString());
++                current = new StringBuilder();
++            } else {
++                current.append(c);
++            }
++        }
++        if (escaped) {
++            return null;
++        }
++        parts.add(current.toString());
++        return parts;
++    }
++
++    // ------------------------------------------------------------------ change listeners
++
++    public void addChangeListener(@Nullable final ChangeListener listener) {
++        if (listener != null && !getListeners().contains(listener)) {
++            getListeners().add(listener);
++        }
++    }
++
++    public void removeChangeListener(@Nullable final ChangeListener listener) {
++        getListeners().remove(listener);
++    }
++
++    boolean hasChangeListeners() {
++        return listeners != null && !listeners.isEmpty();
++    }
++
++    void fireCoordinatesChanged() {
++        for (ChangeListener l : new ArrayList<>(getListeners())) {
++            l.onCoordinatesChanged(this);
++        }
++    }
++
++    private List<ChangeListener> getListeners() {
++        if (listeners == null) {
++            listeners = new ArrayList<>();
++        }
++        return listeners;
++    }
++
++    /** executes a change of this formula and notifies listeners if the coordinates changed */
++    private void modify(final Runnable change) {
++        if (!hasChangeListeners()) {
++            change.run();
++            return;
++        }
++        final Geopoint before = getCoordinates();
++        change.run();
++        if (!Objects.equals(before, getCoordinates())) {
++            fireCoordinatesChanged();
++        }
++    }
++
++    // ------------------------------------------------------------------ formula text processing
++
++    /** returns index of the hemisphere letter of the text, or -1 if there is none */
++    private static int getHemisphereIndex(final String text, final boolean isLat) {
++        for (int i = 0; i < text.length(); i++) {
++            final char c = text.charAt(i);
++            if (!Character.isWhitespace(c) && !Character.isSpaceChar(c)) {
++                final String hemispheres = isLat ? "NS" : "EWO";
++                return hemispheres.indexOf(c) >= 0 ? i : -1;
++            }
++        }
++        return -1;
++    }
++
++    /** returns the index of the bracket closing the group opened at start, or -1 if there is none */
++    private static int findGroupEnd(final String text, final int start) {
++        final char open = text.charAt(start);
++        final char close = CLOSING_BRACKETS.charAt(OPENING_BRACKETS.indexOf(open));
++        int depth = 0;
++        for (int i = start; i < text.length(); i++) {
++            final char c = text.charAt(i);
++            if (c == open) {
++                depth++;
++            } else if (c == close) {
++                depth--;
++                if (depth == 0) {
++                    return i;
++                }
++            }
++        }
++        return -1;
++    }
++
++    private static void collectNeededVariables(final String text, final boolean isLat, final Set<String> result) {
++        final int hemi = getHemisphereIndex(text, isLat);
++        int i = hemi + 1;
++        while (i < text.length()) {
++            final char c = text.charAt(i);
++            if (OPENING_BRACKETS.indexOf(c) >= 0) {
++                final int end = findGroupEnd(text, i);
++                if (end < 0) {
++                    return;
++                }
++                result.addAll(VariableList.getReferencedVariables(text.substring(i + 1, end)));
++                i = end + 1;
++            } else {
++                if (c >= 'A' && c <= 'Z') {
++                    result.add(String.valueOf(c));
++                }
++                i++;
++            }
++        }
++    }
++
++    /** returns the text with all variables and bracket groups replaced, or null if this is not possible */
++    @Nullable
++    private static String substitute(final String text, final boolean isLat, final VariableList vars) {
++        final int hemi = getHemisphereIndex(text, isLat);
++        final StringBuilder sb = new StringBuilder(text.substring(0, hemi + 1));
++        int i = hemi + 1;
++        while (i < text.length()) {
++            final char c = text.charAt(i);
++            if (OPENING_BRACKETS.indexOf(c) >= 0) {
++                final int end = findGroupEnd(text, i);
++                if (end < 0) {
++                    return null;
++                }
++                final String value = evaluateGroup(text.substring(i + 1, end), vars);
++                if (value == null) {
++                    return null;
++                }
++                sb.append(value);
++                i = end + 1;
++            } else if (CLOSING_BRACKETS.indexOf(c) >= 0) {
++                return null;
++            } else if (c >= 'A' && c <= 'Z') {
++                final String value = toDigits(vars.getValue(String.valueOf(c)));
++                if (value == null) {
++                    return null;
++                }
++                sb.append(value);
++                i++;
++            } else {
++                sb.append(c);
++                i++;
++            }
++        }
++        return sb.toString();
++    }
++
++    @Nullable
++    private static String evaluateGroup(final String expression, final VariableList vars) {
++        final Calculator calc = VariableList.compileOrNull(expression);
++        if (calc == null) {
++            return null;
++        }
++        try {
++            final Object result = calc.evaluate(vars::getValue);
++            return result instanceof Number ? truncate((Number) result) : null;
++        } catch (RuntimeException re) {
++            return null;
++        }
++    }
++
++    @Nullable
++    private static String toDigits(@Nullable final Object value) {
++        if (value instanceof Number) {
++            return truncate((Number) value);
++        }
++        return value == null ? null : value.toString();
++    }
++
++    @Nullable
++    private static String truncate(final Number value) {
++        final double d = value.doubleValue();
++        if (Double.isNaN(d) || Double.isInfinite(d)) {
++            return null;
++        }
++        return String.valueOf((long) d);
++    }
++
++    @NonNull
++    @Override
++    public String toString() {
++        return "CoordinateFormula[" + latFormula + " / " + lonFormula + "]";
++    }
++}
+diff --git a/main/src/cgeo/geocaching/utils/calc/VariableList.java b/main/src/cgeo/geocaching/utils/calc/VariableList.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..a568d07d77e1a03d9422fe13e430f4cde1f36379
+--- /dev/null
++++ b/main/src/cgeo/geocaching/utils/calc/VariableList.java
+@@ -0,0 +1,489 @@
++package cgeo.geocaching.utils.calc;
++
++import cgeo.geocaching.location.Geopoint;
++
++import androidx.annotation.NonNull;
++import androidx.annotation.Nullable;
++
++import java.io.Serializable;
++import java.util.ArrayList;
++import java.util.Collections;
++import java.util.HashMap;
++import java.util.HashSet;
++import java.util.LinkedHashMap;
++import java.util.List;
++import java.util.Map;
++import java.util.Objects;
++import java.util.Set;
++import java.util.TreeSet;
++import java.util.regex.Pattern;
++
++/**
++ * The list of variables of a cache (name/formula pairs in list order), independent of the Android framework.
++ *
++ * Values and states of the variables are computed live from the formulas using {@link Calculator}.
++ * {@link CoordinateFormula}s can be bound to such a list; they are evaluated on its current content,
++ * count for its missing variables and are notified about changes of their coordinates.
++ */
++public class VariableList implements Serializable {
++
++    private static final long serialVersionUID = 1L;
++
++    private static final Pattern VALID_NAME = Pattern.compile("[A-Za-z][A-Za-z0-9]*");
++    private static final String STATE_PREFIX = "VL1:";
++
++    /** variable names in list order */
++    private final ArrayList<String> names = new ArrayList<>();
++    /** formulas per variable name (never null) */
++    private final HashMap<String, String> formulas = new HashMap<>();
++
++    /** saved content: names in list order and their formulas */
++    private final ArrayList<String> savedNames = new ArrayList<>();
++    private final HashMap<String, String> savedFormulas = new HashMap<>();
++
++    /** coordinate formulas bound to this list (identity semantics) */
++    private final ArrayList<CoordinateFormula> boundFormulas = new ArrayList<>();
++
++    /** lazily computed states/values of the variables, invalidated on every change */
++    private transient Map<String, VarResult> results;
++
++    private static final class VarResult {
++        private final CalculatorMap.State state;
++        private final Object value;
++
++        VarResult(final CalculatorMap.State state, final Object value) {
++            this.state = state;
++            this.value = value;
++        }
++    }
++
++    public VariableList() {
++        // empty list
++    }
++
++    /** A valid name starts with a letter which is followed only by letters or digits */
++    public static boolean isValidVariableName(@Nullable final String name) {
++        return name != null && VALID_NAME.matcher(name).matches();
++    }
++
++    // ------------------------------------------------------------------ modification
++
++    /** Adds a variable at the end of the list or changes the formula of an existing one. A null formula is the empty formula */
++    public void put(@Nullable final String name, @Nullable final String formula) {
++        checkValidName(name);
++        final String f = formula == null ? "" : formula;
++        if (f.equals(formulas.get(name))) {
++            return;
++        }
++        modify(() -> putInternal(name, f));
++    }
++
++    /** removes a variable. Returns false (and changes nothing) if name is not in the list */
++    public boolean remove(@Nullable final String name) {
++        if (!contains(name)) {
++            return false;
++        }
++        modify(() -> {
++            names.remove(name);
++            formulas.remove(name);
++        });
++        return true;
++    }
++
++    /** renames a variable, keeping its formula and position. Formulas referencing the old name are not changed */
++    public void rename(@Nullable final String oldName, @Nullable final String newName) {
++        checkValidName(newName);
++        if (!contains(oldName)) {
++            throw new IllegalArgumentException("Variable not in list: " + oldName);
++        }
++        if (oldName.equals(newName)) {
++            return;
++        }
++        if (contains(newName)) {
++            throw new IllegalArgumentException("Variable already in list: " + newName);
++        }
++        modify(() -> {
++            final int idx = names.indexOf(oldName);
++            names.set(idx, newName);
++            formulas.put(newName, formulas.remove(oldName));
++        });
++    }
++
++    /** sorts the list by variable name (ascending {@link String#compareTo}) */
++    public void sortByName() {
++        final List<String> sorted = new ArrayList<>(names);
++        Collections.sort(sorted);
++        if (sorted.equals(names)) {
++            return;
++        }
++        modify(() -> {
++            names.clear();
++            names.addAll(sorted);
++        });
++    }
++
++    /** removes all variables. Bound coordinate formulas stay bound */
++    public void clear() {
++        if (names.isEmpty()) {
++            return;
++        }
++        modify(() -> {
++            names.clear();
++            formulas.clear();
++        });
++    }
++
++    /** appends all missing variables with an empty formula, in ascending name order */
++    public void addAllMissing() {
++        final Set<String> missing = new TreeSet<>(getMissingVariables());
++        if (missing.isEmpty()) {
++            return;
++        }
++        modify(() -> {
++            for (String m : missing) {
++                putInternal(m, "");
++            }
++        });
++    }
++
++    // ------------------------------------------------------------------ reading
++
++    /** names in list order (a copy) */
++    @NonNull
++    public List<String> getNames() {
++        return new ArrayList<>(names);
++    }
++
++    public boolean contains(@Nullable final String name) {
++        return name != null && formulas.containsKey(name);
++    }
++
++    public int size() {
++        return names.size();
++    }
++
++    /** formula of a variable, null if name is not in the list */
++    @Nullable
++    public String getFormula(@Nullable final String name) {
++        return name == null ? null : formulas.get(name);
++    }
++
++    /** state of a variable, null if name is not in the list */
++    @Nullable
++    public CalculatorMap.State getState(@Nullable final String name) {
++        final VarResult r = getResult(name);
++        return r == null ? null : r.state;
++    }
++
++    /** value of a variable if its state is OK, null otherwise */
++    @Nullable
++    public Object getValue(@Nullable final String name) {
++        final VarResult r = getResult(name);
++        return r == null || r.state != CalculatorMap.State.OK ? null : r.value;
++    }
++
++    /**
++     * Variables referenced by formulas of this list or needed by coordinate formulas bound to this list
++     * but not defined in this list (a copy)
++     */
++    @NonNull
++    public Set<String> getMissingVariables() {
++        final Set<String> missing = new HashSet<>();
++        for (String name : names) {
++            missing.addAll(getReferencedVariables(formulas.get(name)));
++        }
++        for (CoordinateFormula cf : boundFormulas) {
++            missing.addAll(cf.getNeededVariables());
++        }
++        missing.removeAll(formulas.keySet());
++        return missing;
++    }
++
++    // ------------------------------------------------------------------ saving / restoring
++
++    /** returns the content of this list as a plain-text string. The current content becomes the saved content */
++    @NonNull
++    public String toStateString() {
++        final StringBuilder sb = new StringBuilder(STATE_PREFIX);
++        for (String name : names) {
++            appendToken(sb, name);
++            appendToken(sb, formulas.get(name));
++        }
++        markSaved();
++        return sb.toString();
++    }
++
++    /** creates a new list from a string created with {@link #toStateString()} */
++    @NonNull
++    public static VariableList fromStateString(@NonNull final String state) {
++        if (state == null || !state.startsWith(STATE_PREFIX)) {
++            throw new IllegalArgumentException("Not a variable list state: " + state);
++        }
++        final List<String> tokens = readTokens(state, STATE_PREFIX.length());
++        if (tokens.size() % 2 != 0) {
++            throw new IllegalArgumentException("Invalid variable list state: " + state);
++        }
++        final VariableList list = new VariableList();
++        for (int i = 0; i < tokens.size(); i += 2) {
++            final String name = tokens.get(i);
++            list.checkValidName(name);
++            list.putInternal(name, tokens.get(i + 1));
++        }
++        list.markSaved();
++        return list;
++    }
++
++    /** true if the current content (names, order, formulas) differs from the last saved content */
++    public boolean hasUnsavedChanges() {
++        return !names.equals(savedNames) || !formulas.equals(savedFormulas);
++    }
++
++    /** restores the last saved content */
++    public void discardUnsavedChanges() {
++        if (!hasUnsavedChanges()) {
++            return;
++        }
++        modify(() -> {
++            names.clear();
++            formulas.clear();
++            names.addAll(savedNames);
++            formulas.putAll(savedFormulas);
++        });
++    }
++
++    // ------------------------------------------------------------------ package-internal API for CoordinateFormula
++
++    /** registers a coordinate formula as bound to this list */
++    void registerFormula(@NonNull final CoordinateFormula formula) {
++        if (!containsFormula(formula)) {
++            boundFormulas.add(formula);
++        }
++    }
++
++    /** unregisters a coordinate formula bound to this list */
++    void unregisterFormula(@NonNull final CoordinateFormula formula) {
++        for (int i = 0; i < boundFormulas.size(); i++) {
++            if (boundFormulas.get(i) == formula) {
++                boundFormulas.remove(i);
++                return;
++            }
++        }
++    }
++
++    private boolean containsFormula(final CoordinateFormula formula) {
++        for (CoordinateFormula cf : boundFormulas) {
++            if (cf == formula) {
++                return true;
++            }
++        }
++        return false;
++    }
++
++    /** returns true if the variable is defined in the list and its state is OK */
++    boolean isOk(final String name) {
++        return getState(name) == CalculatorMap.State.OK;
++    }
++
++    /**
++     * Merges variables into this list as one operation: variables not in the list are appended in the given order,
++     * variables with an empty formula take the given formula, all others are kept.
++     */
++    void merge(@NonNull final List<String[]> variables) {
++        final Map<String, String> toApply = new LinkedHashMap<>();
++        for (String[] v : variables) {
++            final String current = toApply.containsKey(v[0]) ? toApply.get(v[0]) : formulas.get(v[0]);
++            if (current == null || current.isEmpty()) {
++                toApply.put(v[0], v[1] == null ? "" : v[1]);
++            }
++        }
++        boolean changes = false;
++        for (Map.Entry<String, String> e : toApply.entrySet()) {
++            if (!e.getValue().equals(formulas.get(e.getKey()))) {
++                changes = true;
++                break;
++            }
++        }
++        if (!changes) {
++            return;
++        }
++        modify(() -> {
++            for (Map.Entry<String, String> e : toApply.entrySet()) {
++                putInternal(e.getKey(), e.getValue());
++            }
++        });
++    }
++
++    /** returns the variables referenced by the given formula by calculator grammar (empty for invalid formulas) */
++    @NonNull
++    static Set<String> getReferencedVariables(@Nullable final String formula) {
++        final Calculator calc = compileOrNull(formula);
++        return calc == null ? new HashSet<>() : calc.getNeededVariables();
++    }
++
++    @Nullable
++    static Calculator compileOrNull(@Nullable final String formula) {
++        if (formula == null) {
++            return null;
++        }
++        try {
++            return Calculator.compile(formula);
++        } catch (RuntimeException re) {
++            return null;
++        }
++    }
++
++    // ------------------------------------------------------------------ internals
++
++    private void checkValidName(final String name) {
++        if (!isValidVariableName(name)) {
++            throw new IllegalArgumentException("Invalid variable name: '" + name + "'");
++        }
++    }
++
++    private void putInternal(final String name, final String formula) {
++        if (!formulas.containsKey(name)) {
++            names.add(name);
++        }
++        formulas.put(name, formula == null ? "" : formula);
++    }
++
++    private void markSaved() {
++        savedNames.clear();
++        savedNames.addAll(names);
++        savedFormulas.clear();
++        savedFormulas.putAll(formulas);
++    }
++
++    /** executes a change of the list content and notifies bound formulas whose coordinates changed */
++    private void modify(final Runnable change) {
++        final List<CoordinateFormula> watched = new ArrayList<>();
++        final List<Geopoint> before = new ArrayList<>();
++        for (CoordinateFormula cf : boundFormulas) {
++            if (cf.hasChangeListeners()) {
++                watched.add(cf);
++                before.add(cf.getCoordinates());
++            }
++        }
++        change.run();
++        results = null;
++        for (int i = 0; i < watched.size(); i++) {
++            final CoordinateFormula cf = watched.get(i);
++            if (!Objects.equals(before.get(i), cf.getCoordinates())) {
++                cf.fireCoordinatesChanged();
++            }
++        }
++    }
++
++    @Nullable
++    private VarResult getResult(@Nullable final String name) {
++        if (!contains(name)) {
++            return null;
++        }
++        if (results == null) {
++            results = computeResults();
++        }
++        return results.get(name);
++    }
++
++    private Map<String, VarResult> computeResults() {
++        final Map<String, Calculator> calcs = new HashMap<>();
++        final Map<String, Set<String>> needs = new HashMap<>();
++        for (String name : names) {
++            final Calculator calc = compileOrNull(formulas.get(name));
++            calcs.put(name, calc);
++            needs.put(name, calc == null ? Collections.emptySet() : calc.getNeededVariables());
++        }
++        final Map<String, VarResult> res = new HashMap<>();
++        for (String name : names) {
++            if (isOnCycle(name, needs)) {
++                res.put(name, new VarResult(CalculatorMap.State.CYCLE, null));
++            }
++        }
++        for (String name : names) {
++            evaluate(name, calcs, needs, res);
++        }
++        return res;
++    }
++
++    /** returns true if var can reach itself through the dependencies between variables of this list */
++    private static boolean isOnCycle(final String var, final Map<String, Set<String>> needs) {
++        final Set<String> visited = new HashSet<>();
++        final List<String> todo = new ArrayList<>(needs.get(var));
++        while (!todo.isEmpty()) {
++            final String v = todo.remove(todo.size() - 1);
++            if (v.equals(var)) {
++                return true;
++            }
++            if (visited.add(v) && needs.containsKey(v)) {
++                todo.addAll(needs.get(v));
++            }
++        }
++        return false;
++    }
++
++    private static VarResult evaluate(final String var, final Map<String, Calculator> calcs, final Map<String, Set<String>> needs, final Map<String, VarResult> res) {
++        final VarResult existing = res.get(var);
++        if (existing != null) {
++            return existing;
++        }
++        VarResult result = new VarResult(CalculatorMap.State.ERROR, null);
++        final Calculator calc = calcs.get(var);
++        if (calc != null) {
++            boolean allOk = true;
++            for (String n : needs.get(var)) {
++                if (!calcs.containsKey(n) || evaluate(n, calcs, needs, res).state != CalculatorMap.State.OK) {
++                    allOk = false;
++                    break;
++                }
++            }
++            if (allOk) {
++                try {
++                    final Object value = calc.evaluate(n -> {
++                        final VarResult r = res.get(n);
++                        return r == null || r.state != CalculatorMap.State.OK ? null : r.value;
++                    });
++                    if (value != null) {
++                        result = new VarResult(CalculatorMap.State.OK, value);
++                    }
++                } catch (RuntimeException re) {
++                    // evaluation failed -> error state
++                }
++            }
++        }
++        res.put(var, result);
++        return result;
++    }
++
++    // ------------------------------------------------------------------ token format helpers (length-prefixed strings)
++
++    /** appends a token as "length:text" */
++    static void appendToken(final StringBuilder sb, final String text) {
++        final String t = text == null ? "" : text;
++        sb.append(t.length()).append(':').append(t);
++    }
++
++    /** reads all tokens written with {@link #appendToken(StringBuilder, String)} starting at the given position */
++    @NonNull
++    static List<String> readTokens(final String text, final int start) {
++        final List<String> tokens = new ArrayList<>();
++        int pos = start;
++        while (pos < text.length()) {
++            final int colon = text.indexOf(':', pos);
++            if (colon <= pos) {
++                throw new IllegalArgumentException("Invalid state string: " + text);
++            }
++            final int len;
++            try {
++                len = Integer.parseInt(text.substring(pos, colon));
++            } catch (NumberFormatException nfe) {
++                throw new IllegalArgumentException("Invalid state string: " + text, nfe);
++            }
++            if (len < 0 || colon + 1 + len > text.length()) {
++                throw new IllegalArgumentException("Invalid state string: " + text);
++            }
++            tokens.add(text.substring(colon + 1, colon + 1 + len));
++            pos = colon + 1 + len;
++        }
++        return tokens;
++    }
++}
+diff --git a/tests/src/cgeo/geocaching/utils/calc/VariableListSelfTest.java b/tests/src/cgeo/geocaching/utils/calc/VariableListSelfTest.java
+new file mode 100644
+index 0000000000000000000000000000000000000000..e9ade97d5871a2a3b7ae190edae5a38cd489dad9
+--- /dev/null
++++ b/tests/src/cgeo/geocaching/utils/calc/VariableListSelfTest.java
+@@ -0,0 +1,444 @@
++package cgeo.geocaching.utils.calc;
++
++import cgeo.geocaching.location.Geopoint;
++import static cgeo.geocaching.utils.calc.CalculatorMap.State.CYCLE;
++import static cgeo.geocaching.utils.calc.CalculatorMap.State.ERROR;
++import static cgeo.geocaching.utils.calc.CalculatorMap.State.OK;
++
++import java.io.ByteArrayInputStream;
++import java.io.ByteArrayOutputStream;
++import java.io.ObjectInputStream;
++import java.io.ObjectOutputStream;
++import java.util.ArrayList;
++import java.util.List;
++
++import org.junit.Test;
++import static org.assertj.core.api.Java6Assertions.assertThat;
++import static org.assertj.core.api.Java6Assertions.fail;
++
++public class VariableListSelfTest {
++
++    private static final String LON = "E 9° 7.890'";
++
++    private static VariableList list(final String... nf) {
++        final VariableList l = new VariableList();
++        for (int i = 0; i < nf.length; i += 2) {
++            l.put(nf[i], nf[i + 1]);
++        }
++        return l;
++    }
++
++    private static CoordinateFormula cf(final String lat, final String lon, final VariableList l) {
++        final CoordinateFormula f = new CoordinateFormula(lat, lon);
++        f.bind(l);
++        return f;
++    }
++
++    private static Geopoint lat(final String min) {
++        return new Geopoint("N 48° 12." + min + "'", LON);
++    }
++
++    private static void assertValue(final VariableList l, final String n, final double v) {
++        assertThat(l.getState(n)).as(n).isEqualTo(OK);
++        assertThat(((Number) l.getValue(n)).doubleValue()).as(n).isEqualTo(v);
++    }
++
++    private static void assertError(final VariableList l, final String n) {
++        assertThat(l.getState(n)).as(n).isIn(ERROR, CYCLE);
++        assertThat(l.getValue(n)).isNull();
++    }
++
++    private static void expectIae(final Runnable r) {
++        try {
++            r.run();
++            fail("expected IAE");
++        } catch (IllegalArgumentException expected) {
++            // ok
++        }
++    }
++
++    @SuppressWarnings("unchecked")
++    private static <T> T roundtrip(final T o) throws Exception {
++        final ByteArrayOutputStream bos = new ByteArrayOutputStream();
++        final ObjectOutputStream oos = new ObjectOutputStream(bos);
++        oos.writeObject(o);
++        oos.close();
++        return (T) new ObjectInputStream(new ByteArrayInputStream(bos.toByteArray())).readObject();
++    }
++
++    @Test
++    public void variableListBasics() {
++        final VariableList l = list("C1", "1", "A", "2", "B", "3", "Q", "A+1");
++        assertThat(l.getNames()).containsExactly("C1", "A", "B", "Q");
++        assertValue(l, "Q", 3);
++        l.put("A", "5");
++        assertThat(l.getNames()).containsExactly("C1", "A", "B", "Q");
++        assertValue(l, "Q", 6);
++        l.rename("A", "D");
++        assertThat(l.getNames()).containsExactly("C1", "D", "B", "Q");
++        assertValue(l, "D", 5);
++        assertError(l, "Q");
++        assertThat(l.getMissingVariables()).containsOnly("A");
++        l.sortByName();
++        assertThat(l.getNames()).containsExactly("B", "C1", "D", "Q");
++        l.put("X", "Y");
++        l.put("Y", "X");
++        assertThat(l.getState("X")).isEqualTo(CYCLE);
++        assertThat(l.getState("Y")).isEqualTo(CYCLE);
++        l.put("Z", "X+1");
++        assertThat(l.getState("Z")).isEqualTo(ERROR);
++        l.put("S", "S");
++        assertThat(l.getState("S")).isEqualTo(CYCLE);
++        l.clear();
++        assertThat(l.size()).isEqualTo(0);
++        assertThat(l.getMissingVariables()).isEmpty();
++        assertThat(l.getState("X")).isNull();
++        assertThat(l.contains("X")).isFalse();
++    }
++
++    @Test
++    public void nameRuleAndRejections() {
++        for (String n : new String[]{"A", "a", "A1", "LON1", "abc9Z"}) {
++            assertThat(VariableList.isValidVariableName(n)).as(n).isTrue();
++        }
++        for (String n : new String[]{"1A", "A-1", "A_1", "A B", "", null, "$A"}) {
++            assertThat(VariableList.isValidVariableName(n)).as(n).isFalse();
++        }
++        final VariableList l = list("A1", "5", "Q", "$A1+1", "B", "2");
++        expectIae(() -> l.put("1A", "1"));
++        expectIae(() -> l.put("", "1"));
++        expectIae(() -> l.put(null, "1"));
++        expectIae(() -> l.rename("A1", "9X"));
++        expectIae(() -> l.rename("NOPE", "Z"));
++        expectIae(() -> l.rename("A1", "B"));
++        assertThat(l.getNames()).containsExactly("A1", "Q", "B");
++        assertValue(l, "Q", 6);
++        assertThat(l.remove("NOPE")).isFalse();
++        final VariableList l2 = list("B", "A+1", "X", "4");
++        l2.rename("X", "A");
++        assertThat(l2.getNames()).containsExactly("B", "A");
++        assertValue(l2, "B", 5);
++    }
++
++    @Test
++    public void missing() {
++        final VariableList l = list("B", "A+C", "D", "1");
++        assertThat(l.getMissingVariables()).containsOnly("A", "C");
++        l.addAllMissing();
++        assertThat(l.getNames()).containsExactly("B", "D", "A", "C");
++        assertThat(l.getState("A")).isEqualTo(ERROR);
++        assertThat(l.getMissingVariables()).isEmpty();
++        assertThat(l.remove("C")).isTrue();
++        assertThat(l.remove("D")).isTrue();
++        assertThat(l.getMissingVariables()).containsOnly("C");
++        l.rename("A", "Z");
++        assertThat(l.getMissingVariables()).containsOnly("A", "C");
++
++        final VariableList v = list("S", "'abc'", "N", "0.5", "Z", "", "E", "B+");
++        assertThat(v.getValue("S")).isEqualTo("abc");
++        assertValue(v, "N", 0.5);
++        assertThat(v.getState("Z")).isEqualTo(ERROR);
++        assertThat(v.getState("E")).isEqualTo(ERROR);
++        assertThat(v.getMissingVariables()).isEmpty();
++    }
++
++    @Test
++    public void coordinateEvaluation() {
++        final VariableList l = new VariableList();
++        final CoordinateFormula f = cf("N 48° 1(cs(A)).(B*100+45)'", "E 9° 7.($LON1)'", l);
++        assertThat(f.getNeededVariables()).containsOnly("A", "B", "LON1");
++        assertThat(l.getMissingVariables()).containsOnly("A", "B", "LON1");
++        l.put("A", "123");
++        l.put("B", "2");
++        l.put("LON1", "890");
++        assertThat(f.getCoordinates()).isEqualTo(new Geopoint("N 48° 16.245'", LON));
++
++        final VariableList l3 = list("X", "10000000", "Y", "0.5", "W", "'abc'");
++        assertThat(cf("N 48° 1(X/10000000).(Y*2+344)'", "E 9° 7.(length(W)*297-1)'", l3).getCoordinates())
++                .isEqualTo(new Geopoint("N 48° 11.345'", LON));
++
++        final VariableList l4 = list("A", "3", "B", "4", "C", "5", "G", "4", "H", "9", "J", "0", "K", "B+");
++        for (String lon : new String[]{"E 9° 7.(G*2)HJ'", "E 9° 7.[G*2]HJ'", "E 9° 7.{G*2}HJ'"}) {
++            assertThat(cf("N 48° 12.ABC'", lon, l4).getCoordinates()).isEqualTo(lat("345"));
++        }
++        assertThat(cf("N 48° 12.ABD'", LON, l4).getCoordinates()).isNull();
++        assertThat(cf("N 48° 12.ABK'", LON, l4).getCoordinates()).isNull();
++        assertThat(cf("N 48° 12.(A'", LON, l4).getCoordinates()).isNull();
++        assertThat(cf("N 48° 12.A)'", LON, l4).getCoordinates()).isNull();
++
++        final VariableList l5 = list("A", "7", "B", "12");
++        assertThat(cf("N 48° 1A2.345'", LON, l5).getCoordinates()).isNull();
++        assertThat(cf("N 48° A.345'", "E 9° B.890'", l5).getCoordinates()).isEqualTo(new Geopoint("N 48° 7.345'", "E 9° 12.890'"));
++        assertThat(cf("N 48° 1(A/2).345'", "E 9° 7.(A*127.1)'", l5).getCoordinates()).isEqualTo(new Geopoint("N 48° 13.345'", "E 9° 7.889'"));
++
++        final CoordinateFormula u = new CoordinateFormula("N 48° 12.345'", LON);
++        assertThat(u.getCoordinates()).isNull();
++        u.bind(new VariableList());
++        assertThat(u.getCoordinates()).isEqualTo(lat("345"));
++
++        final VariableList h = list("A", "8", "B", "9", "C", "0");
++        final CoordinateFormula f1 = cf("S 12° 34.567'", "O 9° 7.ABC'", h);
++        final CoordinateFormula f2 = cf("N 12° 34.567'", "W 9° 7.ABC'", h);
++        assertThat(f1.getNeededVariables()).containsOnly("A", "B", "C");
++        assertThat(f1.getCoordinates()).isEqualTo(new Geopoint("S 12° 34.567'", "E 9° 7.890'"));
++        assertThat(f2.getCoordinates()).isEqualTo(new Geopoint("N 12° 34.567'", "W 9° 7.890'"));
++        h.put("O", "5");
++        h.put("S", "1");
++        h.put("W", "2");
++        assertThat(f1.getCoordinates()).isEqualTo(new Geopoint("S 12° 34.567'", "E 9° 7.890'"));
++        assertThat(f2.getCoordinates()).isEqualTo(new Geopoint("N 12° 34.567'", "W 9° 7.890'"));
++    }
++
++    @Test
++    public void staleAndBinding() {
++        final VariableList l = list("A", "1", "B", "A+1", "C", "7");
++        final CoordinateFormula f1 = cf("N 48° 12.B45'", LON, l);
++        final CoordinateFormula f2 = cf("N 48° 12.A00'", LON, l);
++        assertThat(f1.getCoordinates()).isEqualTo(lat("245"));
++        l.put("A", "3");
++        assertThat(f1.getCoordinates()).isEqualTo(lat("445"));
++        assertThat(f2.getCoordinates()).isEqualTo(lat("300"));
++        l.remove("A");
++        assertThat(f2.getCoordinates()).isNull();
++        l.put("A", "4");
++        assertThat(f2.getCoordinates()).isEqualTo(lat("400"));
++        l.rename("A", "Z");
++        assertThat(f2.getCoordinates()).isNull();
++        l.rename("Z", "A");
++        assertThat(f2.getCoordinates()).isEqualTo(lat("400"));
++
++        final VariableList m = list("A", "1");
++        final CoordinateFormula f = cf("N 48° 12.AB5'", "E 9° 7.(cs(K))90'", m);
++        assertThat(m.getMissingVariables()).containsOnly("B", "K");
++        m.addAllMissing();
++        assertThat(m.getMissingVariables()).isEmpty();
++        m.put("B", "3");
++        m.put("K", "8");
++        assertThat(f.getCoordinates()).isEqualTo(lat("135"));
++        m.remove("K");
++        assertThat(m.getMissingVariables()).containsOnly("K");
++        f.setLonFormula(LON);
++        assertThat(m.getMissingVariables()).isEmpty();
++
++        final VariableList l1 = new VariableList();
++        final VariableList l2 = new VariableList();
++        final CoordinateFormula q = new CoordinateFormula("N 48° 12.Q00'", LON);
++        q.bind(l1);
++        assertThat(l1.getMissingVariables()).containsOnly("Q");
++        q.bind(l2);
++        assertThat(l1.getMissingVariables()).isEmpty();
++        assertThat(l2.getMissingVariables()).containsOnly("Q");
++        q.bind(null);
++        assertThat(l2.getMissingVariables()).isEmpty();
++    }
++
++    @Test
++    public void persistence() throws Exception {
++        final String x1 = "length('a|b;c=d''e\n')";
++        final VariableList l = list("B", "A+$X1", "A", "2", "X1", x1, "Z", "", "Y", "W*2");
++        final VariableList l2 = VariableList.fromStateString(l.toStateString());
++        assertThat(l2.getNames()).containsExactly("B", "A", "X1", "Z", "Y");
++        assertThat(l2.getFormula("X1")).isEqualTo(x1);
++        assertThat(l2.getFormula("Z")).isEqualTo("");
++        assertValue(l2, "X1", 10);
++        assertValue(l2, "B", 12);
++        assertThat(l2.getMissingVariables()).containsOnly("W");
++        assertThat(l2.hasUnsavedChanges()).isFalse();
++
++        final String weird = "a\"b'c;d|e=f\\g\nh\r\ti ü€ {[(\u0000";
++        final VariableList w = list("A", weird, "B", "", "C", "|||;;;===", "D", "\n", "E", "12:3:");
++        final VariableList w2 = VariableList.fromStateString(w.toStateString());
++        assertThat(w2.getNames()).containsExactly("A", "B", "C", "D", "E");
++        for (String n : w.getNames()) {
++            assertThat(w2.getFormula(n)).isEqualTo(w.getFormula(n));
++        }
++        final CoordinateFormula wf = CoordinateFormula.fromStateString(new CoordinateFormula(weird, "|||;;;===").toStateString(), null);
++        assertThat(wf.getLatFormula()).isEqualTo(weird);
++        assertThat(wf.getLonFormula()).isEqualTo("|||;;;===");
++        assertThat(wf.getVariableList()).isNull();
++
++        final VariableList s = list("A", "3", "B", "4", "C", "5", "G", "4", "H", "9", "J", "0", "M", "Q+1");
++        final CoordinateFormula f = cf("N 48° 12.ABC'", "E 9° 7.(G*2)HJ'", s);
++        final List<Geopoint> seen = new ArrayList<>();
++        final Object nonSerializable = new Object();
++        f.addChangeListener(ff -> seen.add(nonSerializable == null ? null : ff.getCoordinates()));
++        final CoordinateFormula f2 = roundtrip(f);
++        final VariableList s2 = f2.getVariableList();
++        assertThat(s2).isNotNull().isNotSameAs(s);
++        assertThat(s2.getNames()).containsExactly("A", "B", "C", "G", "H", "J", "M");
++        assertThat(f2.getCoordinates()).isEqualTo(lat("345"));
++        assertThat(s2.getMissingVariables()).containsOnly("Q");
++        s2.put("A", "6");
++        assertThat(f2.getCoordinates()).isEqualTo(lat("645"));
++        assertThat(f.getCoordinates()).isEqualTo(lat("345"));
++        assertThat(seen).isEmpty();
++        s.put("B", "1");
++        assertThat(seen).hasSize(1);
++        assertThat(f2.getCoordinates()).isEqualTo(lat("645"));
++
++        final VariableList ls = roundtrip(l);
++        assertThat(ls.getNames()).containsExactly("B", "A", "X1", "Z", "Y");
++        assertValue(ls, "B", 12);
++        assertThat(ls.getMissingVariables()).containsOnly("W");
++    }
++
++    @Test
++    public void notes() {
++        final VariableList l = list("C", "7", "U", "9", "A", "2", "B", "A+1", "X1", "5", "Z", "");
++        final CoordinateFormula f = cf("N 48° 12.B(C)5'", "E 9° 7.8($X1)0'", l);
++        final CoordinateFormula fz = cf("N 48° 12.Z00'", LON, l);
++        l.toStateString();
++        final String t1 = f.toNoteText();
++        assertThat(l.hasUnsavedChanges()).isFalse();
++        assertThat(t1).doesNotContain("\n").doesNotContain("\r");
++        final VariableList l2 = new VariableList();
++        final CoordinateFormula fi = CoordinateFormula.fromNoteText(t1, l2);
++        assertThat(l2.getNames()).containsExactly("C", "A", "B", "X1");
++        assertThat(l2.getFormula("B")).isEqualTo("A+1");
++        assertThat(fi.getLatFormula()).isEqualTo(f.getLatFormula());
++        assertThat(fi.getCoordinates()).isEqualTo(new Geopoint("N 48° 12.375'", "E 9° 7.850'"));
++        assertThat(fi.getVariableList()).isSameAs(l2);
++
++        final VariableList l4 = new VariableList();
++        final CoordinateFormula fzi = CoordinateFormula.fromNoteText(fz.toNoteText(), l4);
++        assertThat(l4.size()).isEqualTo(0);
++        assertThat(l4.getMissingVariables()).containsOnly("Z");
++        assertThat(fzi.getCoordinates()).isNull();
++
++        final VariableList n = list("V", "1", "K2", "3", "A", "$K2", "W", "V+1", "B", "A+1");
++        final VariableList n2 = new VariableList();
++        final CoordinateFormula nf = CoordinateFormula.fromNoteText(cf("N 48° 12.B00'", LON, n).toNoteText(), n2);
++        assertThat(n2.getNames()).containsExactly("K2", "A", "B");
++        assertThat(nf.getCoordinates()).isEqualTo(lat("400"));
++
++        final VariableList src = list("A", "2", "B", "A+1", "C", "7");
++        final String t = cf("N 48° 12.B(C)5'", LON, src).toNoteText();
++        final VariableList target = list("C", "1", "B", "", "Q", "A*0+3");
++        final CoordinateFormula ti = CoordinateFormula.fromNoteText(t, target);
++        assertThat(target.getNames()).containsExactly("C", "B", "Q", "A");
++        assertThat(target.getFormula("C")).isEqualTo("1");
++        assertThat(target.getFormula("B")).isEqualTo("A+1");
++        assertThat(ti.getCoordinates()).isEqualTo(lat("315"));
++        expectIae(() -> CoordinateFormula.fromNoteText("hello world", target));
++        expectIae(() -> CoordinateFormula.fromNoteText("", target));
++        assertThat(target.getNames()).containsExactly("C", "B", "Q", "A");
++        target.put("C", "2");
++        assertThat(ti.getCoordinates()).isEqualTo(lat("325"));
++
++        // special characters in note
++        final VariableList sp = list("A", "length('x=y;{}\\\\''')");
++        final CoordinateFormula spf = cf("N 48° 1(A).345' {x}", "E 9° 7.890'", sp);
++        final VariableList sp2 = new VariableList();
++        final CoordinateFormula spi = CoordinateFormula.fromNoteText(spf.toNoteText(), sp2);
++        assertThat(sp2.getFormula("A")).isEqualTo(sp.getFormula("A"));
++        assertThat(spi.getLatFormula()).isEqualTo(spf.getLatFormula());
++        final VariableList pl = list("A", "length('a|b\n\\n')");
++        final String pn = cf("N 48° 1(A).345'", LON, pl).toNoteText();
++        assertThat(pn).doesNotContain("\n").doesNotContain("\r");
++        final VariableList pl2 = new VariableList();
++        assertThat(CoordinateFormula.fromNoteText(pn, pl2).getCoordinates()).isEqualTo(new Geopoint("N 48° 16.345'", LON));
++        assertThat(pl2.getFormula("A")).isEqualTo(pl.getFormula("A"));
++        expectIae(() -> CoordinateFormula.fromNoteText("{CC|a}", pl2));
++        expectIae(() -> CoordinateFormula.fromNoteText("{CC|a|b|1A=3}", pl2));
++        assertThat(pl2.getNames()).containsExactly("A");
++    }
++
++    @Test
++    public void unsavedChanges() {
++        final VariableList l = new VariableList();
++        assertThat(l.hasUnsavedChanges()).isFalse();
++        l.put("A", "1");
++        assertThat(l.hasUnsavedChanges()).isTrue();
++        final String s = l.toStateString();
++        l.put("A", "1");
++        assertThat(l.hasUnsavedChanges()).isFalse();
++        l.put("A", "2");
++        assertThat(l.hasUnsavedChanges()).isTrue();
++        l.put("A", "1");
++        assertThat(l.hasUnsavedChanges()).isFalse();
++        final CoordinateFormula f = cf("N 48° 12.A00'", LON, l);
++        f.getCoordinates();
++        f.toNoteText();
++        f.bind(null);
++        f.bind(l);
++        assertThat(l.hasUnsavedChanges()).isFalse();
++        l.put("B", "5");
++        l.rename("B", "C");
++        l.put("A", "3");
++        assertThat(f.getCoordinates()).isEqualTo(lat("300"));
++        l.discardUnsavedChanges();
++        assertThat(l.getNames()).containsExactly("A");
++        assertThat(l.hasUnsavedChanges()).isFalse();
++        assertThat(f.getCoordinates()).isEqualTo(lat("100"));
++        assertThat(VariableList.fromStateString(s).hasUnsavedChanges()).isFalse();
++        l.clear();
++        assertThat(f.getCoordinates()).isNull();
++        l.discardUnsavedChanges();
++        assertThat(f.getCoordinates()).isEqualTo(lat("100"));
++
++        final VariableList o = list("B", "1", "A", "2");
++        o.toStateString();
++        o.sortByName();
++        assertThat(o.hasUnsavedChanges()).isTrue();
++        o.discardUnsavedChanges();
++        assertThat(o.getNames()).containsExactly("B", "A");
++        o.sortByName();
++        o.toStateString();
++        o.sortByName();
++        assertThat(o.hasUnsavedChanges()).isFalse();
++
++        final VariableList c = list("C", "1");
++        c.toStateString();
++        final CoordinateFormula imp = CoordinateFormula.fromNoteText(cf("N 48° 12.B00'", LON, list("A", "2", "B", "A+1")).toNoteText(), c);
++        assertThat(c.getNames()).containsExactly("C", "A", "B");
++        assertThat(c.hasUnsavedChanges()).isTrue();
++        c.discardUnsavedChanges();
++        assertThat(c.getNames()).containsExactly("C");
++        assertThat(imp.getCoordinates()).isNull();
++        assertThat(c.getMissingVariables()).containsOnly("B");
++    }
++
++    @Test
++    public void listeners() {
++        final VariableList l = list("A", "1", "B", "A+1", "C", "7", "D", "5");
++        final CoordinateFormula f1 = cf("N 48° 12.B00'", LON, l);
++        final CoordinateFormula f2 = cf("N 48° 12.C00'", LON, l);
++        final List<Geopoint> s1 = new ArrayList<>();
++        final List<Geopoint> s2 = new ArrayList<>();
++        final CoordinateFormula.ChangeListener l1 = f -> s1.add(f.getCoordinates());
++        f1.addChangeListener(l1);
++        f2.addChangeListener(f -> s2.add(f.getCoordinates()));
++        l.put("A", "3");
++        assertThat(s1).containsExactly(lat("400"));
++        assertThat(s2).isEmpty();
++        l.put("D", "6");
++        l.put("C", "7");
++        l.put("A", "3");
++        assertThat(s1).hasSize(1);
++        l.remove("C");
++        l.put("C", "8");
++        l.sortByName();
++        assertThat(s2).containsExactly(null, lat("800"));
++        f2.setLatFormula("N 48° 12.(C+1)00'");
++        f2.setLatFormula("N 48° 12.900'");
++        assertThat(s2).hasSize(3);
++        f1.removeChangeListener(l1);
++        l.clear();
++        assertThat(s1).hasSize(1);
++        // F2's latitude has no variables any more -> clear() does not change its coordinates
++        assertThat(s2).hasSize(3);
++        assertThat(f2.getCoordinates()).isEqualTo(lat("900"));
++
++        final VariableList r = list("A", "3");
++        final CoordinateFormula rf = cf("N 48° 12.A00'", LON, r);
++        final List<Geopoint> rs = new ArrayList<>();
++        rf.addChangeListener(f -> rs.add(f.getCoordinates()));
++        r.rename("A", "Z");
++        assertThat(rs).containsExactly((Geopoint) null);
++        r.addAllMissing();
++        assertThat(rs).hasSize(1);
++        CoordinateFormula.fromNoteText(cf("N 48° 12.A00'", LON, list("A", "5")).toNoteText(), r);
++        assertThat(rs).hasSize(2);
++        assertThat(rs.get(1)).isEqualTo(lat("500"));
++    }
++}

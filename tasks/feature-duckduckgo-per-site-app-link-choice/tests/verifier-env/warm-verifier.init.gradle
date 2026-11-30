@@ -1,0 +1,31 @@
+// Verifier's image build only (deleted afterwards): Robolectric downloads its Android runtime jars through the
+// image's Maven Central mirror, failing tests do not stop the warm-up (warm-verifier.sh checks the reports itself),
+// and the artifacts AGP resolves only when a device is connected are downloaded into the offline cache: the
+// orchestrator and test-services APKs (androidTestUtil) and the Unified Test Platform that runs connected tests
+// (the unified-test-platform configurations).
+def benchMirrors = new Properties()
+def benchMirrorsFile = new File('/opt/bench-build/mirrors.properties')
+if (benchMirrorsFile.isFile()) {
+    benchMirrorsFile.withInputStream { benchMirrors.load(it) }
+}
+def benchCentral = benchMirrors.getProperty('BENCH_MAVEN_CENTRAL', 'https://maven.aliyun.com/repository/central/')
+
+allprojects { project ->
+    project.tasks.withType(Test).configureEach {
+        ignoreFailures = true
+        systemProperty 'robolectric.dependency.repo.url', benchCentral
+        testLogging { events 'failed'; exceptionFormat 'full' }
+    }
+    project.plugins.withId('com.android.application') {
+        if (project.path != ':app') return
+        project.tasks.register('benchResolveDeviceTestDependencies') {
+            doLast {
+                def wanted = project.configurations.findAll {
+                    it.canBeResolved && (it.name == 'androidTestUtil' || it.name.contains('unified-test-platform'))
+                }
+                if (wanted.size() < 2) throw new GradleException("expected the UTP configurations, found ${wanted*.name}")
+                wanted.each { cfg -> cfg.files.each { println "${cfg.name}: ${it.name}" } }
+            }
+        }
+    }
+}

@@ -1,0 +1,97 @@
+{
+  "kind": "paging",
+  "original_unit_identities": [
+    {
+      "class": "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest",
+      "method": "givenNoConversations_whenIGetTotalCount_thenIExpectZero"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest",
+      "method": "givenSingleUnpinnedAndArchivedConversations_whenIGetTotalCount_thenIExpectTwo"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest",
+      "method": "givenSinglePinnedAndSingleUnpinned_whenIGetTotalCount_thenIExpectTwo"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest",
+      "method": "givenHasNoArchivedAndIsFiltered_whenIGetCursor_thenIExpectConversationFilterFooter"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest",
+      "method": "givenSinglePinnedAndArchivedConversations_whenIGetTotalCount_thenIExpectTwo"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest",
+      "method": "givenArchivedConversations_whenIGetTotalCount_thenIExpectOne"
+    }
+  ],
+  "unit_classes": [
+    "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest.givenNoConversations_whenIGetTotalCount_thenIExpectZero",
+    "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest.givenSingleUnpinnedAndArchivedConversations_whenIGetTotalCount_thenIExpectTwo",
+    "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest.givenSinglePinnedAndSingleUnpinned_whenIGetTotalCount_thenIExpectTwo",
+    "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest.givenHasNoArchivedAndIsFiltered_whenIGetCursor_thenIExpectConversationFilterFooter",
+    "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest.givenSinglePinnedAndArchivedConversations_whenIGetTotalCount_thenIExpectTwo",
+    "org.thoughtcrime.securesms.conversationlist.UnarchivedConversationListDataSourceTest.givenArchivedConversations_whenIGetTotalCount_thenIExpectOne"
+  ],
+  "native_arguments": [],
+  "required_image_names": [],
+  "required_image_groups": [
+    {
+      "method": "actualDefaultAndArchivedRecyclerViewsTraverseNativePagesAndNavigate",
+      "names": [
+        "default-top.png",
+        "default-bottom.png",
+        "archive-top.png",
+        "archive-bottom.png",
+        "default-after-back.png",
+        "default-typing.png"
+      ]
+    }
+  ],
+  "native_cases": [
+    {
+      "class": "org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest",
+      "method": "productionPaging3LoadsDefaultAndArchivedWithBoundedNativeRanges"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest",
+      "method": "selectedConversationIdentitySurvivesContentRefreshAndTogglesOff"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest",
+      "method": "foldersUnreadEmptyStatesAndSelectAllIncludeUnloadedMatches"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest",
+      "method": "validDefaultEmptyAndArchiveOnlyStatesRemainDistinct"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest",
+      "method": "nativeInsertPinAndArchiveRefreshMembershipSectionsAndOrder"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest",
+      "method": "savedFolderFilterAndSourceRestoreThroughRealAndroidParcel"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.bench.paging.ConversationPagingNativeContractTest",
+      "method": "obsoleteNativeRangeCannotEnterReplacementFolderOrFilterGeneration"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.bench.paging.ConversationPagingRecyclerViewContractTest",
+      "method": "actualDefaultAndArchivedRecyclerViewsTraverseNativePagesAndNavigate"
+    },
+    {
+      "class": "org.thoughtcrime.securesms.bench.paging.ConversationPagingRecyclerViewContractTest",
+      "method": "actualDefaultRecyclerViewRefreshWhileScrolledKeepsEveryConversation"
+    }
+  ],
+  "native_output": "/logs/verifier/paging-hidden-qualification",
+  "native_driver": "run-native-qualification.py",
+  "native_xml": "/logs/verifier/paging-hidden-qualification/TEST-paging-native.xml",
+  "instrumentation_pattern": "{method}.instrumentation.txt",
+  "mechanism_case": "productionPaging3LoadsDefaultAndArchivedWithBoundedNativeRanges",
+  "unit_task": ":Signal-Android:testPlayProdDebugUnitTest",
+  "unit_xml": "app/build/test-results/testPlayProdDebugUnitTest"
+}

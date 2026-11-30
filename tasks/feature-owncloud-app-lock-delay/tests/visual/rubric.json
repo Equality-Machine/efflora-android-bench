@@ -1,0 +1,41 @@
+{
+  "allowed": [
+    "Only existing user-visible state is compared. New elements explicitly required by the feature are allowed. Exact spacing, font rasterization and system-bar rendering noise are not judged."
+  ],
+  "required": [
+    "「setting up and checking a passcode or a pattern is unchanged.」: Preserve the existing security-option labels, lock setup instructions and input controls. The new Lock application setting and its summary may be added anywhere on Security."
+  ],
+  "screens": {
+    "security_unlocked": {
+      "steps": [
+        "Open the existing Settings activity on a fresh installation.",
+        "Choose Security."
+      ],
+      "allowed": [],
+      "required": [
+        "「setting up and checking a passcode or a pattern is unchanged.」: Preserve the existing security-option labels, lock setup instructions and input controls. The new Lock application setting and its summary may be added anywhere on Security."
+      ]
+    },
+    "passcode_setup": {
+      "steps": [
+        "Open Security with no lock configured.",
+        "Activate the existing Passcode lock setup."
+      ],
+      "allowed": [],
+      "required": [
+        "「setting up and checking a passcode or a pattern is unchanged.」: Preserve the existing security-option labels, lock setup instructions and input controls. The new Lock application setting and its summary may be added anywhere on Security."
+      ]
+    },
+    "pattern_setup": {
+      "steps": [
+        "Cancel the passcode setup and return to Security.",
+        "Activate the existing Pattern lock setup."
+      ],
+      "allowed": [],
+      "required": [
+        "「setting up and checking a passcode or a pattern is unchanged.」: Preserve the existing security-option labels, lock setup instructions and input controls. The new Lock application setting and its summary may be added anywhere on Security."
+      ]
+    }
+  },
+  "pixel_checks": []
+}

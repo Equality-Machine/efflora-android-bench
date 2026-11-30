@@ -1,0 +1,33 @@
+// Points the build's Maven repositories at mirrors the image builders can reach (Maven Central, the Gradle
+// plugin portal, JitPack and the Sonatype snapshot repository are unreachable there). Google's Maven
+// repository (dl.google.com) is reachable and stays as declared. The same rewrite stays active offline, so
+// dependency resolution keeps finding the artifacts that were cached under the mirror URLs.
+def MIRRORS = [
+    'https://repo.maven.apache.org/maven2'                    : 'https://maven.aliyun.com/repository/public',
+    'https://repo1.maven.org/maven2'                          : 'https://maven.aliyun.com/repository/public',
+    'https://plugins.gradle.org/m2'                           : 'https://maven.aliyun.com/repository/gradle-plugin',
+    'https://jitpack.io'                                      : 'https://mirrors.cloud.tencent.com/nexus/repository/maven-public',
+    'https://central.sonatype.com/repository/maven-snapshots' : 'https://maven.aliyun.com/repository/public',
+]
+
+def rewrite = { RepositoryHandler handler ->
+    handler.configureEach { repo ->
+        if (repo instanceof MavenArtifactRepository) {
+            def url = repo.url.toString().replaceAll('/+$', '')
+            def target = MIRRORS.find { from, to -> url == from || url.startsWith(from + '/') }
+            if (target != null) {
+                repo.url = target.value
+            }
+        }
+    }
+}
+
+beforeSettings { settings ->
+    rewrite(settings.pluginManagement.repositories)
+    rewrite(settings.buildscript.repositories)
+}
+
+allprojects {
+    rewrite(buildscript.repositories)
+    rewrite(repositories)
+}

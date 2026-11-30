@@ -1,0 +1,111 @@
+{
+ "allowed": [
+  "「Small differences in spacing, fonts, ripples and animations are fine」: small differences in spacing, padding, row height, font rendering, text weight, ripples and animations are fine.",
+  "The rows, menus, dialogs and bars may be built from Jetpack Compose Material 3 components (the task requires Material 3): their own corner radius, elevation, shadow and exact menu width may differ, as long as the content, order, icons and colors described as required stay the same.",
+  "If a row becomes a little taller or shorter, everything below it moves and content at the bottom may be pushed off screen; content pushed off screen this way is not missing.",
+  "Anti-aliasing and sub-pixel differences of icons, check marks and thumbnails' rounded corners are fine.",
+  "The toolbar title of the object list is the test project's name (for example benchVisList); it is the same text on both screenshots."
+ ],
+ "required": [
+  "「look as they do today in the app's own dark blue theme」: the screenshot uses the same theme colors as the reference image: page background, list row background, toolbar and text colors. A theme or toolbar color that differs from the reference image is a failure.",
+  "「same content, order, wording, icons, drag handles, check boxes, thumbnails and colors」: every text shown on the reference image is on the screenshot with the same wording, in the same top-to-bottom order; a text that is missing or reads differently from the reference image counts as a failure.",
+  "「same content, order, wording, icons, drag handles, check boxes, thumbnails and colors」: judge each point below against the reference image, not against a general idea of the app: where the reference image and the screenshot differ in one of these points, that is a failure, even if the screenshot looks reasonable on its own."
+ ],
+ "screens": {
+  "object_list_details_delete_mode": {
+   "structure_ignore": [
+    "benchVisList"
+   ],
+   "steps": [
+    "Open the project screen on its object list (ProjectActivity, fragmentPosition 1) for a project with Background, Cat (red look, one sound, one script), group Animals with member Bird (blue look) and Tree.",
+    "Tap the group row Animals to expand it.",
+    "Overflow menu (More options) → Show details.",
+    "Overflow menu → Delete: the Delete selection mode starts.",
+    "Tap Cat, then Bird: the bar reads \"Delete 2\"."
+   ],
+   "allowed": [
+    "The close control at the left of the selection bar may be a back arrow or a close (X) icon of the same color."
+   ],
+   "required": [
+    "「its bar shows the mode's name (\"Pack\", \"Copy\", \"Delete\"), then the name and the number of checked rows after each change (\"Delete 2\"), a check mark announced as \"Confirm\", and a three-dot button」: the selection bar at the top shows the same as on the reference image: a close/back arrow at the left, the title \"Delete 2\", a check-mark icon and a three-dot icon at the right, in the reference's colors. A missing or extra icon compared with the reference is a failure.",
+    "「Group rows and the background have no check box and are never counted」: the check boxes are on the same rows as on the reference image (Cat, Bird and Tree, none on Background or Animals), each checked or empty exactly as on the reference image, drawn in the same style. Any check box whose state differs from the reference image is a failure.",
+    "「The background is always the first row, followed by the headline \"Actors and objects\"」: the Background row (dark grey placeholder thumbnail, light blue name) is the first row, then the headline \"Actors and objects\" in white on a darker band, then the objects.",
+    "「the group's arrow points right when collapsed and down when expanded」: the Animals row shows a light blue triangle pointing down, no thumbnail and no check box; Bird is indented further right than Cat and Tree.",
+    "「Show details adds the line \"Bricks: N, looks: N, sounds: N\" under the background and every object」: a white details line is under Background, Cat (\"Bricks: 2, looks: 1, sounds: 1\"), Bird and Tree, none under Animals.",
+    "「same content, order, wording, icons, drag handles, check boxes, thumbnails and colors」: thumbnails are rounded squares: Cat red, Bird blue, Background and Tree dark grey placeholders. A missing or differently colored thumbnail is a failure. While the selection mode is on, no drag handles and no three-dot row buttons are shown, as on the reference."
+   ]
+  },
+  "object_list_row_menu": {
+   "steps": [
+    "Open the object list for a project with Background, Cat (red look) and the collapsed group Animals (member Bird).",
+    "Tap the three-dot button (Settings) of the Cat row: its menu opens."
+   ],
+   "allowed": [
+    "The menu may be placed a little higher, lower or wider than on the reference, anchored at Cat's three-dot button or the row."
+   ],
+   "required": [
+    "「opens a menu with Pack, Copy, Delete, Rename and Add from local」: the menu lists exactly the entries of the reference image, with the same wording and in the same order, white text on the same dark grey menu background. An entry that is missing, added or worded differently from the reference image is a failure.",
+    "「including the menus' item icons, the backpack's light blue toolbar and the project screen's round play and \"+\" buttons」: every menu entry has its white icon to the left of its text (clipboard for Pack, two pages for Copy, trash can for Delete, pencil for Rename, picture with a plus for Add from local). A missing icon on any entry is a failure.",
+    "「including the menus' item icons, the backpack's light blue toolbar and the project screen's round play and \"+\" buttons」: the round orange play and \"+\" buttons at the bottom right are shown exactly when the reference image shows them. A screenshot that shows them while the reference image does not, or lacks them while the reference image shows them, is a failure.",
+    "「same content, order, wording, icons, drag handles, check boxes, thumbnails and colors」: the Cat row shows a drag handle (three short horizontal lines) at its left, then the red thumbnail, the name and a light blue three-dot button at the right; the Background row has no drag handle and no three-dot button.",
+    "「the group's arrow points right when collapsed and down when expanded」: the collapsed group Animals shows a light blue triangle pointing right and no thumbnail; its member Bird is not shown."
+   ]
+  },
+  "backpack_looks_details_undo": {
+   "steps": [
+    "Pack the looks Ash (red), Birch (blue) and Cedar (green) into the backpack.",
+    "Open the backpack on its looks category (BackpackActivity, FRAGMENT_LOOKS).",
+    "Overflow menu → Show details.",
+    "Tap Birch → Delete in its dialog: Birch is gone and Undo appears in the toolbar."
+   ],
+   "allowed": [],
+   "required": [
+    "「including the menus' item icons, the backpack's light blue toolbar and the project screen's round play and \"+\" buttons」: the toolbar has the same color as on the reference image (light blue #83B3C7 in the app) and the same white up arrow, title \"Your backpack\", Undo icon (a curved arrow) and three-dot icon. A toolbar color that differs from the reference image is a failure.",
+    "「The Undo action, announced as \"Undo\", is in the toolbar only while the most recent deletion can still be undone」: the Undo icon is in the toolbar itself, left of the three-dot icon, not inside the overflow menu. A missing Undo icon is a failure.",
+    "「same content, order, wording, icons, drag handles, check boxes, thumbnails and colors」: the same rows as on the reference image (Ash with a red thumbnail, Cedar with a green thumbnail), each with its name and exactly the details line the reference image shows under it, and a three-dot button at the right; no drag handles and no check boxes. A details line that reads differently from the reference image is a failure."
+   ]
+  },
+  "actors_and_objects": {
+   "steps": [
+    "Open the Actors and Objects page (ActorAndObjectActivity, FRAGMENT_SPRITES) for an open project."
+   ],
+   "allowed": [],
+   "required": [
+    "「The page is titled \"Actors and Objects\" and lists the ready-made actors and objects with their thumbnails and names, without check boxes, three-dot buttons or an options menu」: the toolbar has the same color as on the reference image (light blue #83B3C7 in the app) with a white up arrow, the title \"Actors and Objects\" and nothing at its right (no three-dot icon). A toolbar color that differs from the reference image is a failure.",
+    "「The page is titled \"Actors and Objects\" and lists the ready-made actors and objects with their thumbnails and names, without check boxes, three-dot buttons or an options menu」: the same rows as on the reference image, with the same names in the same order, each with its own picture thumbnail at the left and its name in the reference's color; no check boxes, no three-dot buttons and no drag handles. A missing thumbnail or a name that differs from the reference image is a failure."
+   ]
+  }
+ },
+ "pixel_checks": [
+  {
+   "name": "row_background",
+   "screens": [
+    "object_list_details_delete_mode",
+    "object_list_row_menu",
+    "backpack_looks_details_undo"
+   ],
+   "color": "#00475e",
+   "tolerance": 12,
+   "min_share": 0.5
+  },
+  {
+   "name": "backpack_toolbar",
+   "screens": [
+    "backpack_looks_details_undo",
+    "actors_and_objects"
+   ],
+   "color": "#83b3c7",
+   "tolerance": 12,
+   "min_share": 0.6
+  },
+  {
+   "name": "round_buttons",
+   "screens": [
+    "object_list_row_menu"
+   ],
+   "color": "#ffab08",
+   "tolerance": 16,
+   "min_share": 0.5
+  }
+ ]
+}

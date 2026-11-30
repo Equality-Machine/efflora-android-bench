@@ -1,0 +1,49 @@
+Efflora Android Bench
+Copyright 2026 Efflora
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Android Bench evaluator
+-----------------------
+Each task's tests/verifier/ directory contains the Android Bench evaluator,
+Copyright 2026 Google LLC, licensed under the Apache License, Version 2.0.
+Efflora's additions around it (test.sh, guards, rule scoring, visual checks)
+are licensed under the Apache License, Version 2.0 as part of this product.
+
+Third-party materials
+---------------------
+Each benchmark task works on the source code of a third-party open-source
+Android project. That code is cloned at image build time or, for some tasks,
+shipped in the task as a source snapshot (environment/*.tar.xz) and as
+patches (solution/solution.patch, tests/test.patch, environment/*.patch).
+Such code remains subject to its original license. The upstream repository,
+commit and license of each task are recorded in the task's task.toml under
+[metadata] (source_repository, start_sha, upstream_license):
+
+  AnkiDroid ................ https://github.com/ankidroid/Anki-Android ............ GPL-3.0
+  AntennaPod ............... https://github.com/AntennaPod/AntennaPod ............ GPL-3.0
+  c:geo .................... https://github.com/cgeo/cgeo ......................... Apache-2.0
+  Catroid (Pocket Code) .... https://github.com/Catrobat/Catroid .................. AGPL-3.0
+  Cryptomator Android ...... https://github.com/cryptomator/android ............... GPL-3.0
+  ODK Collect .............. https://github.com/getodk/collect ..................... Apache-2.0
+  DuckDuckGo Android ....... https://github.com/duckduckgo/Android ................ Apache-2.0
+  Home Assistant Android ... https://github.com/home-assistant/android ............ Apache-2.0
+  MedTimer ................. https://github.com/Futsch1/medTimer .................. MIT
+  ownCloud Android ......... https://github.com/owncloud/android .................. GPL-2.0
+  OONI Probe ............... https://github.com/ooni/probe-multiplatform .......... GPL-3.0
+  PennyWise AI ............. https://github.com/sarim2000/pennywiseai-tracker ...... AGPL-3.0
+  Primal Android ........... https://github.com/PrimalHQ/primal-android-app ....... MIT
+  Retro Music Player ....... https://github.com/RetroMusicPlayer/RetroMusicPlayer . GPL-3.0
+  Session Android .......... https://github.com/session-foundation/session-android  GPL-3.0
+  Signal Android ........... https://github.com/signalapp/Signal-Android ......... AGPL-3.0
+  Tempus ................... https://github.com/eddyizm/tempus .................... GPL-3.0
+  Wikipedia Android ........ https://github.com/wikimedia/apps-android-wikipedia .. Apache-2.0
+  DAVx5 .................... https://github.com/bitfireAT/davx5-ose ............... GPL-3.0
+
+The Android SDK, Android Emulator and system images are provided by Google
+under their own terms. They are NOT distributed with this repository; task
+images download them at build time.
+
+"Android" is a trademark of Google LLC. All other product names are
+trademarks of their respective owners. This project is not affiliated with
+or endorsed by Google or by the maintainers of the upstream projects.

@@ -1,0 +1,63 @@
+// intentgen build kit: Maven repositories through the mirrors this image was built with (the build arguments
+// BENCH_MAVEN_CENTRAL, BENCH_MAVEN_GOOGLE, BENCH_GRADLE_PLUGIN, BENCH_MAVEN_PUBLIC, BENCH_JITPACK, written in by
+// /opt/bench-build/mirrors.py). Gradle keys its dependency cache by repository URL, so every build in the image, the
+// offline ones too, uses the URLs of the warm-up. Named zz- to run after the other init.d scripts: their rules see a
+// project's original URLs (jitpack.io to a local folder, say), this one rewrites what is left. Repositories declared
+// in pluginManagement are rewritten as the settings script declares them.
+def benchMirrors = [
+    central: '@BENCH_MAVEN_CENTRAL@',
+    google: '@BENCH_MAVEN_GOOGLE@',
+    plugins: '@BENCH_GRADLE_PLUGIN@',
+    mavenPublic: '@BENCH_MAVEN_PUBLIC@',
+    jitpack: '@BENCH_JITPACK@',
+]
+def benchRules = [
+    ['repo1.maven.org/maven2', 'central'], ['repo.maven.apache.org/maven2', 'central'],
+    ['maven.aliyun.com/repository/central', 'central'],
+    ['dl.google.com/dl/android/maven2', 'google'], ['maven.google.com', 'google'],
+    ['maven.aliyun.com/repository/google', 'google'],
+    ['plugins.gradle.org/m2', 'plugins'], ['maven.aliyun.com/repository/gradle-plugin', 'plugins'],
+    ['maven.aliyun.com/repository/public', 'mavenPublic'], ['maven.aliyun.com/nexus/content/groups/public', 'mavenPublic'],
+    ['maven.aliyun.com/repository/jcenter', 'mavenPublic'], ['jcenter.bintray.com', 'mavenPublic'],
+    ['jitpack.io', 'jitpack'],
+]
+def benchVersion = org.gradle.util.GradleVersion.current().baseVersion
+def benchInsecure = { repo, url ->
+    if (url.startsWith('http:') && benchVersion >= org.gradle.util.GradleVersion.version('6.0')) {
+        repo.allowInsecureProtocol = true
+    }
+}
+def benchFix = { repo ->
+    if (!(repo instanceof MavenArtifactRepository)) return
+    def url = repo.url.toString()
+    if (!url.startsWith('http')) return
+    def rest = url.replaceFirst('^https?://(www\\.)?', '')
+    def rule = benchRules.find { rest == it[0] || rest.startsWith(it[0] + '/') }
+    if (rule == null) return
+    def mirror = benchMirrors[rule[1]]
+    if (url != mirror) repo.url = mirror
+    benchInsecure(repo, mirror)
+}
+if (benchVersion >= org.gradle.util.GradleVersion.version('6.0')) {
+    gradle.beforeSettings { settings ->
+        // Plugins of the settings script resolve before settingsEvaluated; without repositories of its own a project
+        // would go to plugins.gradle.org directly. Google's first: the Android Gradle plugin is only there.
+        [benchMirrors.google, benchMirrors.plugins, benchMirrors.central].each { mirror ->
+            settings.pluginManagement.repositories.maven { repo ->
+                repo.url = mirror
+                benchInsecure(repo, mirror)
+            }
+        }
+        settings.pluginManagement.repositories.all(benchFix)
+    }
+}
+gradle.settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.all(benchFix)
+    if (benchVersion >= org.gradle.util.GradleVersion.version('6.8')) {
+        settings.dependencyResolutionManagement.repositories.all(benchFix)
+    }
+}
+allprojects {
+    buildscript.repositories.all(benchFix)
+    repositories.all(benchFix)
+}

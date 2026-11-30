@@ -1,0 +1,23 @@
+{"version": 1, "screen": "account_carddav_unpaused", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "Ben Home", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [148, 47, 413, 121]},
+  {"text": "", "desc": "Navigate up", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [43, 53, 106, 116]},
+  {"text": "", "desc": "Account settings", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [849, 53, 912, 116]},
+  {"text": "", "desc": "Options menu", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [975, 53, 1038, 116]},
+  {"text": "", "desc": "CalDAV", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [238, 218, 301, 281]},
+  {"text": "", "desc": "CardDAV", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [778, 218, 841, 281]},
+  {"text": "CalDAV", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [208, 295, 332, 348]},
+  {"text": "CardDAV", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [736, 295, 884, 348]},
+  {"text": "", "desc": "", "res": "", "cls": "android.view.View", "checked": false, "selected": false, "enabled": true, "bounds": [901, 443, 1038, 569]},
+  {"text": "", "desc": "synchronize this collection", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [901, 464, 1038, 548]},
+  {"text": "Family", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [63, 475, 194, 538]},
+  {"text": "", "desc": "contacts", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [84, 591, 137, 644]},
+  {"text": "contacts", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [148, 597, 279, 639]},
+  {"text": "", "desc": "", "res": "", "cls": "android.view.View", "checked": true, "selected": false, "enabled": true, "bounds": [901, 740, 1038, 866]},
+  {"text": "", "desc": "synchronize this collection", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [901, 761, 1038, 845]},
+  {"text": "Friends", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [63, 772, 214, 835]},
+  {"text": "", "desc": "contacts", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [84, 888, 137, 941]},
+  {"text": "contacts", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [148, 894, 279, 936]},
+  {"text": "", "desc": "Refresh list", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [702, 1810, 765, 1873]},
+  {"text": "", "desc": "Synchronize now", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [612, 1999, 675, 2062]}
+ ]}

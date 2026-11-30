@@ -1,0 +1,3145 @@
+diff --git a/build.gradle b/build.gradle
+index 28c255f2f16449e027afa1626416f781504373d6..f7e3d878514698681a371ccfc5f69e628ba035c8 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -10,6 +10,7 @@ buildscript {
+ 		// before upgrading AGP, check https://gitlab.com/fdroid/admin/-/issues/593
+ 		classpath 'com.android.tools.build:gradle:9.4.1'
+ 		classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
++		classpath "org.jetbrains.kotlin:compose-compiler-gradle-plugin:$kotlin_version"
+ 		classpath "de.mannodermaus.gradle.plugins:android-junit5:2.0.1"
+ 	}
+ }
+diff --git a/buildsystem/dependencies.gradle b/buildsystem/dependencies.gradle
+index 41febaa3cd7e9465d306f0f4215fe4611c333aaf..be8174aa1d8b6f1c774afe5692874beaea891e4c 100644
+--- a/buildsystem/dependencies.gradle
++++ b/buildsystem/dependencies.gradle
+@@ -133,6 +133,10 @@ ext {
+ 	androidxSplashscreenVersion = '1.2.0'
+ 	androidxLocalBroadcastManagerVersion = '1.1.0'
+ 
++	composeBomVersion = '2026.09.00'
++	activityComposeVersion = '1.8.2'
++	lifecycleComposeVersion = '2.11.0'
++
+ 	jsonWebTokenVersion = '4.6.1'
+ 
+ 	dependencies = [
+@@ -150,6 +154,19 @@ ext {
+ 			recyclerView                   : "androidx.recyclerview:recyclerview:${androidxRecyclerViewVersion}",
+ 			androidxSplashscreen           : "androidx.core:core-splashscreen:${androidxSplashscreenVersion}",
+ 			androidxLocalBroadcastManager  : "androidx.localbroadcastmanager:localbroadcastmanager:${androidxLocalBroadcastManagerVersion}",
++			composeBom                     : "androidx.compose:compose-bom:${composeBomVersion}",
++			composeRuntime                 : "androidx.compose.runtime:runtime",
++			composeUi                      : "androidx.compose.ui:ui",
++			composeUiGraphics              : "androidx.compose.ui:ui-graphics",
++			composeUiToolingPreview        : "androidx.compose.ui:ui-tooling-preview",
++			composeUiTooling               : "androidx.compose.ui:ui-tooling",
++			composeFoundation              : "androidx.compose.foundation:foundation",
++			composeMaterial3               : "androidx.compose.material3:material3",
++			composeMaterialIconsCore       : "androidx.compose.material:material-icons-core",
++			activityCompose                : "androidx.activity:activity-compose:${activityComposeVersion}",
++			lifecycleRuntimeCompose        : "androidx.lifecycle:lifecycle-runtime-compose:${lifecycleComposeVersion}",
++			lifecycleViewModelCompose      : "androidx.lifecycle:lifecycle-viewmodel-compose:${lifecycleComposeVersion}",
++			fragmentCompose                : "androidx.fragment:fragment-compose:${androidxFragmentVersion}",
+ 			androidxTestCore               : "androidx.test:core:${androidxTestCoreVersion}",
+ 			androidxTestJunitKtln          : "androidx.test.ext:junit-ktx:${androidxTestJunitKtlnVersion}",
+ 			commonsCodec                   : "commons-codec:commons-codec:${commonsCodecVersion}",
+diff --git a/presentation/build.gradle b/presentation/build.gradle
+index 354ba80bf4349c824ee1aa5502cfc5b4da00e1e0..d274cd6cb67c89c7a41e22764e1ecef443a671bc 100644
+--- a/presentation/build.gradle
++++ b/presentation/build.gradle
+@@ -2,6 +2,7 @@ apply plugin: 'com.android.application'
+ apply plugin: 'kotlin-android'
+ apply plugin: 'kotlin-kapt'
+ apply plugin: 'kotlin-parcelize'
++apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+ apply plugin: 'de.mannodermaus.android-junit'
+ 
+ if (!liteFlavor()) {
+@@ -45,6 +46,7 @@ android {
+ 
+ 	kotlinOptions { jvmTarget = JavaVersion.VERSION_21 }
+ 	buildFeatures {
++		compose true
+ 		viewBinding true
+ 		buildConfig true
+ 		resValues true
+@@ -211,6 +213,21 @@ dependencies {
+ 	implementation dependencies.androidxBiometric
+ 	implementation dependencies.androidxLocalBroadcastManager
+ 
++	// compose
++	implementation platform(dependencies.composeBom)
++	implementation dependencies.composeRuntime
++	implementation dependencies.composeUi
++	implementation dependencies.composeUiGraphics
++	implementation dependencies.composeUiToolingPreview
++	debugImplementation dependencies.composeUiTooling
++	implementation dependencies.composeFoundation
++	implementation dependencies.composeMaterial3
++	implementation dependencies.composeMaterialIconsCore
++	implementation dependencies.activityCompose
++	implementation dependencies.lifecycleRuntimeCompose
++	implementation dependencies.lifecycleViewModelCompose
++	implementation dependencies.fragmentCompose
++
+ 	implementation dependencies.appauth
+ 
+ 	// cloud
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/di/component/ActivityComponent.java b/presentation/src/main/java/org/cryptomator/presentation/di/component/ActivityComponent.java
+index 1fcb17df7713d61e77faf895052ec69cef3ed933..935299f430969f7d012b18c6a6533ab0f1013ff5 100644
+--- a/presentation/src/main/java/org/cryptomator/presentation/di/component/ActivityComponent.java
++++ b/presentation/src/main/java/org/cryptomator/presentation/di/component/ActivityComponent.java
+@@ -41,7 +41,6 @@ import org.cryptomator.presentation.ui.fragment.SetPasswordFragment;
+ import org.cryptomator.presentation.ui.fragment.SharedFilesFragment;
+ import org.cryptomator.presentation.ui.fragment.TextEditorFragment;
+ import org.cryptomator.presentation.ui.fragment.UnlockVaultFragment;
+-import org.cryptomator.presentation.ui.fragment.VaultListFragment;
+ import org.cryptomator.presentation.ui.fragment.WebDavAddOrChangeFragment;
+ import org.cryptomator.presentation.ui.fragment.WelcomeIntroFragment;
+ import org.cryptomator.presentation.ui.fragment.WelcomeLicenseFragment;
+@@ -74,8 +73,6 @@ public interface ActivityComponent {
+ 
+ 	void inject(LicensesActivity licensesActivity);
+ 
+-	void inject(VaultListFragment vaultListFragment);
+-
+ 	void inject(SetPasswordFragment setPasswordFragment);
+ 
+ 	void inject(CloudSettingsFragment cloudSettingsFragment);
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/activity/UnlockVaultActivity.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/activity/UnlockVaultActivity.kt
+index ce725337f8687433e6480c1df4373963399e264c..0b9d9488bbfcf6136318cce490b5c85cd31c6f10 100644
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/activity/UnlockVaultActivity.kt
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/activity/UnlockVaultActivity.kt
+@@ -13,6 +13,7 @@ import org.cryptomator.presentation.intent.UnlockVaultIntent
+ import org.cryptomator.presentation.model.VaultModel
+ import org.cryptomator.presentation.presenter.UnlockVaultPresenter
+ import org.cryptomator.presentation.ui.activity.view.UnlockVaultView
++import org.cryptomator.presentation.ui.compose.showComposeRecoveryKeyDialog
+ import org.cryptomator.presentation.ui.dialog.BiometricAuthKeyInvalidatedDialog
+ import org.cryptomator.presentation.ui.dialog.ChangePasswordDialog
+ import org.cryptomator.presentation.ui.dialog.CreateHubDeviceDialog
+@@ -22,7 +23,6 @@ import org.cryptomator.presentation.ui.dialog.HubLicenseUpgradeRequiredDialog
+ import org.cryptomator.presentation.ui.dialog.HubUserSetupRequiredDialog
+ import org.cryptomator.presentation.ui.dialog.HubVaultAccessForbiddenDialog
+ import org.cryptomator.presentation.ui.dialog.HubVaultArchivedDialog
+-import org.cryptomator.presentation.ui.dialog.RecoveryKeyDialog
+ import org.cryptomator.presentation.ui.dialog.RecoveryKeyPasswordDialog
+ import org.cryptomator.presentation.ui.dialog.VaultNotFoundDialog
+ import org.cryptomator.presentation.ui.fragment.UnlockVaultFragment
+@@ -37,7 +37,6 @@ class UnlockVaultActivity : BaseActivity<ActivityUnlockVaultBinding>(ActivityUnl
+ 	BiometricAuthKeyInvalidatedDialog.Callback, //
+ 	ChangePasswordDialog.Callback, //
+ 	RecoveryKeyPasswordDialog.Callback, //
+-	RecoveryKeyDialog.Callback, //
+ 	VaultNotFoundDialog.Callback, //
+ 	CreateHubDeviceDialog.Callback, //
+ 	HubUserSetupRequiredDialog.Callback, //
+@@ -131,7 +130,9 @@ class UnlockVaultActivity : BaseActivity<ActivityUnlockVaultBinding>(ActivityUnl
+ 	}
+ 
+ 	override fun showRecoveryKeyDialog(vaultModel: VaultModel, recoveryKey: String) {
+-		showDialog(RecoveryKeyDialog.newInstance(vaultModel.name, recoveryKey))
++		// takes the place of the current dialog, as showDialog does
++		closeDialog()
++		showComposeRecoveryKeyDialog(vaultModel.name, recoveryKey, onFinished = ::finish)
+ 	}
+ 
+ 	override fun showCreateHubDeviceDialog(vaultModel: VaultModel, unverifiedVaultConfig: UnverifiedHubVaultConfig) {
+@@ -170,10 +171,6 @@ class UnlockVaultActivity : BaseActivity<ActivityUnlockVaultBinding>(ActivityUnl
+ 		finish()
+ 	}
+ 
+-	override fun onRecoveryKeyDialogFinished() {
+-		finish()
+-	}
+-
+ 	override fun onDeleteMissingVaultClicked(vault: Vault) {
+ 		presenter.onDeleteMissingVaultClicked(vault)
+ 	}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/activity/VaultListActivity.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/activity/VaultListActivity.kt
+index cf39474cfaa9e6492674f489c5bdee4690febe35..9c42e02f06dd04d9db3c148f1d82b9d5b9509806 100644
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/activity/VaultListActivity.kt
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/activity/VaultListActivity.kt
+@@ -3,7 +3,7 @@ package org.cryptomator.presentation.ui.activity
+ import android.content.Intent
+ import android.net.Uri
+ import android.os.Bundle
+-import android.view.View
++import android.view.MotionEvent
+ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+ import androidx.fragment.app.DialogFragment
+ import androidx.fragment.app.Fragment
+@@ -12,39 +12,36 @@ import org.cryptomator.generator.Activity
+ import org.cryptomator.generator.InjectIntent
+ import org.cryptomator.presentation.CryptomatorApp
+ import org.cryptomator.presentation.R
+-import org.cryptomator.presentation.databinding.ActivityLayoutObscureAwareBinding
+ import org.cryptomator.presentation.intent.Intents.browseFilesIntent
+ import org.cryptomator.presentation.intent.Intents.settingsIntent
+ import org.cryptomator.presentation.intent.VaultListIntent
+ import org.cryptomator.presentation.licensing.LicenseEnforcer
+ import org.cryptomator.presentation.model.CloudFolderModel
+ import org.cryptomator.presentation.model.ProgressModel
++import org.cryptomator.presentation.model.ProgressStateModel
+ import org.cryptomator.presentation.model.VaultModel
+ import org.cryptomator.presentation.presenter.VaultListPresenter
+ import org.cryptomator.presentation.service.OpenWritableFileNotification
+ import org.cryptomator.presentation.service.SalePromo
+ import org.cryptomator.presentation.ui.activity.view.VaultListView
+-import org.cryptomator.presentation.ui.bottomsheet.AddVaultBottomSheet
+-import org.cryptomator.presentation.ui.bottomsheet.SettingsVaultBottomSheet
+ import org.cryptomator.presentation.ui.callback.VaultListCallback
++import org.cryptomator.presentation.ui.compose.ComposeViewBinding
++import org.cryptomator.presentation.ui.compose.VaultListDialog
++import org.cryptomator.presentation.ui.compose.VaultListScreen
++import org.cryptomator.presentation.ui.compose.VaultListState
+ import org.cryptomator.presentation.ui.dialog.AskForLockScreenDialog
+ import org.cryptomator.presentation.ui.dialog.BetaConfirmationDialog
+ import org.cryptomator.presentation.ui.dialog.CBCPasswordVaultsMigrationDialog
+ import org.cryptomator.presentation.ui.dialog.LicenseLostDialog
+-import org.cryptomator.presentation.ui.dialog.RecoveryKeyDialog
+ import org.cryptomator.presentation.ui.dialog.TrialExpiredDialog
+ import org.cryptomator.presentation.ui.dialog.UpdateAppAvailableDialog
+ import org.cryptomator.presentation.ui.dialog.UpdateAppDialog
+-import org.cryptomator.presentation.ui.dialog.VaultDeleteConfirmationDialog
+-import org.cryptomator.presentation.ui.dialog.VaultRenameDialog
+-import org.cryptomator.presentation.ui.fragment.VaultListFragment
+-import org.cryptomator.presentation.ui.layout.ObscuredAwareCoordinatorLayout.Listener
+ import org.cryptomator.presentation.util.BiometricAuthenticationMigration
+ import org.cryptomator.presentation.util.ReviewRequester
+ import javax.inject.Inject
+ 
+ @Activity
+-class VaultListActivity : BaseActivity<ActivityLayoutObscureAwareBinding>(ActivityLayoutObscureAwareBinding::inflate), //
++class VaultListActivity : BaseActivity<ComposeViewBinding>(::ComposeViewBinding), //
+ 	VaultListView, //
+ 	VaultListCallback, //
+ 	AskForLockScreenDialog.Callback, //
+@@ -65,24 +62,43 @@ class VaultListActivity : BaseActivity<ActivityLayoutObscureAwareBinding>(Activi
+ 	@InjectIntent
+ 	lateinit var vaultListIntent: VaultListIntent
+ 
++	private val screenState = VaultListState()
++
+ 	override fun onCreate(savedInstanceState: Bundle?) {
+ 		installSplashScreen()
++		// the settings sheet and the remove confirmation come back after a recreation, the other sheets and dialogs do not
++		savedInstanceState?.let { screenState.restoreFrom(it) }
+ 		super.onCreate(savedInstanceState)
+ 	}
+ 
++	override fun onSaveInstanceState(outState: Bundle) {
++		super.onSaveInstanceState(outState)
++		screenState.saveTo(outState)
++	}
++
++	override fun onResume() {
++		super.onResume()
++		vaultListPresenter.loadVaultList()
++	}
++
+ 	override fun onWindowFocusChanged(hasFocus: Boolean) {
+ 		super.onWindowFocusChanged(hasFocus)
+ 		vaultListPresenter.onWindowFocusChanged(hasFocus)
+ 	}
+ 
++	override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
++		// the root view ignores touches while another window obscures it, so the user is told why
++		if (binding.root.filterTouchesWhenObscured && ev.actionMasked == MotionEvent.ACTION_DOWN && (ev.flags and MotionEvent.FLAG_WINDOW_IS_OBSCURED) != 0) {
++			vaultListPresenter.onFilteredTouchEventForSecurity()
++		}
++		return super.dispatchTouchEvent(ev)
++	}
++
+ 	override fun setupView() {
+-		setupToolbar()
++		// BaseActivity sets the obscured-touch filtering from the preference on the view with this id whenever the screen resumes
++		binding.root.id = R.id.activity_root_view
++		binding.root.setContent { VaultListScreen(screenState, this) }
+ 		vaultListPresenter.prepareView()
+-		binding.activityRootView.setOnFilteredTouchEventForSecurityListener(object : Listener {
+-			override fun onFilteredTouchEventForSecurity() {
+-				vaultListPresenter.onFilteredTouchEventForSecurity()
+-			}
+-		})
+ 
+ 		if (stopEditFilePressed() && sharedPreferencesHandler.keepUnlockedWhileEditing()) {
+ 			hideNotification()
+@@ -103,82 +119,108 @@ class VaultListActivity : BaseActivity<ActivityLayoutObscureAwareBinding>(Activi
+ 		cryptomatorApp.unSuspendLock()
+ 	}
+ 
+-	override fun createFragment(): Fragment = VaultListFragment()
++	override fun isVaultLocked(vaultModel: VaultModel): Boolean {
++		return screenState.isVaultLocked(vaultModel)
++	}
+ 
+-	override fun snackbarView(): View = vaultListFragment().rootView()
++	override fun showAddVaultBottomSheet() {
++		showScreenDialog(VaultListDialog.AddVault)
++	}
+ 
+-	override fun getCustomMenuResource(): Int = R.menu.menu_vault_list
++	override fun showRenameDialog(vaultModel: VaultModel) {
++		showScreenDialog(VaultListDialog.RenameVault(vaultModel))
++	}
+ 
+-	override fun onMenuItemSelected(itemId: Int): Boolean = when (itemId) {
+-		R.id.action_settings -> {
+-			vaultListPresenter.startIntent(settingsIntent())
+-			true
+-		}
+-		else -> super.onMenuItemSelected(itemId)
++	/**
++	 * Shows a sheet or dialog of the screen in the place of the current dialog, as [showDialog] does for dialog fragments.
++	 */
++	private fun showScreenDialog(dialog: VaultListDialog) {
++		closeDialog()
++		screenState.activeDialog = dialog
+ 	}
+ 
+-	override fun isVaultLocked(vaultModel: VaultModel): Boolean {
+-		return vaultListFragment().isVaultLocked(vaultModel)
++	override fun closeDialog() {
++		super.closeDialog()
++		screenState.activeDialog = null
+ 	}
+ 
+-	private fun setupToolbar() {
+-		binding.mtToolbar.toolbar.title = getString(R.string.app_name).uppercase()
+-		setSupportActionBar(binding.mtToolbar.toolbar)
++	override fun showProgress(progress: ProgressModel) {
++		val renameDialog = screenState.activeDialog as? VaultListDialog.RenameVault
++		when {
++			renameDialog == null -> super.showProgress(progress)
++			progress.state() === ProgressStateModel.COMPLETED -> closeDialog()
++			else -> renameDialog.showProgress(progress)
++		}
+ 	}
+ 
+-	override fun showAddVaultBottomSheet() {
+-		showDialog(AddVaultBottomSheet())
++	override fun showError(messageId: Int) {
++		showError(getString(messageId))
+ 	}
+ 
+-	override fun showRenameDialog(vaultModel: VaultModel) {
+-		showDialog(VaultRenameDialog.newInstance(vaultModel))
++	override fun showError(message: String) {
++		val renameDialog = screenState.activeDialog as? VaultListDialog.RenameVault
++		if (renameDialog != null) {
++			renameDialog.showError(message)
++		} else {
++			super.showError(message)
++		}
+ 	}
+ 
+ 	override fun rowMoved(fromPosition: Int, toPosition: Int) {
+-		vaultListFragment().rowMoved(fromPosition, toPosition)
++		screenState.moveRow(fromPosition, toPosition)
+ 	}
+ 
+ 	override fun vaultMoved(vaults: List<VaultModel>) {
+-		vaultListFragment().vaultMoved(vaults)
++		screenState.showVaults(vaults)
+ 	}
+ 
+ 	override fun migrateCBCEncryptedPasswordVaults(vaults: List<VaultModel>) {
+ 		val biometricAuthenticationMigration = BiometricAuthenticationMigration(this, context(), sharedPreferencesHandler.useConfirmationInFaceUnlockBiometricAuthentication())
+-		biometricAuthenticationMigration.migrateVaultsPassword(vaultListFragment(), vaults)
++		biometricAuthenticationMigration.migrateVaultsPassword(biometricPromptHost(), vaults)
++	}
++
++	/**
++	 * The fragment the biometric prompt of the password migration is shown from.
++	 */
++	private fun biometricPromptHost(): Fragment {
++		return supportFragmentManager.findFragmentByTag(BIOMETRIC_PROMPT_HOST) ?: Fragment().also {
++			supportFragmentManager.beginTransaction().add(it, BIOMETRIC_PROMPT_HOST).commitNow()
++		}
+ 	}
+ 
+ 	override fun showVaultSettingsDialog(vaultModel: VaultModel) {
+-		val vaultSettingDialog = //
+-			SettingsVaultBottomSheet.newInstance(vaultModel)
+-		vaultSettingDialog.show(supportFragmentManager, "VaultSettings")
++		screenState.vaultSettings = vaultModel
+ 	}
+ 
+ 	override fun renderVaultList(vaultModelCollection: List<VaultModel>) {
+-		vaultListFragment().showVaults(vaultModelCollection)
++		screenState.showVaults(vaultModelCollection)
+ 	}
+ 
+ 	override fun showVaultCreationHint() {
+-		vaultListFragment().showVaultCreationHint()
++		screenState.creationHintVisible = true
+ 	}
+ 
+ 	override fun hideVaultCreationHint() {
+-		vaultListFragment().hideVaultCreationHint()
++		screenState.creationHintVisible = false
+ 	}
+ 
+ 	override fun showSalePromoBanner(salePromo: SalePromo) {
+-		vaultListFragment().showSalePromoBanner(salePromo)
++		screenState.salePromo = salePromo
+ 	}
+ 
+ 	override fun hideSalePromoBanner() {
+-		vaultListFragment().hideSalePromoBanner()
++		screenState.salePromo = null
+ 	}
+ 
+ 	override fun deleteVaultFromAdapter(vaultId: Long) {
+-		vaultListFragment().deleteVaultFromAdapter(vaultId)
++		screenState.deleteVault(vaultId)
++		if (screenState.vaults.isEmpty()) {
++			showVaultCreationHint()
++		}
+ 	}
+ 
+ 	override fun addOrUpdateVault(vault: VaultModel) {
+-		vaultListFragment().addOrUpdateVault(vault)
++		screenState.addOrUpdateVault(vault)
+ 	}
+ 
+ 	override fun navigateToVaultContent(vault: VaultModel, decryptedRoot: CloudFolderModel) {
+@@ -188,7 +230,7 @@ class VaultListActivity : BaseActivity<ActivityLayoutObscureAwareBinding>(Activi
+ 	override fun hasOpenDialog(): Boolean {
+ 		// A dialog shown earlier in this pass of the main thread is only added once its transaction has run.
+ 		supportFragmentManager.executePendingTransactions()
+-		return supportFragmentManager.fragments.any { it is DialogFragment }
++		return screenState.hasOpenDialog || supportFragmentManager.fragments.any { it is DialogFragment }
+ 	}
+ 
+ 	override fun requestReview() {
+@@ -196,7 +238,43 @@ class VaultListActivity : BaseActivity<ActivityLayoutObscureAwareBinding>(Activi
+ 	}
+ 
+ 	override fun renameVault(vaultModel: VaultModel) {
+-		vaultListFragment().addOrUpdateVault(vaultModel)
++		screenState.addOrUpdateVault(vaultModel)
++	}
++
++	override fun onVaultClicked(vaultModel: VaultModel) {
++		vaultListPresenter.onVaultClicked(vaultModel)
++	}
++
++	override fun onVaultSettingsClicked(vaultModel: VaultModel) {
++		vaultListPresenter.onVaultSettingsClicked(vaultModel)
++	}
++
++	override fun onVaultLockClicked(vaultModel: VaultModel) {
++		vaultListPresenter.onVaultLockClicked(vaultModel)
++	}
++
++	override fun onRowMoved(fromPosition: Int, toPosition: Int) {
++		vaultListPresenter.onRowMoved(fromPosition, toPosition)
++	}
++
++	override fun onVaultMoved(fromPosition: Int, toPosition: Int) {
++		vaultListPresenter.onVaultMoved(fromPosition, toPosition)
++	}
++
++	override fun onAddVaultClicked() {
++		vaultListPresenter.onCreateVaultClicked()
++	}
++
++	override fun onSettingsClicked() {
++		vaultListPresenter.startIntent(settingsIntent())
++	}
++
++	override fun onSalePromoBannerClicked() {
++		vaultListPresenter.onUnlockFullVersionClicked()
++	}
++
++	override fun onSalePromoBannerDismissed(salePromo: SalePromo) {
++		vaultListPresenter.onSalePromoBannerDismissed(salePromo)
+ 	}
+ 
+ 	override fun onAddExistingVault() {
+@@ -211,8 +289,7 @@ class VaultListActivity : BaseActivity<ActivityLayoutObscureAwareBinding>(Activi
+ 	}
+ 
+ 	override fun onDeleteVaultClick(vaultModel: VaultModel) {
+-		VaultDeleteConfirmationDialog.newInstance(vaultModel) //
+-			.show(supportFragmentManager, "VaultDeleteConfirmationDialog")
++		screenState.vaultToDelete = vaultModel
+ 	}
+ 
+ 	override fun onRenameVaultClick(vaultModel: VaultModel) {
+@@ -228,17 +305,13 @@ class VaultListActivity : BaseActivity<ActivityLayoutObscureAwareBinding>(Activi
+ 	}
+ 
+ 	override fun showRecoveryKeyDialog(vaultModel: VaultModel, recoveryKey: String) {
+-		showDialog(RecoveryKeyDialog.newInstance(vaultModel.name, recoveryKey))
++		showScreenDialog(VaultListDialog.RecoveryKey(vaultModel.name, recoveryKey))
+ 	}
+ 
+ 	override fun onShowRecoveryKeyClick(vaultModel: VaultModel) {
+ 		vaultListPresenter.onShowRecoveryKeyClicked(vaultModel)
+ 	}
+ 
+-	override fun onRecoveryKeyDialogFinished() {
+-		// the dialog closes itself and the vault list stays open
+-	}
+-
+ 	override fun onRenameClick(vaultModel: VaultModel, newVaultName: String) {
+ 		vaultListPresenter.renameVault(vaultModel, newVaultName)
+ 	}
+@@ -259,9 +332,6 @@ class VaultListActivity : BaseActivity<ActivityLayoutObscureAwareBinding>(Activi
+ 		vaultListPresenter.onUnlockFullVersionClicked()
+ 	}
+ 
+-	private fun vaultListFragment(): VaultListFragment = //
+-		getCurrentFragment(R.id.fragment_container) as VaultListFragment
+-
+ 	override fun onUpdateAppDialogLoaded() {
+ 		showProgress(ProgressModel.GENERIC)
+ 	}
+@@ -305,4 +375,8 @@ class VaultListActivity : BaseActivity<ActivityLayoutObscureAwareBinding>(Activi
+ 		vaultListPresenter.biometricKeyInvalidated(vaults)
+ 	}
+ 
++	private companion object {
++
++		const val BIOMETRIC_PROMPT_HOST = "biometricPromptHost"
++	}
+ }
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsAdapter.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsAdapter.kt
+deleted file mode 100644
+index 3817099dc75577b243db7a7a498b6adb11dea453..0000000000000000000000000000000000000000
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsAdapter.kt
++++ /dev/null
+@@ -1,89 +0,0 @@
+-package org.cryptomator.presentation.ui.adapter
+-
+-import android.view.LayoutInflater
+-import android.view.View
+-import android.view.ViewGroup
+-import org.cryptomator.presentation.databinding.ItemVaultBinding
+-import org.cryptomator.presentation.model.VaultModel
+-import org.cryptomator.presentation.model.comparator.VaultPositionComparator
+-import org.cryptomator.presentation.ui.adapter.VaultsAdapter.VaultViewHolder
+-import javax.inject.Inject
+-
+-class VaultsAdapter @Inject
+-internal constructor() : RecyclerViewBaseAdapter<VaultModel, VaultsAdapter.OnItemInteractionListener, VaultViewHolder, ItemVaultBinding>(VaultPositionComparator()), VaultsMoveListener.Listener {
+-
+-	interface OnItemInteractionListener {
+-
+-		fun onVaultClicked(vaultModel: VaultModel)
+-
+-		fun onVaultSettingsClicked(vaultModel: VaultModel)
+-
+-		fun onVaultLockClicked(vaultModel: VaultModel)
+-
+-		fun onRowMoved(fromPosition: Int, toPosition: Int)
+-
+-		fun onVaultMoved(fromPosition: Int, toPosition: Int)
+-	}
+-
+-	override fun getItemBinding(inflater: LayoutInflater, parent: ViewGroup?, viewType: Int): ItemVaultBinding {
+-		return ItemVaultBinding.inflate(inflater, parent, false)
+-	}
+-
+-	override fun createViewHolder(binding: ItemVaultBinding, viewType: Int): VaultViewHolder {
+-		return VaultViewHolder(binding)
+-	}
+-
+-	fun deleteVault(vaultID: Long) {
+-		deleteItem(getVault(vaultID))
+-	}
+-
+-	fun addOrUpdateVault(vault: VaultModel?) {
+-		if (contains(vault)) {
+-			replaceItem(vault)
+-		} else {
+-			addItem(vault)
+-		}
+-	}
+-
+-	private fun getVault(vaultId: Long): VaultModel? {
+-		return itemCollection.firstOrNull { it.vaultId == vaultId }
+-	}
+-
+-	inner class VaultViewHolder(private val binding: ItemVaultBinding) : RecyclerViewBaseAdapter<VaultModel, VaultsAdapter.OnItemInteractionListener, VaultViewHolder, ItemVaultBinding>.ItemViewHolder(binding.root) {
+-
+-		override fun bind(position: Int) {
+-			val vaultModel = getItem(position)
+-
+-			binding.vaultName.text = vaultModel.name
+-			binding.vaultPath.text = vaultModel.path
+-
+-			binding.cloudImage.setImageResource(vaultModel.cloudType.vaultImageResource)
+-
+-			if (vaultModel.isLocked) {
+-				binding.unlockedImage.visibility = View.GONE
+-			} else {
+-				binding.unlockedImage.visibility = View.VISIBLE
+-			}
+-
+-			itemView.setOnClickListener {
+-				binding.cloudImage.setImageResource(vaultModel.cloudType.vaultSelectedImageResource)
+-				callback.onVaultClicked(vaultModel)
+-			}
+-
+-			binding.unlockedImage.setOnClickListener { callback.onVaultLockClicked(vaultModel) }
+-
+-			binding.settings.setOnClickListener {
+-				binding.cloudImage.setImageResource(vaultModel.cloudType.vaultSelectedImageResource)
+-				callback.onVaultSettingsClicked(vaultModel)
+-			}
+-		}
+-	}
+-
+-	override fun onVaultMoved(fromPosition: Int, toPosition: Int) {
+-		callback.onVaultMoved(fromPosition, toPosition)
+-	}
+-
+-	override fun onRowMoved(fromPosition: Int, toPosition: Int) {
+-		callback.onRowMoved(fromPosition, toPosition)
+-	}
+-}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsMoveListener.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsMoveListener.kt
+deleted file mode 100644
+index 65fce4296991fa0f4d35afc97569be5332a59b9f..0000000000000000000000000000000000000000
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsMoveListener.kt
++++ /dev/null
+@@ -1,58 +0,0 @@
+-package org.cryptomator.presentation.ui.adapter
+-
+-import androidx.recyclerview.widget.ItemTouchHelper
+-import androidx.recyclerview.widget.RecyclerView
+-
+-class VaultsMoveListener(val adapter: VaultsAdapter) : ItemTouchHelper.Callback() {
+-
+-	var dragFrom = -1
+-	var dragTo = -1
+-
+-	override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
+-		val dragFlags = ItemTouchHelper.UP or ItemTouchHelper.DOWN
+-		return makeMovementFlags(dragFlags, 0)
+-	}
+-
+-	override fun isItemViewSwipeEnabled(): Boolean {
+-		return false
+-	}
+-
+-	override fun isLongPressDragEnabled(): Boolean {
+-		return true
+-	}
+-
+-	override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
+-		val fromPosition = viewHolder.adapterPosition
+-		val toPosition = target.adapterPosition
+-
+-		if (dragFrom == -1) {
+-			dragFrom = fromPosition;
+-		}
+-
+-		dragTo = toPosition;
+-
+-		adapter.onRowMoved(viewHolder.adapterPosition, target.adapterPosition)
+-		return true
+-	}
+-
+-
+-	override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+-		super.clearView(recyclerView, viewHolder)
+-
+-		if (dragFrom != -1 && dragTo != -1 && dragFrom != dragTo) {
+-			adapter.onVaultMoved(dragFrom, dragTo)
+-		}
+-
+-		dragTo = -1
+-		dragFrom = -1
+-	}
+-
+-	override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {
+-	}
+-
+-	interface Listener {
+-
+-		fun onRowMoved(fromPosition: Int, toPosition: Int)
+-		fun onVaultMoved(fromPosition: Int, toPosition: Int)
+-	}
+-}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/AddVaultBottomSheet.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/AddVaultBottomSheet.kt
+deleted file mode 100644
+index d62deb73c5169997edcae4460c4f4c119d74c477..0000000000000000000000000000000000000000
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/AddVaultBottomSheet.kt
++++ /dev/null
+@@ -1,21 +0,0 @@
+-package org.cryptomator.presentation.ui.bottomsheet
+-
+-import org.cryptomator.generator.BottomSheet
+-import org.cryptomator.presentation.R
+-import org.cryptomator.presentation.databinding.DialogBottomSheetAddVaultBinding
+-
+-@BottomSheet(R.layout.dialog_bottom_sheet_add_vault)
+-class AddVaultBottomSheet : BaseBottomSheet<AddVaultBottomSheet.Callback, DialogBottomSheetAddVaultBinding>(DialogBottomSheetAddVaultBinding::inflate) {
+-
+-	interface Callback {
+-
+-		fun onCreateVault()
+-		fun onAddExistingVault()
+-	}
+-
+-	override fun setupView() {
+-		binding.title.setText(R.string.screen_vault_list_actions_title)
+-		binding.createNewVault.setOnClickListener { callback?.onCreateVault() }
+-		binding.addExistingVault.setOnClickListener { callback?.onAddExistingVault() }
+-	}
+-}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/SettingsVaultBottomSheet.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/SettingsVaultBottomSheet.kt
+deleted file mode 100644
+index 9f51a903ce108817b3aa3f5f05e5f4a714abfffd..0000000000000000000000000000000000000000
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/SettingsVaultBottomSheet.kt
++++ /dev/null
+@@ -1,66 +0,0 @@
+-package org.cryptomator.presentation.ui.bottomsheet
+-
+-import android.os.Bundle
+-import android.widget.LinearLayout
+-import org.cryptomator.generator.BottomSheet
+-import org.cryptomator.presentation.R
+-import org.cryptomator.presentation.databinding.DialogBottomSheetVaultSettingsBinding
+-import org.cryptomator.presentation.model.VaultModel
+-
+-@BottomSheet(R.layout.dialog_bottom_sheet_vault_settings)
+-class SettingsVaultBottomSheet : BaseBottomSheet<SettingsVaultBottomSheet.Callback, DialogBottomSheetVaultSettingsBinding>(DialogBottomSheetVaultSettingsBinding::inflate) {
+-
+-	interface Callback {
+-
+-		fun onDeleteVaultClick(vaultModel: VaultModel)
+-		fun onRenameVaultClick(vaultModel: VaultModel)
+-		fun onLockVaultClick(vaultModel: VaultModel)
+-		fun onChangePasswordClick(vaultModel: VaultModel)
+-		fun onShowRecoveryKeyClick(vaultModel: VaultModel)
+-	}
+-
+-	override fun setupView() {
+-		val vaultModel = requireArguments().getSerializable(VAULT_ARG) as VaultModel
+-
+-		if (vaultModel.isLocked) {
+-			binding.lockVault.visibility = LinearLayout.GONE
+-		}
+-		val cloudType = vaultModel.cloudType
+-		binding.cloudImage.setImageResource(cloudType.vaultSelectedImageResource)
+-		binding.vaultName.text = vaultModel.name
+-		binding.vaultPath.text = vaultModel.path
+-
+-		binding.etRename.setOnClickListener {
+-			callback?.onRenameVaultClick(vaultModel)
+-			dismiss()
+-		}
+-		binding.deleteVault.setOnClickListener {
+-			callback?.onDeleteVaultClick(vaultModel)
+-			dismiss()
+-		}
+-		binding.lockVault.setOnClickListener {
+-			callback?.onLockVaultClick(vaultModel)
+-			dismiss()
+-		}
+-		binding.changePassword.setOnClickListener {
+-			callback?.onChangePasswordClick(vaultModel)
+-			dismiss()
+-		}
+-		binding.showRecoveryKey.setOnClickListener {
+-			callback?.onShowRecoveryKeyClick(vaultModel)
+-			dismiss()
+-		}
+-	}
+-
+-	companion object {
+-
+-		private const val VAULT_ARG = "vault"
+-		fun newInstance(vaultModel: VaultModel): SettingsVaultBottomSheet {
+-			val dialog = SettingsVaultBottomSheet()
+-			val args = Bundle()
+-			args.putSerializable(VAULT_ARG, vaultModel)
+-			dialog.arguments = args
+-			return dialog
+-		}
+-	}
+-}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/callback/VaultListCallback.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/callback/VaultListCallback.kt
+index a9cc0b492715a3b631c835924724ed2355321987..a238f7280dc0124756a1a6595e163ccd7a8d688d 100644
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/callback/VaultListCallback.kt
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/callback/VaultListCallback.kt
+@@ -1,14 +1,36 @@
+ package org.cryptomator.presentation.ui.callback
+ 
+-import org.cryptomator.presentation.ui.bottomsheet.AddVaultBottomSheet
+-import org.cryptomator.presentation.ui.bottomsheet.SettingsVaultBottomSheet
+-import org.cryptomator.presentation.ui.dialog.RecoveryKeyDialog
+-import org.cryptomator.presentation.ui.dialog.VaultDeleteConfirmationDialog
+-import org.cryptomator.presentation.ui.dialog.VaultRenameDialog
+-
+-// FIXME delete this file and add this interfaces to VaultListView.kt
+-interface VaultListCallback : AddVaultBottomSheet.Callback, //
+-	SettingsVaultBottomSheet.Callback, //
+-	RecoveryKeyDialog.Callback, //
+-	VaultDeleteConfirmationDialog.Callback, //
+-	VaultRenameDialog.Callback
++import org.cryptomator.presentation.model.VaultModel
++import org.cryptomator.presentation.service.SalePromo
++
++/**
++ * What the user does on the vault list screen, in its sheets and in its dialogs.
++ */
++interface VaultListCallback {
++
++	// list
++	fun onVaultClicked(vaultModel: VaultModel)
++	fun onVaultSettingsClicked(vaultModel: VaultModel)
++	fun onVaultLockClicked(vaultModel: VaultModel)
++	fun onRowMoved(fromPosition: Int, toPosition: Int)
++	fun onVaultMoved(fromPosition: Int, toPosition: Int)
++	fun onAddVaultClicked()
++	fun onSettingsClicked()
++	fun onSalePromoBannerClicked()
++	fun onSalePromoBannerDismissed(salePromo: SalePromo)
++
++	// add sheet
++	fun onCreateVault()
++	fun onAddExistingVault()
++
++	// vault settings sheet
++	fun onDeleteVaultClick(vaultModel: VaultModel)
++	fun onRenameVaultClick(vaultModel: VaultModel)
++	fun onLockVaultClick(vaultModel: VaultModel)
++	fun onChangePasswordClick(vaultModel: VaultModel)
++	fun onShowRecoveryKeyClick(vaultModel: VaultModel)
++
++	// dialogs
++	fun onRenameClick(vaultModel: VaultModel, newVaultName: String)
++	fun onDeleteConfirmedClick(vaultModel: VaultModel)
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/ComposeViewBinding.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/ComposeViewBinding.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..f2b0e262d44d31c30f8db6a9f05a0e7e8a436f11
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/ComposeViewBinding.kt
+@@ -0,0 +1,15 @@
++package org.cryptomator.presentation.ui.compose
++
++import android.view.LayoutInflater
++import androidx.compose.ui.platform.ComposeView
++import androidx.viewbinding.ViewBinding
++
++/**
++ * Lets a [org.cryptomator.presentation.ui.activity.BaseActivity] use a [ComposeView] as its content instead of an inflated layout.
++ */
++class ComposeViewBinding(inflater: LayoutInflater) : ViewBinding {
++
++	private val composeView = ComposeView(inflater.context)
++
++	override fun getRoot(): ComposeView = composeView
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/CryptomatorTheme.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/CryptomatorTheme.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..a048dc282ec9405bf3d82a17d1faba4a792a734e
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/CryptomatorTheme.kt
+@@ -0,0 +1,55 @@
++package org.cryptomator.presentation.ui.compose
++
++import androidx.compose.foundation.isSystemInDarkTheme
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Typography
++import androidx.compose.material3.darkColorScheme
++import androidx.compose.material3.lightColorScheme
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.res.colorResource
++import androidx.compose.ui.text.TextStyle
++import androidx.compose.ui.text.font.Font
++import androidx.compose.ui.text.font.FontFamily
++import org.cryptomator.presentation.R
++
++private val openSans = FontFamily(Font(R.font.open_sans))
++
++internal val quicksandMedium = FontFamily(Font(R.font.quicksand_medium))
++
++private val typography = Typography().run {
++	fun TextStyle.withOpenSans() = copy(fontFamily = openSans)
++	Typography(
++		displayLarge = displayLarge.withOpenSans(),
++		displayMedium = displayMedium.withOpenSans(),
++		displaySmall = displaySmall.withOpenSans(),
++		headlineLarge = headlineLarge.withOpenSans(),
++		headlineMedium = headlineMedium.withOpenSans(),
++		headlineSmall = headlineSmall.withOpenSans(),
++		titleLarge = titleLarge.withOpenSans(),
++		titleMedium = titleMedium.withOpenSans(),
++		titleSmall = titleSmall.withOpenSans(),
++		bodyLarge = bodyLarge.withOpenSans(),
++		bodyMedium = bodyMedium.withOpenSans(),
++		bodySmall = bodySmall.withOpenSans(),
++		labelLarge = labelLarge.withOpenSans(),
++		labelMedium = labelMedium.withOpenSans(),
++		labelSmall = labelSmall.withOpenSans()
++	)
++}
++
++/**
++ * The Material 3 theme of the app (AppTheme) for Compose: the app's primary, on-primary and error colors over the Material 3
++ * baseline colors in light and dark mode, and Open Sans as the text font.
++ */
++@Composable
++fun CryptomatorTheme(content: @Composable () -> Unit) {
++	val primary = colorResource(R.color.colorPrimary)
++	val onPrimary = colorResource(R.color.colorWhite)
++	val error = colorResource(R.color.textColorError)
++	val colorScheme = if (isSystemInDarkTheme()) {
++		darkColorScheme(primary = primary, onPrimary = onPrimary, error = error)
++	} else {
++		lightColorScheme(primary = primary, onPrimary = onPrimary, error = error)
++	}
++	MaterialTheme(colorScheme = colorScheme, typography = typography, content = content)
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/DialogWindows.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/DialogWindows.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..9351278d20dfd96b90114958a4270bd4fd0a0ff0
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/DialogWindows.kt
+@@ -0,0 +1,69 @@
++package org.cryptomator.presentation.ui.compose
++
++import android.app.Activity
++import android.content.Context
++import android.content.ContextWrapper
++import android.content.pm.ActivityInfo
++import android.content.res.Configuration
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.DisposableEffect
++import androidx.compose.runtime.SideEffect
++import androidx.compose.runtime.remember
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.platform.LocalView
++import androidx.compose.ui.window.SecureFlagPolicy
++import org.cryptomator.presentation.BuildConfig
++import org.cryptomator.util.SharedPreferencesHandler
++
++/**
++ * Called inside the content of a Compose dialog or bottom sheet: like [org.cryptomator.presentation.ui.dialog.BaseDialog], the
++ * dialog's window ignores touches while another window obscures it as long as "Block app when obscured" is on when it opens.
++ */
++@Composable
++internal fun FilterObscuredTouchesOfDialogWindow() {
++	val view = LocalView.current
++	val context = LocalContext.current
++	val disableWhenObscured = remember { SharedPreferencesHandler(context).disableAppWhenObscured() }
++	SideEffect {
++		view.rootView.filterTouchesWhenObscured = disableWhenObscured
++	}
++}
++
++/**
++ * The secure flag of a dialog's window: set for dialogs showing secrets when the secure screen setting is on in release builds,
++ * cleared otherwise, as [org.cryptomator.presentation.ui.dialog.BaseDialog] does.
++ */
++internal fun dialogSecurePolicy(context: Context, showsSecret: Boolean): SecureFlagPolicy {
++	return if (showsSecret && SharedPreferencesHandler(context).secureScreen() && !BuildConfig.DEBUG) {
++		SecureFlagPolicy.SecureOn
++	} else {
++		SecureFlagPolicy.SecureOff
++	}
++}
++
++/**
++ * Locks the activity to its current orientation while [locked] and this is in the composition, and restores free rotation
++ * afterwards. A recreated activity closes the dialogs that ask for this, so rotating must not take them away.
++ */
++@Composable
++internal fun LockOrientation(locked: Boolean = true) {
++	val context = LocalContext.current
++	DisposableEffect(context, locked) {
++		val activity = context.findActivity()
++		if (locked && activity != null) {
++			val landscape = context.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
++			activity.requestedOrientation = if (landscape) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
++		}
++		onDispose {
++			if (locked) {
++				activity?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_USER
++			}
++		}
++	}
++}
++
++private tailrec fun Context.findActivity(): Activity? = when (this) {
++	is Activity -> this
++	is ContextWrapper -> baseContext.findActivity()
++	else -> null
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/Dialogs.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/Dialogs.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..699606826988aa5276d6e7f56715c8e65bd6a4c1
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/Dialogs.kt
+@@ -0,0 +1,193 @@
++package org.cryptomator.presentation.ui.compose
++
++import android.content.res.Configuration
++import androidx.annotation.DrawableRes
++import androidx.annotation.StringRes
++import androidx.compose.foundation.Image
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.ColumnScope
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.defaultMinSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.CircleShape
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.AlertDialog
++import androidx.compose.material3.BottomSheetDefaults
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.HorizontalDivider
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.ModalBottomSheet
++import androidx.compose.material3.ModalBottomSheetProperties
++import androidx.compose.material3.Text
++import androidx.compose.material3.minimumInteractiveComponentSize
++import androidx.compose.material3.ripple
++import androidx.compose.material3.rememberModalBottomSheetState
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.clip
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.platform.LocalConfiguration
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.colorResource
++import androidx.compose.ui.res.dimensionResource
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.clearAndSetSemantics
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.semantics.text
++import androidx.compose.ui.text.AnnotatedString
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.window.DialogProperties
++import androidx.compose.ui.window.SecureFlagPolicy
++import androidx.core.content.res.use
++import org.cryptomator.presentation.R
++
++/**
++ * An alert dialog that looks like the app's other alert dialogs (AppCompat's alert dialog background: the theme's floating
++ * background color, white in the light theme, with small corners) and whose window follows the app's obscured-touch setting.
++ * Its text has the primary text color like the custom dialog layouts of the app.
++ */
++@Composable
++internal fun CryptomatorAlertDialog(
++	onDismissRequest: () -> Unit,
++	title: @Composable () -> Unit,
++	text: @Composable () -> Unit,
++	confirmButton: @Composable () -> Unit,
++	dismissButton: (@Composable () -> Unit)? = null,
++	properties: DialogProperties = DialogProperties(securePolicy = SecureFlagPolicy.SecureOff)
++) {
++	AlertDialog(
++		onDismissRequest = onDismissRequest,
++		confirmButton = confirmButton,
++		dismissButton = dismissButton,
++		title = title,
++		text = {
++			FilterObscuredTouchesOfDialogWindow()
++			text()
++		},
++		shape = RoundedCornerShape(2.dp),
++		containerColor = floatingBackgroundColor(),
++		textContentColor = MaterialTheme.colorScheme.onSurface,
++		tonalElevation = 0.dp,
++		properties = properties
++	)
++}
++
++/**
++ * The theme's android:colorBackgroundFloating, the background of the app's alert dialogs.
++ */
++@Composable
++private fun floatingBackgroundColor(): Color {
++	val context = LocalContext.current
++	val configuration = LocalConfiguration.current
++	return remember(context, configuration) {
++		context.obtainStyledAttributes(intArrayOf(android.R.attr.colorBackgroundFloating)).use { Color(it.getColor(0, 0)) }
++	}
++}
++
++/**
++ * A modal bottom sheet styled like the app's bottom sheets (no drag handle, white or black background, 420dp wide in
++ * landscape) whose window follows the app's obscured-touch setting.
++ */
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++internal fun CryptomatorBottomSheet(onDismissRequest: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
++	val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
++	ModalBottomSheet(
++		onDismissRequest = onDismissRequest,
++		sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
++		sheetMaxWidth = if (landscape) dimensionResource(R.dimen.landscape_bottom_sheet_width) else BottomSheetDefaults.SheetMaxWidth,
++		containerColor = colorResource(R.color.popupMenuBackgroundTintColor),
++		contentColor = MaterialTheme.colorScheme.onSurface,
++		dragHandle = null,
++		properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOff)
++	) {
++		FilterObscuredTouchesOfDialogWindow()
++		Column(
++			Modifier
++				.verticalScroll(rememberScrollState())
++				.padding(bottom = 8.dp),
++			content = content
++		)
++	}
++}
++
++/**
++ * A text button of a dialog. Like the buttons of the app's other dialogs, it is one accessibility node: clickable, enabled
++ * or not, and holding its text.
++ */
++@Composable
++internal fun DialogButton(@StringRes text: Int, onClick: () -> Unit, enabled: Boolean = true) {
++	val label = stringResource(text)
++	val color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
++	Box(
++		Modifier
++			.minimumInteractiveComponentSize()
++			.defaultMinSize(minWidth = 58.dp, minHeight = 40.dp)
++			.clip(CircleShape),
++		propagateMinConstraints = true
++	) {
++		Box(
++			Modifier
++				.clickable(enabled = enabled, onClick = onClick)
++				.semantics { this.text = AnnotatedString(label) }
++				.padding(horizontal = 12.dp, vertical = 8.dp),
++			contentAlignment = Alignment.Center
++		) {
++			Text(label, Modifier.clearAndSetSemantics {}, color = color, style = MaterialTheme.typography.labelLarge)
++		}
++	}
++}
++
++/**
++ * Makes an icon an icon-only button (48dp, round ripple) that is one accessibility node: clickable, with its spoken [label].
++ * The click and the label stay on the icon's own node, with nothing in between.
++ */
++internal fun Modifier.labeledIconButton(label: String, onClick: () -> Unit): Modifier = this
++	.size(48.dp)
++	.clickable(interactionSource = null, indication = ripple(bounded = false, radius = 24.dp), onClick = onClick)
++	.semantics { contentDescription = label }
++	.padding(12.dp)
++
++/**
++ * The divider below a bottom sheet's header.
++ */
++@Composable
++internal fun BottomSheetHeaderDivider() {
++	HorizontalDivider(Modifier.padding(bottom = 16.dp), thickness = 1.dp, color = colorResource(R.color.list_divider))
++}
++
++/**
++ * An option of a bottom sheet: its icon and text, like the AppTheme.ListItem style, as one accessibility node that holds its text.
++ */
++@Composable
++internal fun BottomSheetItem(@DrawableRes icon: Int, @StringRes text: Int, onClick: () -> Unit) {
++	val label = stringResource(text)
++	Row(
++		Modifier
++			.padding(horizontal = 16.dp)
++			.fillMaxWidth()
++			.height(48.dp)
++			.semantics { this.text = AnnotatedString(label) }
++			.clickable(onClick = onClick)
++			.padding(bottom = 16.dp),
++		verticalAlignment = Alignment.CenterVertically
++	) {
++		Image(painterResource(icon), contentDescription = null, modifier = Modifier.size(24.dp))
++		Spacer(Modifier.width(32.dp))
++		Text(label, Modifier.clearAndSetSemantics {}, fontSize = 16.sp)
++	}
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/RecoveryKeyAlertDialog.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/RecoveryKeyAlertDialog.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..6d22ff6977a0bff0af86db80639142dcd9826404
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/RecoveryKeyAlertDialog.kt
+@@ -0,0 +1,124 @@
++package org.cryptomator.presentation.ui.compose
++
++import android.content.ClipData
++import android.content.ClipDescription
++import android.content.ClipboardManager
++import android.content.Context
++import android.os.Build
++import android.os.PersistableBundle
++import android.view.ViewGroup
++import android.widget.Toast
++import androidx.appcompat.app.AppCompatActivity
++import androidx.compose.foundation.Image
++import androidx.compose.foundation.background
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.width
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.graphics.ColorFilter
++import androidx.compose.ui.platform.ComposeView
++import androidx.compose.ui.platform.LocalContext
++import androidx.compose.ui.res.colorResource
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.font.FontFamily
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.window.DialogProperties
++import org.cryptomator.presentation.R
++
++/**
++ * The "Recovery key" dialog: the key of the vault [vaultName] with "Copy", which leaves the dialog open, and "OK".
++ * "OK" and Back call [onFinished]; tapping outside does not close it. The orientation is locked while it is shown.
++ */
++@Composable
++fun RecoveryKeyAlertDialog(vaultName: String, recoveryKey: String, onFinished: () -> Unit) {
++	val context = LocalContext.current
++	LockOrientation()
++	CryptomatorAlertDialog(
++		onDismissRequest = onFinished,
++		title = { Text(stringResource(R.string.dialog_recovery_key_title)) },
++		text = {
++			Column(Modifier.verticalScroll(rememberScrollState())) {
++				Text(stringResource(R.string.dialog_recovery_key_description, vaultName))
++				Text(
++					text = recoveryKey,
++					modifier = Modifier
++						.padding(top = 16.dp)
++						.fillMaxWidth()
++						.background(colorResource(R.color.recoveryKeyBackground), RoundedCornerShape(8.dp))
++						.padding(12.dp),
++					color = MaterialTheme.colorScheme.onSurface,
++					fontFamily = FontFamily.Monospace,
++					fontSize = 15.sp,
++					lineHeight = 23.sp
++				)
++				Row(Modifier.padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
++					Image(
++						painter = painterResource(R.drawable.ic_info_circle),
++						contentDescription = null,
++						colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.onSurfaceVariant)
++					)
++					Spacer(Modifier.width(8.dp))
++					Text(
++						text = stringResource(R.string.dialog_recovery_key_storage_hint),
++						color = MaterialTheme.colorScheme.onSurfaceVariant,
++						style = MaterialTheme.typography.bodyMedium
++					)
++				}
++			}
++		},
++		confirmButton = {
++			Row(Modifier.fillMaxWidth()) {
++				DialogButton(R.string.dialog_recovery_key_copy_button, onClick = { copyRecoveryKey(context, recoveryKey) })
++				Spacer(Modifier.weight(1f))
++				DialogButton(R.string.dialog_recovery_key_positive_button, onClick = onFinished)
++			}
++		},
++		properties = DialogProperties(dismissOnClickOutside = false, securePolicy = dialogSecurePolicy(context, showsSecret = true))
++	)
++}
++
++private fun copyRecoveryKey(context: Context, recoveryKey: String) {
++	val clip = ClipData.newPlainText(context.getString(R.string.dialog_recovery_key_title), recoveryKey)
++	clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
++	val clipboardManager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
++	clipboardManager.setPrimaryClip(clip)
++	if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
++		// newer versions confirm the copy themselves
++		Toast.makeText(context, R.string.dialog_recovery_key_copied, Toast.LENGTH_SHORT).show()
++	}
++}
++
++/**
++ * Shows the [RecoveryKeyAlertDialog] over an activity whose content is not Compose; [onFinished] runs once it was closed.
++ */
++fun AppCompatActivity.showComposeRecoveryKeyDialog(vaultName: String, recoveryKey: String, onFinished: () -> Unit) {
++	val host = ComposeView(this)
++	host.setContent {
++		var shown by remember { mutableStateOf(true) }
++		if (shown) {
++			CryptomatorTheme {
++				RecoveryKeyAlertDialog(vaultName, recoveryKey) {
++					shown = false
++					onFinished()
++				}
++			}
++		}
++	}
++	addContentView(host, ViewGroup.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListDialogs.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListDialogs.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b3121a40bfadb2623fb68ebc0b8462f02395914
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListDialogs.kt
+@@ -0,0 +1,163 @@
++package org.cryptomator.presentation.ui.compose
++
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.Spacer
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.rememberScrollState
++import androidx.compose.foundation.text.KeyboardActions
++import androidx.compose.foundation.text.KeyboardOptions
++import androidx.compose.foundation.verticalScroll
++import androidx.compose.material3.CircularProgressIndicator
++import androidx.compose.material3.Text
++import androidx.compose.material3.TextField
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.LaunchedEffect
++import androidx.compose.runtime.remember
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.focus.FocusManager
++import androidx.compose.ui.focus.FocusRequester
++import androidx.compose.ui.focus.focusRequester
++import androidx.compose.ui.platform.LocalFocusManager
++import androidx.compose.ui.res.colorResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.input.ImeAction
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.window.DialogProperties
++import androidx.compose.ui.window.SecureFlagPolicy
++import org.cryptomator.presentation.R
++import org.cryptomator.presentation.model.ProgressModel
++import org.cryptomator.presentation.model.ProgressStateModel
++import org.cryptomator.presentation.model.VaultModel
++
++/**
++ * The "Rename vault" dialog. While the rename runs it shows its progress and cannot be closed; errors are shown in it.
++ * Tapping outside does not close it.
++ */
++@Composable
++internal fun RenameVaultDialog(dialog: VaultListDialog.RenameVault, onRename: (VaultModel, String) -> Unit, onDismissRequest: () -> Unit) {
++	val waiting = dialog.waitingForResponse
++	val rename = { focusManager: FocusManager ->
++		if (dialog.renameEnabled && !dialog.waitingForResponse) {
++			dialog.startRenaming(ProgressModel(ProgressStateModel.RENAMING))
++			focusManager.clearFocus()
++			onRename(dialog.vault, dialog.name.text)
++		}
++	}
++	LockOrientation(locked = waiting)
++	CryptomatorAlertDialog(
++		onDismissRequest = onDismissRequest,
++		title = { Text(stringResource(R.string.dialog_rename_vault_title)) },
++		text = {
++			val focusRequester = remember { FocusRequester() }
++			val focusManager = LocalFocusManager.current
++			val invalidNameError = stringResource(R.string.error_name_contains_invalid_characters)
++			Column(Modifier.verticalScroll(rememberScrollState())) {
++				TextField(
++					value = dialog.name,
++					onValueChange = { dialog.onNameChanged(it, invalidNameError) },
++					modifier = Modifier
++						.fillMaxWidth()
++						.focusRequester(focusRequester),
++					readOnly = waiting,
++					singleLine = true,
++					keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Done),
++					keyboardActions = KeyboardActions(onDone = { rename(focusManager) })
++				)
++				dialog.progress?.let { DialogProgress(it) }
++				dialog.error?.let { DialogError(it) }
++			}
++			LaunchedEffect(focusRequester) {
++				focusRequester.requestFocus()
++			}
++		},
++		confirmButton = {
++			val focusManager = LocalFocusManager.current
++			DialogButton(R.string.dialog_rename_vault_positive_button, onClick = { rename(focusManager) }, enabled = dialog.renameEnabled && !waiting)
++		},
++		dismissButton = {
++			DialogButton(R.string.dialog_button_cancel, onClick = onDismissRequest, enabled = !waiting)
++		},
++		properties = DialogProperties(dismissOnBackPress = !waiting, dismissOnClickOutside = false, securePolicy = SecureFlagPolicy.SecureOff)
++	)
++}
++
++@Composable
++private fun DialogProgress(progress: ProgressModel) {
++	Row(
++		Modifier
++			.padding(top = 16.dp)
++			.fillMaxWidth()
++			.padding(horizontal = 16.dp),
++		verticalAlignment = Alignment.CenterVertically
++	) {
++		Spacer(Modifier.weight(1f))
++		CircularProgressIndicator(Modifier.size(48.dp))
++		val text = progress.state().textResourceId()
++		if (text != 0) {
++			Text(
++				text = stringResource(text),
++				modifier = Modifier.padding(start = 16.dp),
++				fontSize = 18.sp,
++				maxLines = 1,
++				overflow = TextOverflow.MiddleEllipsis
++			)
++		}
++		Spacer(Modifier.weight(1f))
++	}
++}
++
++@Composable
++private fun DialogError(message: String) {
++	Row(
++		Modifier
++			.padding(top = 16.dp)
++			.fillMaxWidth()
++			.padding(horizontal = 16.dp),
++		verticalAlignment = Alignment.CenterVertically
++	) {
++		Spacer(Modifier.height(48.dp))
++		Text(
++			text = message,
++			modifier = Modifier
++				.padding(start = 16.dp)
++				.weight(1f),
++			color = colorResource(R.color.textColorError),
++			fontSize = 18.sp,
++			textAlign = TextAlign.Center
++		)
++	}
++}
++
++/**
++ * The confirmation to remove [vault] from the list, titled with its name.
++ */
++@Composable
++internal fun DeleteVaultConfirmationDialog(vault: VaultModel, onDeleteConfirmed: (VaultModel) -> Unit, onDismissRequest: () -> Unit) {
++	CryptomatorAlertDialog(
++		onDismissRequest = onDismissRequest,
++		title = { Text(vault.name) },
++		text = {
++			Column(Modifier.verticalScroll(rememberScrollState())) {
++				Text(stringResource(R.string.dialog_delete_vault_message), fontSize = 16.sp)
++				Text(stringResource(R.string.dialog_delete_vault_hint), Modifier.padding(top = 16.dp), fontSize = 14.sp)
++			}
++		},
++		confirmButton = {
++			DialogButton(R.string.dialog_delete_vault_positive_button_text, onClick = {
++				onDismissRequest()
++				onDeleteConfirmed(vault)
++			})
++		},
++		dismissButton = {
++			DialogButton(R.string.dialog_button_cancel, onClick = onDismissRequest)
++		}
++	)
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListScreen.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListScreen.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..71ef045a1328c665c91210b4c2cd2e812ec9c9e7
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListScreen.kt
+@@ -0,0 +1,416 @@
++package org.cryptomator.presentation.ui.compose
++
++import androidx.annotation.DrawableRes
++import androidx.compose.foundation.Image
++import androidx.compose.foundation.background
++import androidx.compose.foundation.clickable
++import androidx.compose.foundation.layout.Box
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.PaddingValues
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.WindowInsets
++import androidx.compose.foundation.layout.WindowInsetsSides
++import androidx.compose.foundation.layout.fillMaxSize
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.only
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.systemBars
++import androidx.compose.foundation.layout.windowInsetsPadding
++import androidx.compose.foundation.lazy.LazyColumn
++import androidx.compose.foundation.lazy.items
++import androidx.compose.foundation.lazy.rememberLazyListState
++import androidx.compose.foundation.shape.RoundedCornerShape
++import androidx.compose.material.icons.Icons
++import androidx.compose.material.icons.filled.MoreVert
++import androidx.compose.material3.Card
++import androidx.compose.material3.CardDefaults
++import androidx.compose.material3.DropdownMenu
++import androidx.compose.material3.DropdownMenuItem
++import androidx.compose.material3.ExperimentalMaterial3Api
++import androidx.compose.material3.HorizontalDivider
++import androidx.compose.material3.Icon
++import androidx.compose.material3.MaterialTheme
++import androidx.compose.material3.Surface
++import androidx.compose.material3.Text
++import androidx.compose.material3.TopAppBar
++import androidx.compose.material3.TopAppBarDefaults
++import androidx.compose.runtime.Composable
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.key
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.remember
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.draw.drawWithContent
++import androidx.compose.ui.draw.shadow
++import androidx.compose.ui.geometry.Offset
++import androidx.compose.ui.geometry.Rect
++import androidx.compose.ui.geometry.Size
++import androidx.compose.ui.graphics.Color
++import androidx.compose.ui.graphics.ColorFilter
++import androidx.compose.ui.graphics.RectangleShape
++import androidx.compose.ui.graphics.drawscope.DrawScope
++import androidx.compose.ui.graphics.drawscope.Stroke
++import androidx.compose.ui.graphics.graphicsLayer
++import androidx.compose.ui.layout.ContentScale
++import androidx.compose.ui.layout.boundsInParent
++import androidx.compose.ui.layout.onGloballyPositioned
++import androidx.compose.ui.res.colorResource
++import androidx.compose.ui.res.dimensionResource
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.semantics.contentDescription
++import androidx.compose.ui.semantics.semantics
++import androidx.compose.ui.text.style.TextAlign
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.DpOffset
++import androidx.compose.ui.unit.LayoutDirection
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import androidx.compose.ui.zIndex
++import org.cryptomator.presentation.R
++import org.cryptomator.presentation.model.VaultModel
++import org.cryptomator.presentation.service.SalePromo
++import org.cryptomator.presentation.service.formatDiscountEndDate
++import org.cryptomator.presentation.ui.callback.VaultListCallback
++import kotlin.math.cos
++import kotlin.math.sin
++
++/**
++ * The vault list screen: the top bar with its overflow menu, the sale promo banner, the vault rows, the hint shown while there
++ * is no vault, the add button, and the sheets and dialogs of the screen.
++ */
++@Composable
++fun VaultListScreen(state: VaultListState, callback: VaultListCallback) {
++	CryptomatorTheme {
++		Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
++			Column(Modifier.fillMaxSize()) {
++				VaultListTopBar(onSettingsClicked = callback::onSettingsClicked)
++				VaultListContent(state, callback, Modifier.weight(1f))
++			}
++		}
++		VaultListSheetsAndDialogs(state, callback)
++	}
++}
++
++private val overflowButtonSize = 48.dp
++
++private val addButtonShape = RoundedCornerShape(16.dp)
++
++@OptIn(ExperimentalMaterial3Api::class)
++@Composable
++private fun VaultListTopBar(onSettingsClicked: () -> Unit) {
++	var menuExpanded by remember { mutableStateOf(false) }
++	val white = colorResource(R.color.colorWhite)
++	TopAppBar(
++		title = {
++			Text(
++				text = stringResource(R.string.app_name).uppercase(),
++				fontFamily = quicksandMedium,
++				style = MaterialTheme.typography.titleLarge
++			)
++		},
++		actions = {
++			Box {
++				val moreOptions = stringResource(R.string.screen_vault_list_more_options)
++				Icon(Icons.Filled.MoreVert, contentDescription = null, modifier = Modifier.labeledIconButton(moreOptions, onClick = { menuExpanded = true }))
++				// like the overflow menu of the app's toolbars: over its button, with square corners
++				DropdownMenu(
++					expanded = menuExpanded,
++					onDismissRequest = { menuExpanded = false },
++					offset = DpOffset(0.dp, -overflowButtonSize),
++					shape = RectangleShape,
++					containerColor = colorResource(R.color.popupMenuBackgroundColor)
++				) {
++					DropdownMenuItem(
++						text = { Text(stringResource(R.string.screen_settings_title), style = MaterialTheme.typography.bodyLarge) },
++						onClick = {
++							menuExpanded = false
++							onSettingsClicked()
++						}
++					)
++				}
++			}
++		},
++		colors = TopAppBarDefaults.topAppBarColors(
++			containerColor = MaterialTheme.colorScheme.primary,
++			titleContentColor = white,
++			actionIconContentColor = white
++		)
++	)
++}
++
++@Composable
++private fun VaultListContent(state: VaultListState, callback: VaultListCallback, modifier: Modifier) {
++	var hintBounds by remember { mutableStateOf(Rect.Zero) }
++	var addButtonBounds by remember { mutableStateOf(Rect.Zero) }
++	val arcColor = colorResource(R.color.textColorPrimary)
++	Box(
++		modifier
++			.fillMaxWidth()
++			.drawWithContent {
++				drawContent()
++				if (state.creationHintVisible) {
++					drawArcFromHintToAddButton(hintBounds, addButtonBounds, arcColor)
++				}
++			}
++	) {
++		Column(Modifier.fillMaxSize()) {
++			state.salePromo?.let { salePromo ->
++				SalePromoBanner(salePromo, onClick = callback::onSalePromoBannerClicked, onDismiss = { callback.onSalePromoBannerDismissed(salePromo) })
++			}
++			VaultList(state, callback, Modifier.weight(1f))
++		}
++		if (state.creationHintVisible) {
++			Text(
++				text = stringResource(R.string.screen_vault_list_vault_creation_hint),
++				modifier = Modifier
++					.align(Alignment.Center)
++					.onGloballyPositioned { hintBounds = it.boundsInParent() },
++				textAlign = TextAlign.Center,
++				style = MaterialTheme.typography.bodyMedium
++			)
++		}
++		val addVault = stringResource(R.string.screen_vault_list_add_vault)
++		// the floating action button of the app (54dp), as one accessibility node with its label
++		Image(
++			painter = painterResource(R.drawable.ic_add_white),
++			contentDescription = null,
++			modifier = Modifier
++				.align(Alignment.BottomEnd)
++				.windowInsetsPadding(WindowInsets.systemBars.only(WindowInsetsSides.End + WindowInsetsSides.Bottom))
++				.padding(dimensionResource(R.dimen.fab_margin))
++				.size(54.dp)
++				.onGloballyPositioned { addButtonBounds = it.boundsInParent() }
++				.shadow(6.dp, addButtonShape)
++				.background(MaterialTheme.colorScheme.primary, addButtonShape)
++				.clickable(onClick = callback::onAddVaultClicked)
++				.semantics { contentDescription = addVault }
++				.padding(15.dp)
++		)
++	}
++}
++
++@Composable
++private fun SalePromoBanner(salePromo: SalePromo, onClick: () -> Unit, onDismiss: () -> Unit) {
++	Card(
++		onClick = onClick,
++		modifier = Modifier
++			.padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 8.dp)
++			.fillMaxWidth(),
++		shape = RoundedCornerShape(12.dp),
++		colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
++		elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
++	) {
++		Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
++			Text(
++				text = stringResource(R.string.screen_vault_list_sale_promo_banner, salePromo.discountPercent, formatDiscountEndDate(salePromo.endTimeMillis)),
++				modifier = Modifier
++					.weight(1f)
++					.padding(vertical = 12.dp),
++				color = colorResource(R.color.textColorWhite),
++				fontSize = 14.sp
++			)
++			val dismiss = stringResource(R.string.screen_vault_list_sale_promo_banner_dismiss)
++			Image(painterResource(R.drawable.ic_clear), contentDescription = null, modifier = Modifier.labeledIconButton(dismiss, onClick = onDismiss))
++		}
++	}
++}
++
++@Composable
++private fun VaultList(state: VaultListState, callback: VaultListCallback, modifier: Modifier) {
++	val listState = rememberLazyListState()
++	val reorderState = remember(listState, state, callback) {
++		VaultReorderState(listState, vaults = { state.vaults }, onRowMoved = callback::onRowMoved, onVaultMoved = callback::onVaultMoved)
++	}
++	LazyColumn(
++		modifier = modifier
++			.fillMaxWidth()
++			.reorderableVaults(reorderState),
++		state = listState,
++		contentPadding = PaddingValues(bottom = 88.dp)
++	) {
++		// a VaultModel equals every model of the same vault, so the rows are composed from what they show
++		items(state.vaults.map(::VaultRowContent), key = { it.vaultId }) { row ->
++			val vaultId = row.vaultId
++			val dragged = reorderState.draggedVaultId == vaultId
++			VaultRow(
++				row = row,
++				highlighted = state.highlightedVaultId == vaultId,
++				onClick = {
++					state.highlightedVaultId = vaultId
++					state.vault(vaultId)?.let(callback::onVaultClicked)
++				},
++				onLockClick = { state.vault(vaultId)?.let(callback::onVaultLockClicked) },
++				onSettingsClick = {
++					state.highlightedVaultId = vaultId
++					state.vault(vaultId)?.let(callback::onVaultSettingsClicked)
++				},
++				modifier = if (dragged) {
++					Modifier
++						.zIndex(1f)
++						.graphicsLayer { translationY = reorderState.offsetOf(vaultId) }
++						.background(MaterialTheme.colorScheme.background)
++				} else {
++					Modifier.animateItem()
++				}
++			)
++		}
++	}
++}
++
++/**
++ * What the row of a vault shows.
++ */
++private data class VaultRowContent(
++	val vaultId: Long,
++	val name: String,
++	val path: String,
++	val locked: Boolean,
++	@param:DrawableRes val cloudImage: Int,
++	@param:DrawableRes val highlightedCloudImage: Int
++) {
++
++	constructor(vault: VaultModel) : this(
++		vault.vaultId,
++		vault.name,
++		vault.path,
++		vault.isLocked,
++		vault.cloudType.vaultImageResource,
++		vault.cloudType.vaultSelectedImageResource
++	)
++}
++
++@Composable
++private fun VaultRow(
++	row: VaultRowContent,
++	highlighted: Boolean,
++	onClick: () -> Unit,
++	onLockClick: () -> Unit,
++	onSettingsClick: () -> Unit,
++	modifier: Modifier
++) {
++	Box(
++		modifier
++			.fillMaxWidth()
++			.height(72.dp)
++			.clickable(onClick = onClick)
++	) {
++		Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
++			val cloudImage = if (highlighted) row.highlightedCloudImage else row.cloudImage
++			Image(
++				painter = painterResource(cloudImage),
++				contentDescription = null,
++				modifier = Modifier
++					.padding(start = 16.dp)
++					.size(dimensionResource(R.dimen.thumbnail_size))
++			)
++			Column(
++				Modifier
++					.weight(1f)
++					.padding(horizontal = 16.dp)
++			) {
++				Text(row.name, color = colorResource(R.color.textColorPrimary), fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
++				Text(row.path, color = colorResource(R.color.textColorLight), fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
++			}
++			if (!row.locked) {
++				val lock = stringResource(R.string.dialog_lock_vault)
++				Image(
++					painter = painterResource(R.drawable.ic_lock_open),
++					contentDescription = null,
++					modifier = Modifier
++						.size(59.dp)
++						.clickable(onClick = onLockClick)
++						.semantics { contentDescription = lock }
++						.padding(horizontal = 14.dp, vertical = 10.dp),
++					contentScale = ContentScale.Fit,
++					colorFilter = ColorFilter.tint(MaterialTheme.colorScheme.primary)
++				)
++			}
++			val vaultSettings = stringResource(R.string.screen_vault_list_vault_settings)
++			Image(
++				painter = painterResource(R.drawable.ic_expand_more),
++				contentDescription = null,
++				modifier = Modifier
++					.size(48.dp)
++					.clickable(onClick = onSettingsClick)
++					.semantics { contentDescription = vaultSettings }
++					.padding(12.dp)
++			)
++		}
++		HorizontalDivider(
++			Modifier
++				.align(Alignment.BottomStart)
++				.padding(start = 68.dp),
++			thickness = 1.dp,
++			color = colorResource(R.color.list_divider)
++		)
++	}
++}
++
++/**
++ * The arc from below the hint to the add button, as the cloud connection list draws it (ArcAwareCoordinatorLayout).
++ */
++private fun DrawScope.drawArcFromHintToAddButton(hint: Rect, addButton: Rect, color: Color) {
++	val angle = 60f
++	val ltr = layoutDirection == LayoutDirection.Ltr
++	val hintX = hint.center.x + 10.dp.toPx()
++	val x1 = if (ltr) hintX else addButton.right - 3.dp.toPx()
++	val y1 = hint.bottom + 5.dp.toPx()
++	val x2 = if (ltr) addButton.left - 3.dp.toPx() else hintX
++	val y2 = addButton.top + 5.dp.toPx()
++	if (hint.isEmpty || addButton.isEmpty || x2 < x1 || y2 < y1) {
++		return
++	}
++	val radians = Math.toRadians(angle.toDouble())
++	val width = (x2 - x1) * 2 / cos(radians).toFloat()
++	val height = (y2 - y1) * 2 / sin(radians).toFloat()
++	drawArc(
++		color = color,
++		startAngle = if (ltr) 180f - angle else 0f,
++		sweepAngle = angle,
++		useCenter = false,
++		topLeft = Offset(if (ltr) x1 else x2 - width, y1 - height / 2),
++		size = Size(width, height),
++		style = Stroke(width = 1.dp.toPx())
++	)
++}
++
++@Composable
++private fun VaultListSheetsAndDialogs(state: VaultListState, callback: VaultListCallback) {
++	state.vaultSettings?.let { vault ->
++		key(vault.vaultId) {
++			VaultSettingsSheet(
++				vault = vault,
++				onDismissRequest = { if (state.vaultSettings === vault) state.vaultSettings = null },
++				onLock = callback::onLockVaultClick,
++				onChangePassword = callback::onChangePasswordClick,
++				onShowRecoveryKey = callback::onShowRecoveryKeyClick,
++				onRename = callback::onRenameVaultClick,
++				onRemove = callback::onDeleteVaultClick
++			)
++		}
++	}
++	when (val dialog = state.activeDialog) {
++		VaultListDialog.AddVault -> AddVaultSheet(
++			onDismissRequest = { state.dismiss(dialog) },
++			onCreateVault = callback::onCreateVault,
++			onAddExistingVault = callback::onAddExistingVault
++		)
++		is VaultListDialog.RenameVault -> key(dialog) {
++			RenameVaultDialog(dialog, onRename = callback::onRenameClick, onDismissRequest = { state.dismiss(dialog) })
++		}
++		is VaultListDialog.RecoveryKey -> key(dialog) {
++			RecoveryKeyAlertDialog(dialog.vaultName, dialog.recoveryKey, onFinished = { state.dismiss(dialog) })
++		}
++		null -> {}
++	}
++	state.vaultToDelete?.let { vault ->
++		key(vault.vaultId) {
++			DeleteVaultConfirmationDialog(vault, onDeleteConfirmed = callback::onDeleteConfirmedClick, onDismissRequest = { if (state.vaultToDelete === vault) state.vaultToDelete = null })
++		}
++	}
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListSheets.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListSheets.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..5990909675d6027dd0b6680bd122c551215ca945
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListSheets.kt
+@@ -0,0 +1,91 @@
++package org.cryptomator.presentation.ui.compose
++
++import androidx.compose.foundation.Image
++import androidx.compose.foundation.layout.Column
++import androidx.compose.foundation.layout.Row
++import androidx.compose.foundation.layout.fillMaxWidth
++import androidx.compose.foundation.layout.height
++import androidx.compose.foundation.layout.padding
++import androidx.compose.foundation.layout.size
++import androidx.compose.foundation.layout.wrapContentHeight
++import androidx.compose.material3.Text
++import androidx.compose.runtime.Composable
++import androidx.compose.ui.Alignment
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.res.dimensionResource
++import androidx.compose.ui.res.painterResource
++import androidx.compose.ui.res.stringResource
++import androidx.compose.ui.text.style.TextOverflow
++import androidx.compose.ui.unit.dp
++import androidx.compose.ui.unit.sp
++import org.cryptomator.presentation.R
++import org.cryptomator.presentation.model.VaultModel
++
++/**
++ * The "Add to Cryptomator" sheet. Its options start their flow and leave the sheet open.
++ */
++@Composable
++internal fun AddVaultSheet(onDismissRequest: () -> Unit, onCreateVault: () -> Unit, onAddExistingVault: () -> Unit) {
++	CryptomatorBottomSheet(onDismissRequest) {
++		Text(
++			text = stringResource(R.string.screen_vault_list_actions_title),
++			modifier = Modifier
++				.fillMaxWidth()
++				.height(56.dp)
++				.padding(horizontal = 16.dp)
++				.wrapContentHeight(Alignment.CenterVertically),
++			fontSize = 16.sp
++		)
++		BottomSheetHeaderDivider()
++		BottomSheetItem(R.drawable.ic_add_gray, R.string.screen_vault_list_action_create_new_vault, onCreateVault)
++		BottomSheetItem(R.drawable.ic_search, R.string.screen_vault_list_action_add_existing_vault, onAddExistingVault)
++	}
++}
++
++/**
++ * The settings sheet of [vault]: its highlighted cloud icon, name and path, then its options. Choosing one closes the sheet
++ * ([onDismissRequest]) and performs it.
++ */
++@Composable
++internal fun VaultSettingsSheet(
++	vault: VaultModel,
++	onDismissRequest: () -> Unit,
++	onLock: (VaultModel) -> Unit,
++	onChangePassword: (VaultModel) -> Unit,
++	onShowRecoveryKey: (VaultModel) -> Unit,
++	onRename: (VaultModel) -> Unit,
++	onRemove: (VaultModel) -> Unit
++) {
++	fun option(action: (VaultModel) -> Unit): () -> Unit = {
++		action(vault)
++		onDismissRequest()
++	}
++	CryptomatorBottomSheet(onDismissRequest) {
++		Row(
++			Modifier
++				.fillMaxWidth()
++				.height(56.dp),
++			verticalAlignment = Alignment.CenterVertically
++		) {
++			Image(
++				painter = painterResource(vault.cloudType.vaultSelectedImageResource),
++				contentDescription = null,
++				modifier = Modifier
++					.padding(horizontal = 16.dp)
++					.size(dimensionResource(R.dimen.thumbnail_size))
++			)
++			Column(Modifier.padding(start = 4.dp, end = 16.dp)) {
++				Text(vault.name, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
++				Text(vault.path, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
++			}
++		}
++		BottomSheetHeaderDivider()
++		if (!vault.isLocked) {
++			BottomSheetItem(R.drawable.ic_lock, R.string.dialog_lock_vault, option(onLock))
++		}
++		BottomSheetItem(R.drawable.ic_swap_horiz, R.string.dialog_change_password, option(onChangePassword))
++		BottomSheetItem(R.drawable.ic_key, R.string.screen_vault_list_vault_action_show_recovery_key, option(onShowRecoveryKey))
++		BottomSheetItem(R.drawable.ic_edit, R.string.screen_vault_list_vault_action_rename, option(onRename))
++		BottomSheetItem(R.drawable.ic_delete, R.string.screen_vault_list_vault_action_delete, option(onRemove))
++	}
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListState.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListState.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..195e20930f7d782f4eb21e36e808e2ba2abe09d5
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultListState.kt
+@@ -0,0 +1,174 @@
++package org.cryptomator.presentation.ui.compose
++
++import android.os.Bundle
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.referentialEqualityPolicy
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.text.TextRange
++import androidx.compose.ui.text.input.TextFieldValue
++import androidx.core.os.BundleCompat
++import org.cryptomator.presentation.model.ProgressModel
++import org.cryptomator.presentation.model.VaultModel
++import org.cryptomator.presentation.model.comparator.VaultPositionComparator
++import org.cryptomator.presentation.service.SalePromo
++import org.cryptomator.presentation.util.FileNameValidator.Companion.isInvalidName
++
++/**
++ * What the vault list screen shows. States holding a [VaultModel] compare by reference: its equals compares vault ids and
++ * cannot compare with null. [org.cryptomator.presentation.ui.activity.VaultListActivity] changes it when the presenter
++ * talks to its [org.cryptomator.presentation.ui.activity.view.VaultListView], the composables when the user acts.
++ */
++class VaultListState {
++
++	/**
++	 * The vault rows in the order they are shown (the saved order, or the order a drag left them in). Every change sets a new
++	 * list: a state list would take a vault replaced by its locked or renamed copy for no change.
++	 */
++	var vaults by mutableStateOf(emptyList<VaultModel>(), referentialEqualityPolicy())
++		private set
++
++	var creationHintVisible by mutableStateOf(false)
++
++	var salePromo by mutableStateOf<SalePromo?>(null)
++
++	/** The vault whose row shows its highlighted cloud icon since it was tapped, until its row is shown anew. */
++	var highlightedVaultId by mutableStateOf<Long?>(null)
++
++	/** The one dialog shown in the place of the activity's current dialog: shown and closed with the activity's dialogs. */
++	var activeDialog by mutableStateOf<VaultListDialog?>(null)
++
++	/** The vault whose settings sheet is open; it is kept when the screen is recreated. */
++	var vaultSettings by mutableStateOf<VaultModel?>(null, referentialEqualityPolicy())
++
++	/** The vault whose remove confirmation is open; it is kept when the screen is recreated. */
++	var vaultToDelete by mutableStateOf<VaultModel?>(null, referentialEqualityPolicy())
++
++	val hasOpenDialog: Boolean
++		get() = activeDialog != null || vaultSettings != null || vaultToDelete != null
++
++	fun showVaults(vaultModels: List<VaultModel>) {
++		showSorted(vaultModels)
++		highlightedVaultId = null
++	}
++
++	private fun showSorted(vaultModels: List<VaultModel>) {
++		vaults = vaultModels.sortedWith(VaultPositionComparator())
++	}
++
++	/** Replaces the row of the vault in place, or adds it in the saved order. */
++	fun addOrUpdateVault(vaultModel: VaultModel) {
++		val position = vaults.indexOfFirst { it.vaultId == vaultModel.vaultId }
++		if (position >= 0) {
++			vaults = vaults.toMutableList().apply { set(position, vaultModel) }
++		} else {
++			showSorted(vaults + vaultModel)
++		}
++		if (highlightedVaultId == vaultModel.vaultId) {
++			highlightedVaultId = null
++		}
++	}
++
++	fun deleteVault(vaultId: Long) {
++		vaults = vaults.filterNot { it.vaultId == vaultId }
++	}
++
++	/** Moves a row on screen only, while it is dragged. */
++	fun moveRow(fromPosition: Int, toPosition: Int) {
++		if (fromPosition in vaults.indices && toPosition in vaults.indices) {
++			vaults = vaults.toMutableList().apply { add(toPosition, removeAt(fromPosition)) }
++		}
++	}
++
++	/** The vault as the list shows it now. */
++	fun vault(vaultId: Long): VaultModel? = vaults.firstOrNull { it.vaultId == vaultId }
++
++	fun isVaultLocked(vaultModel: VaultModel): Boolean {
++		return (vault(vaultModel.vaultId) ?: vaultModel).isLocked
++	}
++
++	/** Closes [dialog] if it is still the active one (a sheet reports its dismissal once its animation ended). */
++	fun dismiss(dialog: VaultListDialog) {
++		if (activeDialog === dialog) {
++			activeDialog = null
++		}
++	}
++
++	fun saveTo(outState: Bundle) {
++		outState.putSerializable(VAULT_SETTINGS, vaultSettings)
++		outState.putSerializable(VAULT_TO_DELETE, vaultToDelete)
++	}
++
++	fun restoreFrom(savedState: Bundle) {
++		vaultSettings = BundleCompat.getSerializable(savedState, VAULT_SETTINGS, VaultModel::class.java)
++		vaultToDelete = BundleCompat.getSerializable(savedState, VAULT_TO_DELETE, VaultModel::class.java)
++	}
++
++	private companion object {
++
++		const val VAULT_SETTINGS = "vaultListVaultSettings"
++		const val VAULT_TO_DELETE = "vaultListVaultToDelete"
++	}
++}
++
++/**
++ * The dialogs of the vault list that take the place of the activity's current dialog.
++ */
++sealed interface VaultListDialog {
++
++	data object AddVault : VaultListDialog
++
++	class RecoveryKey(val vaultName: String, val recoveryKey: String) : VaultListDialog
++
++	/** The "Rename vault" dialog with its input, progress and error. */
++	class RenameVault(val vault: VaultModel) : VaultListDialog {
++
++		var name by mutableStateOf(TextFieldValue(vault.name, TextRange(0, vault.name.length)))
++			private set
++
++		/** As in the other rename dialogs, "Rename" is enabled once the name was changed into a valid one. */
++		var renameEnabled by mutableStateOf(false)
++			private set
++
++		var progress by mutableStateOf<ProgressModel?>(null)
++			private set
++
++		var error by mutableStateOf<String?>(null)
++			private set
++
++		var waitingForResponse by mutableStateOf(false)
++			private set
++
++		fun onNameChanged(value: TextFieldValue, invalidNameError: String) {
++			val textChanged = value.text != name.text
++			name = value
++			if (textChanged) {
++				val invalid = isInvalidName(value.text)
++				if (invalid) {
++					progress = null
++					error = invalidNameError
++				} else {
++					error = null
++				}
++				renameEnabled = value.text.isNotEmpty() && !invalid
++			}
++		}
++
++		fun startRenaming(progress: ProgressModel) {
++			showProgress(progress)
++			waitingForResponse = true
++		}
++
++		fun showProgress(progress: ProgressModel) {
++			error = null
++			this.progress = progress
++		}
++
++		fun showError(message: String) {
++			progress = null
++			error = message
++			waitingForResponse = false
++			renameEnabled = true
++		}
++	}
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultReordering.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultReordering.kt
+new file mode 100644
+index 0000000000000000000000000000000000000000..c43e07d2f29379f5fc5e93f00f22242c7138fa18
+--- /dev/null
++++ b/presentation/src/main/java/org/cryptomator/presentation/ui/compose/VaultReordering.kt
+@@ -0,0 +1,125 @@
++package org.cryptomator.presentation.ui.compose
++
++import androidx.compose.foundation.gestures.awaitEachGesture
++import androidx.compose.foundation.gestures.awaitFirstDown
++import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
++import androidx.compose.foundation.lazy.LazyListItemInfo
++import androidx.compose.foundation.lazy.LazyListState
++import androidx.compose.runtime.getValue
++import androidx.compose.runtime.mutableFloatStateOf
++import androidx.compose.runtime.mutableStateOf
++import androidx.compose.runtime.setValue
++import androidx.compose.ui.Modifier
++import androidx.compose.ui.input.pointer.PointerEventPass
++import androidx.compose.ui.input.pointer.pointerInput
++import org.cryptomator.presentation.model.VaultModel
++
++/**
++ * Drag reordering of the vault rows of a lazy list whose items are keyed by vault id: a long press picks a row up, rows move
++ * on screen while it is dragged ([onRowMoved], from the dragged row's position to the one it passes), and lifting the finger
++ * reports the move once, from the position where the drag started to the one where it ended ([onVaultMoved]).
++ */
++internal class VaultReorderState(
++	private val listState: LazyListState,
++	private val vaults: () -> List<VaultModel>,
++	private val onRowMoved: (Int, Int) -> Unit,
++	private val onVaultMoved: (Int, Int) -> Unit
++) {
++
++	var draggedVaultId by mutableStateOf<Long?>(null)
++		private set
++
++	private var draggedDistance by mutableFloatStateOf(0f)
++	private var initialOffset = 0
++	private var dragFrom = -1
++	private var dragTo = -1
++
++	/** How far the dragged row is drawn from its place in the list. */
++	fun offsetOf(vaultId: Long): Float {
++		if (vaultId != draggedVaultId) {
++			return 0f
++		}
++		return itemInfo(vaultId)?.let { initialOffset + draggedDistance - it.offset } ?: 0f
++	}
++
++	fun startDrag(y: Float): Boolean {
++		val item = listState.layoutInfo.visibleItemsInfo.firstOrNull { y.toInt() in it.offset until it.offset + it.size } ?: return false
++		draggedVaultId = item.key as? Long ?: return false
++		initialOffset = item.offset
++		draggedDistance = 0f
++		return true
++	}
++
++	fun drag(distance: Float) {
++		val vaultId = draggedVaultId ?: return
++		draggedDistance += distance
++		val item = itemInfo(vaultId) ?: return
++		val position = vaults().indexOfFirst { it.vaultId == vaultId }
++		if (item.index != position) {
++			// the list has not been laid out again since the last move
++			return
++		}
++		val top = initialOffset + draggedDistance
++		scrollWhenBeyondViewport(top, top + item.size)
++		val middle = (top + item.size / 2f).toInt()
++		val target = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key != vaultId && middle in it.offset until it.offset + it.size } ?: return
++		if (dragFrom == -1) {
++			dragFrom = position
++		}
++		dragTo = target.index
++		onRowMoved(position, target.index)
++	}
++
++	fun endDrag() {
++		if (dragFrom != -1 && dragTo != -1 && dragFrom != dragTo) {
++			onVaultMoved(dragFrom, dragTo)
++		}
++		draggedVaultId = null
++		draggedDistance = 0f
++		dragFrom = -1
++		dragTo = -1
++	}
++
++	private fun scrollWhenBeyondViewport(top: Float, bottom: Float) {
++		val layoutInfo = listState.layoutInfo
++		val beyond = when {
++			top < layoutInfo.viewportStartOffset -> top - layoutInfo.viewportStartOffset
++			bottom > layoutInfo.viewportEndOffset -> bottom - layoutInfo.viewportEndOffset
++			else -> 0f
++		}
++		if (beyond != 0f) {
++			// the list scrolls on beneath the dragged row, which stays under the finger
++			listState.dispatchRawDelta(beyond)
++		}
++	}
++
++	private fun itemInfo(vaultId: Long): LazyListItemInfo? = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == vaultId }
++}
++
++/**
++ * Lets a long press on a row of the list start dragging it. Once the drag started, its touches go to the drag alone, so the
++ * row is not clicked when the finger is lifted and the list does not scroll.
++ */
++internal fun Modifier.reorderableVaults(state: VaultReorderState): Modifier = pointerInput(state) {
++	awaitEachGesture {
++		val down = awaitFirstDown(requireUnconsumed = false)
++		val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
++		if (!state.startDrag(longPress.position.y)) {
++			return@awaitEachGesture
++		}
++		try {
++			while (true) {
++				val event = awaitPointerEvent(PointerEventPass.Initial)
++				val change = event.changes.firstOrNull { it.id == longPress.id } ?: break
++				val distance = change.position.y - change.previousPosition.y
++				change.consume()
++				if (!change.pressed) {
++					break
++				}
++				state.drag(distance)
++			}
++		} finally {
++			state.endDrag()
++		}
++	}
++}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/dialog/RecoveryKeyDialog.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/dialog/RecoveryKeyDialog.kt
+deleted file mode 100644
+index 0f8df783683db492221e5b84c2d89fe313a56fb3..0000000000000000000000000000000000000000
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/dialog/RecoveryKeyDialog.kt
++++ /dev/null
+@@ -1,86 +0,0 @@
+-package org.cryptomator.presentation.ui.dialog
+-
+-import android.content.ClipData
+-import android.content.ClipDescription
+-import android.content.ClipboardManager
+-import android.content.Context
+-import android.content.DialogInterface
+-import android.os.Build
+-import android.os.Bundle
+-import android.os.PersistableBundle
+-import android.widget.Toast
+-import androidx.appcompat.app.AlertDialog
+-import org.cryptomator.generator.Dialog
+-import org.cryptomator.presentation.R
+-import org.cryptomator.presentation.databinding.DialogRecoveryKeyBinding
+-
+-@Dialog(secure = true)
+-class RecoveryKeyDialog : BaseDialog<RecoveryKeyDialog.Callback, DialogRecoveryKeyBinding>(DialogRecoveryKeyBinding::inflate) {
+-
+-	interface Callback {
+-
+-		fun onRecoveryKeyDialogFinished()
+-	}
+-
+-	override fun onStart() {
+-		super.onStart()
+-		val dialog = dialog as AlertDialog?
+-		dialog?.setCanceledOnTouchOutside(false)
+-		// set here instead of in setupDialog because copying must not dismiss the dialog
+-		dialog?.getButton(android.app.Dialog.BUTTON_NEUTRAL)?.setOnClickListener { copyRecoveryKey() }
+-	}
+-
+-	private fun copyRecoveryKey() {
+-		val clip = ClipData.newPlainText(getString(R.string.dialog_recovery_key_title), recoveryKey())
+-		clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+-		val clipboardManager = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+-		clipboardManager.setPrimaryClip(clip)
+-		if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+-			// newer versions confirm the copy themselves
+-			Toast.makeText(requireContext(), R.string.dialog_recovery_key_copied, Toast.LENGTH_SHORT).show()
+-		}
+-	}
+-
+-	override fun onCancel(dialog: DialogInterface) {
+-		super.onCancel(dialog)
+-		callback?.onRecoveryKeyDialogFinished()
+-	}
+-
+-	override fun onDismiss(dialog: DialogInterface) {
+-		super.onDismiss(dialog)
+-		enableOrientationChange(true)
+-	}
+-
+-	public override fun setupDialog(builder: AlertDialog.Builder): android.app.Dialog {
+-		return builder //
+-			.setTitle(R.string.dialog_recovery_key_title) //
+-			.setPositiveButton(getString(R.string.dialog_recovery_key_positive_button)) { _: DialogInterface, _: Int -> callback?.onRecoveryKeyDialogFinished() } //
+-			.setNeutralButton(getString(R.string.dialog_recovery_key_copy_button)) { _: DialogInterface, _: Int -> } //
+-			.create()
+-	}
+-
+-	private fun recoveryKey(): String {
+-		return requireArguments().getString(RECOVERY_KEY_ARG)!!
+-	}
+-
+-	public override fun setupView() {
+-		// a recreated activity closes its dialogs, so rotating the device would take the recovery key away
+-		enableOrientationChange(false)
+-		binding.tvDescription.text = getString(R.string.dialog_recovery_key_description, requireArguments().getString(VAULT_NAME_ARG))
+-		binding.tvRecoveryKey.text = recoveryKey()
+-	}
+-
+-	companion object {
+-
+-		private const val VAULT_NAME_ARG = "vaultName"
+-		private const val RECOVERY_KEY_ARG = "recoveryKey"
+-		fun newInstance(vaultName: String, recoveryKey: String): RecoveryKeyDialog {
+-			val args = Bundle()
+-			args.putString(VAULT_NAME_ARG, vaultName)
+-			args.putString(RECOVERY_KEY_ARG, recoveryKey)
+-			val fragment = RecoveryKeyDialog()
+-			fragment.arguments = args
+-			return fragment
+-		}
+-	}
+-}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultDeleteConfirmationDialog.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultDeleteConfirmationDialog.kt
+deleted file mode 100644
+index a77757574c82c946c682a6a26e6e8ffc8ba26e01..0000000000000000000000000000000000000000
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultDeleteConfirmationDialog.kt
++++ /dev/null
+@@ -1,43 +0,0 @@
+-package org.cryptomator.presentation.ui.dialog
+-
+-import android.content.DialogInterface
+-import android.os.Bundle
+-import androidx.appcompat.app.AlertDialog
+-import androidx.fragment.app.DialogFragment
+-import org.cryptomator.generator.Dialog
+-import org.cryptomator.presentation.R
+-import org.cryptomator.presentation.databinding.DialogVaultDeleteConfirmationBinding
+-import org.cryptomator.presentation.model.VaultModel
+-
+-@Dialog
+-class VaultDeleteConfirmationDialog : BaseDialog<VaultDeleteConfirmationDialog.Callback, DialogVaultDeleteConfirmationBinding>(DialogVaultDeleteConfirmationBinding::inflate) {
+-
+-	interface Callback {
+-
+-		fun onDeleteConfirmedClick(vaultModel: VaultModel)
+-	}
+-
+-	public override fun setupDialog(builder: AlertDialog.Builder): android.app.Dialog {
+-		val vaultModel = requireArguments().getSerializable(VAULT_ARG) as VaultModel
+-		builder.setTitle(vaultModel.name) //
+-			.setPositiveButton(getString(R.string.dialog_delete_vault_positive_button_text)) { _: DialogInterface, _: Int -> callback?.onDeleteConfirmedClick(vaultModel) } //
+-			.setNegativeButton(getString(R.string.dialog_button_cancel)) { _: DialogInterface, _: Int -> }
+-		return builder.create()
+-	}
+-
+-	public override fun setupView() {
+-		// empty
+-	}
+-
+-	companion object {
+-
+-		private const val VAULT_ARG = "vault"
+-		fun newInstance(vaultModel: VaultModel): DialogFragment {
+-			val dialog = VaultDeleteConfirmationDialog()
+-			val args = Bundle()
+-			args.putSerializable(VAULT_ARG, vaultModel)
+-			dialog.arguments = args
+-			return dialog
+-		}
+-	}
+-}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultRenameDialog.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultRenameDialog.kt
+deleted file mode 100644
+index a92076e4e8482a861313b617514a821203a0bee2..0000000000000000000000000000000000000000
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultRenameDialog.kt
++++ /dev/null
+@@ -1,101 +0,0 @@
+-package org.cryptomator.presentation.ui.dialog
+-
+-import android.content.DialogInterface
+-import android.os.Bundle
+-import android.text.Editable
+-import android.text.TextWatcher
+-import android.view.View
+-import android.widget.Button
+-import android.widget.LinearLayout
+-import android.widget.TextView
+-import androidx.appcompat.app.AlertDialog
+-import org.cryptomator.generator.Dialog
+-import org.cryptomator.presentation.R
+-import org.cryptomator.presentation.databinding.DialogRenameBinding
+-import org.cryptomator.presentation.databinding.ViewDialogErrorBinding
+-import org.cryptomator.presentation.model.ProgressModel
+-import org.cryptomator.presentation.model.ProgressStateModel
+-import org.cryptomator.presentation.model.VaultModel
+-
+-@Dialog
+-class VaultRenameDialog : BaseProgressErrorDialog<VaultRenameDialog.Callback, DialogRenameBinding>(DialogRenameBinding::inflate) {
+-
+-	private var renameConfirmButton: Button? = null
+-
+-	interface Callback {
+-
+-		fun onRenameClick(vaultModel: VaultModel, newVaultName: String)
+-	}
+-
+-	override fun onStart() {
+-		super.onStart()
+-		val dialog = dialog as AlertDialog?
+-		dialog?.let {
+-			renameConfirmButton = dialog.getButton(android.app.Dialog.BUTTON_POSITIVE)
+-			renameConfirmButton?.isEnabled = false
+-			renameConfirmButton?.setOnClickListener {
+-				showProgress(ProgressModel(ProgressStateModel.RENAMING))
+-				callback?.onRenameClick(requireArguments().getSerializable(VAULT_ARG) as VaultModel, binding.etRename.text.toString())
+-				onWaitForResponse(binding.etRename)
+-			}
+-			dialog.setCanceledOnTouchOutside(false)
+-			binding.etRename.requestFocus()
+-			renameConfirmButton?.let { button ->
+-				binding.etRename.nextFocusForwardId = button.id
+-			}
+-		}
+-	}
+-
+-	public override fun setupDialog(builder: AlertDialog.Builder): android.app.Dialog {
+-		return builder
+-			.setTitle(requireContext().getString(R.string.dialog_rename_vault_title))
+-			.setPositiveButton(requireContext().getString(R.string.dialog_rename_vault_positive_button)) { _: DialogInterface, _: Int -> }
+-			.setNegativeButton(requireContext().getString(R.string.dialog_button_cancel)) { _: DialogInterface, _: Int -> }
+-			.create()
+-	}
+-
+-	public override fun setupView() {
+-		val vaultModel = requireArguments().getSerializable(VAULT_ARG) as VaultModel
+-		renameConfirmButton?.let { registerOnEditorDoneActionAndPerformButtonClick(binding.etRename) { it } }
+-		binding.etRename.setText(vaultModel.name)
+-		binding.etRename.addTextChangedListener(object : TextWatcher {
+-			override fun beforeTextChanged(s: CharSequence, start: Int, count: Int, after: Int) {}
+-			override fun onTextChanged(s: CharSequence, start: Int, before: Int, count: Int) {}
+-			override fun afterTextChanged(s: Editable) {
+-				renameConfirmButton?.let {
+-					validateInput(s.toString())
+-					it.isEnabled = s.toString().isNotEmpty() && !hasInvalidInput(s.toString())
+-				}
+-			}
+-		})
+-		dialog?.let { showKeyboard(it) }
+-	}
+-
+-	override fun dialogProgressLayout(): LinearLayout {
+-		return binding.llDialogProgress.llProgress
+-	}
+-
+-	override fun dialogProgressTextView(): TextView {
+-		return binding.llDialogProgress.tvProgress
+-	}
+-
+-	override fun dialogErrorBinding(): ViewDialogErrorBinding {
+-		return binding.llDialogError
+-	}
+-
+-	override fun enableViewAfterError(): View {
+-		return binding.etRename
+-	}
+-
+-	companion object {
+-
+-		private const val VAULT_ARG = "vault"
+-		fun newInstance(vaultModel: VaultModel): VaultRenameDialog {
+-			val dialog = VaultRenameDialog()
+-			val args = Bundle()
+-			args.putSerializable(VAULT_ARG, vaultModel)
+-			dialog.arguments = args
+-			return dialog
+-		}
+-	}
+-}
+diff --git a/presentation/src/main/java/org/cryptomator/presentation/ui/fragment/VaultListFragment.kt b/presentation/src/main/java/org/cryptomator/presentation/ui/fragment/VaultListFragment.kt
+deleted file mode 100644
+index fb2223dc62463ea93e5aabd02e8b28c4f02bb5ba..0000000000000000000000000000000000000000
+--- a/presentation/src/main/java/org/cryptomator/presentation/ui/fragment/VaultListFragment.kt
++++ /dev/null
+@@ -1,123 +0,0 @@
+-package org.cryptomator.presentation.ui.fragment
+-
+-import android.util.TypedValue
+-import android.view.View
+-import androidx.recyclerview.widget.ItemTouchHelper
+-import androidx.recyclerview.widget.LinearLayoutManager
+-import org.cryptomator.generator.Fragment
+-import org.cryptomator.presentation.R
+-import org.cryptomator.presentation.databinding.FragmentVaultListBinding
+-import org.cryptomator.presentation.model.VaultModel
+-import org.cryptomator.presentation.presenter.VaultListPresenter
+-import org.cryptomator.presentation.service.SalePromo
+-import org.cryptomator.presentation.service.formatDiscountEndDate
+-import org.cryptomator.presentation.ui.adapter.VaultsAdapter
+-import org.cryptomator.presentation.ui.adapter.VaultsMoveListener
+-import javax.inject.Inject
+-
+-@Fragment
+-class VaultListFragment : BaseFragment<FragmentVaultListBinding>(FragmentVaultListBinding::inflate) {
+-
+-	@Inject
+-	lateinit var vaultListPresenter: VaultListPresenter
+-
+-	@Inject
+-	lateinit var vaultsAdapter: VaultsAdapter
+-
+-	lateinit var touchHelper: ItemTouchHelper
+-
+-	private val onItemClickListener = object : VaultsAdapter.OnItemInteractionListener {
+-		override fun onVaultClicked(vaultModel: VaultModel) {
+-			vaultListPresenter.onVaultClicked(vaultModel)
+-		}
+-
+-		override fun onVaultSettingsClicked(vaultModel: VaultModel) {
+-			vaultListPresenter.onVaultSettingsClicked(vaultModel)
+-		}
+-
+-		override fun onVaultLockClicked(vaultModel: VaultModel) {
+-			vaultListPresenter.onVaultLockClicked(vaultModel)
+-		}
+-
+-		override fun onRowMoved(fromPosition: Int, toPosition: Int) {
+-			vaultListPresenter.onRowMoved(fromPosition, toPosition)
+-		}
+-
+-		override fun onVaultMoved(fromPosition: Int, toPosition: Int) {
+-			vaultListPresenter.onVaultMoved(fromPosition, toPosition)
+-		}
+-	}
+-
+-
+-	override fun setupView() {
+-		setupRecyclerView()
+-		binding.floatingActionButton.floatingActionButton.setOnClickListener { vaultListPresenter.onCreateVaultClicked() }
+-		binding.salePromoBanner.root.setOnClickListener { vaultListPresenter.onUnlockFullVersionClicked() }
+-	}
+-
+-	override fun onResume() {
+-		super.onResume()
+-		vaultListPresenter.loadVaultList()
+-	}
+-
+-	private fun setupRecyclerView() {
+-		vaultsAdapter.setCallback(onItemClickListener)
+-		touchHelper = ItemTouchHelper(VaultsMoveListener(vaultsAdapter))
+-		touchHelper.attachToRecyclerView(binding.rvVaults.recyclerView)
+-
+-		binding.rvVaults.recyclerView.layoutManager = LinearLayoutManager(context())
+-		binding.rvVaults.recyclerView.adapter = vaultsAdapter
+-		binding.rvVaults.recyclerView.setHasFixedSize(true) // smoother scrolling
+-		binding.rvVaults.recyclerView.setPadding(0, 0, 0, TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, 88f, resources.displayMetrics).toInt())
+-		binding.rvVaults.recyclerView.clipToPadding = false
+-	}
+-
+-	fun showVaults(vaultModelCollection: List<VaultModel>?) {
+-		vaultsAdapter.clear()
+-		vaultsAdapter.addAll(vaultModelCollection)
+-	}
+-
+-	fun showVaultCreationHint() {
+-		binding.rlCreationHint.creationHint.visibility = View.VISIBLE
+-	}
+-
+-	fun hideVaultCreationHint() {
+-		binding.rlCreationHint.creationHint.visibility = View.GONE
+-	}
+-
+-	fun showSalePromoBanner(salePromo: SalePromo) {
+-		binding.salePromoBanner.tvSalePromo.text = getString(R.string.screen_vault_list_sale_promo_banner, salePromo.discountPercent, formatDiscountEndDate(salePromo.endTimeMillis))
+-		binding.salePromoBanner.btnDismissSalePromo.setOnClickListener { vaultListPresenter.onSalePromoBannerDismissed(salePromo) }
+-		binding.salePromoBanner.root.visibility = View.VISIBLE
+-	}
+-
+-	fun hideSalePromoBanner() {
+-		binding.salePromoBanner.root.visibility = View.GONE
+-	}
+-
+-	fun isVaultLocked(vaultModel: VaultModel?): Boolean {
+-		return vaultsAdapter.getItem(vaultsAdapter.positionOf(vaultModel)).isLocked
+-	}
+-
+-	fun deleteVaultFromAdapter(vaultId: Long) {
+-		vaultsAdapter.deleteVault(vaultId)
+-		if (vaultsAdapter.isEmpty) {
+-			showVaultCreationHint()
+-		}
+-	}
+-
+-	fun addOrUpdateVault(vaultModel: VaultModel?) {
+-		vaultsAdapter.addOrUpdateVault(vaultModel)
+-	}
+-
+-	fun vaultMoved(vaults: List<VaultModel>) {
+-		vaultsAdapter.clear()
+-		vaultsAdapter.addAll(vaults)
+-	}
+-
+-	fun rowMoved(fromPosition: Int, toPosition: Int) {
+-		vaultsAdapter.notifyItemMoved(fromPosition, toPosition)
+-	}
+-
+-	fun rootView(): View = binding.coordinatorLayout
+-}
+diff --git a/presentation/src/main/res/drawable/background_recovery_key.xml b/presentation/src/main/res/drawable/background_recovery_key.xml
+deleted file mode 100644
+index e9d5968ae7741da90f845ef099d5cdaf28ad4e14..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/drawable/background_recovery_key.xml
++++ /dev/null
+@@ -1,6 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<shape xmlns:android="http://schemas.android.com/apk/res/android"
+-	android:shape="rectangle">
+-	<corners android:radius="8dp" />
+-	<solid android:color="@color/recoveryKeyBackground" />
+-</shape>
+diff --git a/presentation/src/main/res/layout/dialog_bottom_sheet_add_vault.xml b/presentation/src/main/res/layout/dialog_bottom_sheet_add_vault.xml
+deleted file mode 100644
+index 06d2e91f411bc506183de01037d99b84dda88b00..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/layout/dialog_bottom_sheet_add_vault.xml
++++ /dev/null
+@@ -1,43 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+-	xmlns:app="http://schemas.android.com/apk/res-auto"
+-	android:layout_width="match_parent"
+-	android:layout_height="match_parent">
+-
+-	<LinearLayout
+-		android:layout_width="match_parent"
+-		android:layout_height="match_parent"
+-		android:orientation="vertical"
+-		android:paddingBottom="8dp">
+-
+-		<TextView
+-			android:id="@+id/title"
+-			style="AppTheme.ListItemLightTextColor"
+-			android:layout_width="match_parent"
+-			android:layout_height="56dp"
+-			android:gravity="center_vertical"
+-			android:paddingStart="16dp"
+-			android:paddingEnd="16dp"
+-			android:textSize="16sp" />
+-
+-		<TextView
+-			android:layout_width="match_parent"
+-			android:layout_height="1dp"
+-			android:layout_alignParentBottom="true"
+-			android:layout_marginBottom="16dp"
+-			android:background="@color/list_divider" />
+-
+-		<TextView
+-			android:id="@+id/create_new_vault"
+-			style="@style/AppTheme.ListItem"
+-			android:text="@string/screen_vault_list_action_create_new_vault"
+-			app:drawableStartCompat="@drawable/ic_add_gray" />
+-
+-		<TextView
+-			android:id="@+id/add_existing_vault"
+-			style="@style/AppTheme.ListItem"
+-			android:text="@string/screen_vault_list_action_add_existing_vault"
+-			app:drawableStartCompat="@drawable/ic_search" />
+-
+-	</LinearLayout>
+-</androidx.core.widget.NestedScrollView>
+diff --git a/presentation/src/main/res/layout/dialog_bottom_sheet_vault_settings.xml b/presentation/src/main/res/layout/dialog_bottom_sheet_vault_settings.xml
+deleted file mode 100644
+index 158d9584985bc670d5834f79d09fb1ad4f561b50..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/layout/dialog_bottom_sheet_vault_settings.xml
++++ /dev/null
+@@ -1,92 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+-	xmlns:app="http://schemas.android.com/apk/res-auto"
+-	android:layout_width="match_parent"
+-	android:layout_height="match_parent">
+-
+-	<LinearLayout
+-		android:layout_width="match_parent"
+-		android:layout_height="match_parent"
+-		android:orientation="vertical"
+-		android:paddingBottom="8dp">
+-
+-		<LinearLayout
+-			android:layout_width="match_parent"
+-			android:layout_height="56dp"
+-			android:gravity="center_vertical"
+-			android:orientation="horizontal">
+-
+-			<ImageView
+-				android:id="@+id/cloud_image"
+-				android:layout_width="@dimen/thumbnail_size"
+-				android:layout_height="@dimen/thumbnail_size"
+-				android:layout_marginStart="16dp"
+-				android:layout_marginEnd="16dp" />
+-
+-			<LinearLayout
+-				android:layout_width="match_parent"
+-				android:layout_height="wrap_content"
+-				android:layout_marginStart="4dp"
+-				android:layout_marginEnd="16dp"
+-				android:orientation="vertical">
+-
+-				<TextView
+-					android:id="@+id/vault_name"
+-					android:layout_width="match_parent"
+-					android:layout_height="wrap_content"
+-					android:ellipsize="middle"
+-					android:gravity="center_vertical"
+-					android:singleLine="true"
+-					android:textSize="20sp" />
+-				<!-- using android:singleLine to fix https://code.google.com/p/android/issues/detail?id=33868 -->
+-
+-				<TextView
+-					android:id="@+id/vault_path"
+-					android:layout_width="match_parent"
+-					android:layout_height="wrap_content"
+-					android:ellipsize="middle"
+-					android:singleLine="true" />
+-				<!-- using android:singleLine to fix https://code.google.com/p/android/issues/detail?id=33868 -->
+-			</LinearLayout>
+-
+-		</LinearLayout>
+-
+-		<TextView
+-			android:layout_marginBottom="16dp"
+-			android:layout_width="match_parent"
+-			android:layout_height="1dp"
+-			android:layout_alignParentBottom="true"
+-			android:background="@color/list_divider" />
+-
+-		<TextView
+-			android:id="@+id/lock_vault"
+-			style="@style/AppTheme.ListItem"
+-			android:text="@string/dialog_lock_vault"
+-			app:drawableStartCompat="@drawable/ic_lock" />
+-
+-		<TextView
+-			android:id="@+id/change_password"
+-			style="@style/AppTheme.ListItem"
+-			android:text="@string/dialog_change_password"
+-			app:drawableStartCompat="@drawable/ic_swap_horiz" />
+-
+-		<TextView
+-			android:id="@+id/show_recovery_key"
+-			style="@style/AppTheme.ListItem"
+-			android:text="@string/screen_vault_list_vault_action_show_recovery_key"
+-			app:drawableStartCompat="@drawable/ic_key" />
+-
+-		<TextView
+-			android:id="@+id/et_rename"
+-			style="@style/AppTheme.ListItem"
+-			android:text="@string/screen_vault_list_vault_action_rename"
+-			app:drawableStartCompat="@drawable/ic_edit" />
+-
+-		<TextView
+-			android:id="@+id/delete_vault"
+-			style="@style/AppTheme.ListItem"
+-			android:text="@string/screen_vault_list_vault_action_delete"
+-			app:drawableStartCompat="@drawable/ic_delete" />
+-
+-	</LinearLayout>
+-</androidx.core.widget.NestedScrollView>
+diff --git a/presentation/src/main/res/layout/dialog_recovery_key.xml b/presentation/src/main/res/layout/dialog_recovery_key.xml
+deleted file mode 100644
+index 9951e5a5640665f24f6445e53790b75c51d1cd31..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/layout/dialog_recovery_key.xml
++++ /dev/null
+@@ -1,42 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+-	xmlns:app="http://schemas.android.com/apk/res-auto"
+-	android:layout_width="match_parent"
+-	android:layout_height="match_parent">
+-
+-	<LinearLayout
+-		android:layout_width="match_parent"
+-		android:layout_height="wrap_content"
+-		android:orientation="vertical"
+-		android:padding="@dimen/activity_vertical_margin">
+-
+-		<TextView
+-			android:id="@+id/tv_description"
+-			android:layout_width="match_parent"
+-			android:layout_height="wrap_content" />
+-
+-		<TextView
+-			android:id="@+id/tv_recovery_key"
+-			android:layout_width="match_parent"
+-			android:layout_height="wrap_content"
+-			android:layout_marginTop="16dp"
+-			android:background="@drawable/background_recovery_key"
+-			android:fontFamily="monospace"
+-			android:lineSpacingMultiplier="1.3"
+-			android:padding="12dp"
+-			android:textColor="?android:attr/textColorPrimary"
+-			android:textSize="15sp" />
+-
+-		<TextView
+-			android:layout_width="match_parent"
+-			android:layout_height="wrap_content"
+-			android:layout_marginTop="16dp"
+-			android:drawablePadding="8dp"
+-			android:drawableTint="?android:attr/textColorSecondary"
+-			android:text="@string/dialog_recovery_key_storage_hint"
+-			android:textAppearance="?attr/textAppearanceBody2"
+-			android:textColor="?android:attr/textColorSecondary"
+-			app:drawableStartCompat="@drawable/ic_info_circle" />
+-
+-	</LinearLayout>
+-</androidx.core.widget.NestedScrollView>
+diff --git a/presentation/src/main/res/layout/dialog_vault_delete_confirmation.xml b/presentation/src/main/res/layout/dialog_vault_delete_confirmation.xml
+deleted file mode 100644
+index 3709b5af21f1cffd8db68a09654b1e92ca64512c..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/layout/dialog_vault_delete_confirmation.xml
++++ /dev/null
+@@ -1,28 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+-	android:layout_width="match_parent"
+-	android:layout_height="match_parent">
+-
+-	<LinearLayout
+-		android:layout_width="match_parent"
+-		android:layout_height="match_parent"
+-		android:orientation="vertical"
+-		android:paddingStart="@dimen/activity_horizontal_margin"
+-		android:paddingTop="@dimen/activity_vertical_margin"
+-		android:paddingEnd="@dimen/activity_horizontal_margin"
+-		android:paddingBottom="@dimen/activity_vertical_margin">
+-
+-		<TextView
+-			android:layout_width="match_parent"
+-			android:layout_height="wrap_content"
+-			android:text="@string/dialog_delete_vault_message"
+-			android:textSize="16sp" />
+-
+-		<TextView
+-			android:layout_width="match_parent"
+-			android:layout_height="wrap_content"
+-			android:layout_marginTop="16dp"
+-			android:text="@string/dialog_delete_vault_hint"
+-			android:textSize="14sp" />
+-	</LinearLayout>
+-</androidx.core.widget.NestedScrollView>
+diff --git a/presentation/src/main/res/layout/fragment_vault_list.xml b/presentation/src/main/res/layout/fragment_vault_list.xml
+deleted file mode 100644
+index b1d54474e4b90784c7fdb25c1fb826d63ffc7914..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/layout/fragment_vault_list.xml
++++ /dev/null
+@@ -1,35 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<org.cryptomator.presentation.ui.layout.ArcAwareCoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-	xmlns:app="http://schemas.android.com/apk/res-auto"
+-	android:id="@+id/coordinator_layout"
+-	android:layout_width="match_parent"
+-	android:layout_height="match_parent">
+-
+-	<LinearLayout
+-		android:layout_width="match_parent"
+-		android:layout_height="match_parent"
+-		android:orientation="vertical">
+-
+-		<include
+-			android:id="@+id/sale_promo_banner"
+-			layout="@layout/view_sale_promo_banner" />
+-
+-		<include
+-			android:id="@+id/rv_vaults"
+-			layout="@layout/recycler_view_layout"
+-			android:layout_width="match_parent"
+-			android:layout_height="0dp"
+-			android:layout_weight="1" />
+-
+-	</LinearLayout>
+-
+-	<include
+-		android:id="@+id/rl_creation_hint"
+-		layout="@layout/view_vault_creation_hint" />
+-
+-	<include
+-		android:id="@+id/floating_action_button"
+-		layout="@layout/floating_action_button_layout"
+-		app:layout_anchor="@id/recycler_view" />
+-
+-</org.cryptomator.presentation.ui.layout.ArcAwareCoordinatorLayout>
+diff --git a/presentation/src/main/res/layout/item_vault.xml b/presentation/src/main/res/layout/item_vault.xml
+deleted file mode 100644
+index f9a6a49033e6e894df601670b7d81396fb954184..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/layout/item_vault.xml
++++ /dev/null
+@@ -1,77 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-	xmlns:app="http://schemas.android.com/apk/res-auto"
+-	android:layout_width="match_parent"
+-	android:layout_height="72dp"
+-	android:background="?android:attr/selectableItemBackground">
+-
+-	<ImageView
+-		android:id="@+id/cloud_image"
+-		android:layout_width="@dimen/thumbnail_size"
+-		android:layout_height="@dimen/thumbnail_size"
+-		android:layout_centerVertical="true"
+-		android:layout_marginStart="16dp" />
+-
+-	<LinearLayout
+-		android:layout_width="wrap_content"
+-		android:layout_height="wrap_content"
+-		android:layout_centerVertical="true"
+-		android:layout_marginStart="16dp"
+-		android:layout_marginEnd="16dp"
+-		android:layout_toStartOf="@id/unlocked_image"
+-		android:layout_toEndOf="@id/cloud_image"
+-		android:orientation="vertical">
+-
+-		<TextView
+-			android:id="@+id/vault_name"
+-			style="@style/AppTheme.ListItemDarkTextColor"
+-			android:layout_width="match_parent"
+-			android:layout_height="wrap_content"
+-			android:singleLine="true"
+-			android:textSize="18sp" />
+-		<!-- using android:singleLine to fix https://code.google.com/p/android/issues/detail?id=33868 -->
+-
+-		<TextView
+-			android:id="@+id/vault_path"
+-			style="@style/AppTheme.ListItemLightTextColor"
+-			android:layout_width="wrap_content"
+-			android:layout_height="wrap_content"
+-			android:ellipsize="middle"
+-			android:singleLine="true"
+-			android:textSize="14sp" />
+-		<!-- using android:singleLine to fix https://code.google.com/p/android/issues/detail?id=33868 -->
+-	</LinearLayout>
+-
+-	<ImageView
+-		android:id="@+id/unlocked_image"
+-		android:layout_width="59dp"
+-		android:layout_height="59dp"
+-		android:layout_centerVertical="true"
+-		android:layout_toStartOf="@id/settings"
+-		android:background="?android:attr/selectableItemBackground"
+-		android:paddingStart="14dp"
+-		android:paddingTop="10dp"
+-		android:paddingEnd="14dp"
+-		android:paddingBottom="10dp"
+-		android:src="@drawable/ic_lock_open"
+-		android:visibility="gone"
+-		app:tint="@color/colorPrimary" />
+-
+-	<ImageView
+-		android:id="@+id/settings"
+-		android:layout_width="48dp"
+-		android:layout_height="48dp"
+-		android:layout_alignParentEnd="true"
+-		android:layout_centerVertical="true"
+-		android:background="?android:attr/selectableItemBackground"
+-		android:padding="12dp"
+-		android:src="@drawable/ic_expand_more" />
+-
+-	<TextView
+-		android:layout_width="match_parent"
+-		android:layout_height="1dp"
+-		android:layout_alignParentBottom="true"
+-		android:layout_marginStart="16dp"
+-		android:layout_toEndOf="@id/cloud_image"
+-		android:background="@color/list_divider" />
+-</RelativeLayout>
+diff --git a/presentation/src/main/res/layout/view_sale_promo_banner.xml b/presentation/src/main/res/layout/view_sale_promo_banner.xml
+deleted file mode 100644
+index 61eeb72409d340582fcf7efb0f6cd05fde9d984a..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/layout/view_sale_promo_banner.xml
++++ /dev/null
+@@ -1,41 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+-	xmlns:app="http://schemas.android.com/apk/res-auto"
+-	android:layout_width="match_parent"
+-	android:layout_height="wrap_content"
+-	android:layout_marginHorizontal="16dp"
+-	android:layout_marginTop="16dp"
+-	android:layout_marginBottom="8dp"
+-	android:visibility="gone"
+-	app:cardBackgroundColor="?attr/colorPrimary"
+-	app:cardCornerRadius="12dp"
+-	app:cardElevation="0dp"
+-	app:strokeWidth="0dp">
+-
+-	<LinearLayout
+-		android:layout_width="match_parent"
+-		android:layout_height="wrap_content"
+-		android:gravity="center_vertical"
+-		android:orientation="horizontal"
+-		android:paddingStart="16dp">
+-
+-		<TextView
+-			android:id="@+id/tv_sale_promo"
+-			android:layout_width="0dp"
+-			android:layout_height="wrap_content"
+-			android:layout_weight="1"
+-			android:paddingVertical="12dp"
+-			android:textColor="@color/textColorWhite"
+-			android:textSize="14sp" />
+-
+-		<ImageButton
+-			android:id="@+id/btn_dismiss_sale_promo"
+-			android:layout_width="48dp"
+-			android:layout_height="48dp"
+-			android:background="?android:attr/selectableItemBackgroundBorderless"
+-			android:contentDescription="@string/screen_vault_list_sale_promo_banner_dismiss"
+-			android:src="@drawable/ic_clear" />
+-
+-	</LinearLayout>
+-
+-</com.google.android.material.card.MaterialCardView>
+diff --git a/presentation/src/main/res/layout/view_vault_creation_hint.xml b/presentation/src/main/res/layout/view_vault_creation_hint.xml
+deleted file mode 100644
+index 6d6566d5953a7280a0a2ca2b59f1c4c5bd327e61..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/layout/view_vault_creation_hint.xml
++++ /dev/null
+@@ -1,14 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+-	android:id="@+id/creation_hint"
+-	android:layout_width="match_parent"
+-	android:layout_height="match_parent"
+-	android:visibility="gone">
+-
+-	<TextView
+-		android:id="@+id/tv_creation_hint"
+-		style="@style/AppTheme.Hint"
+-		android:gravity="center"
+-		android:text="@string/screen_vault_list_vault_creation_hint" />
+-
+-</RelativeLayout>
+diff --git a/presentation/src/main/res/menu/menu_vault_list.xml b/presentation/src/main/res/menu/menu_vault_list.xml
+deleted file mode 100644
+index 9ebc1421364ef4d9d5b1ec194c883fb0aa1cd1d9..0000000000000000000000000000000000000000
+--- a/presentation/src/main/res/menu/menu_vault_list.xml
++++ /dev/null
+@@ -1,9 +0,0 @@
+-<?xml version="1.0" encoding="utf-8"?>
+-<menu xmlns:android="http://schemas.android.com/apk/res/android"
+-	xmlns:app="http://schemas.android.com/apk/res-auto">
+-	<item
+-		android:id="@+id/action_settings"
+-		android:orderInCategory="100"
+-		android:title="@string/screen_settings_title"
+-		app:showAsAction="never" />
+-</menu>
+diff --git a/presentation/src/main/res/values/strings.xml b/presentation/src/main/res/values/strings.xml
+index 90ffb22f54cb5793f11c3903a96b280c745be26c..5b3ee282922194714e5961963659441cb27db1de 100644
+--- a/presentation/src/main/res/values/strings.xml
++++ b/presentation/src/main/res/values/strings.xml
+@@ -182,6 +182,9 @@
+ 	<string name="screen_vault_list_change_password_successful">Password successfully changed</string>
+ 	<string name="screen_vault_list_sale_promo_banner">🔥 Lifetime License is %1$d%% off until %2$s</string>
+ 	<string name="screen_vault_list_sale_promo_banner_dismiss">Dismiss</string>
++	<string name="screen_vault_list_add_vault">Add vault</string>
++	<string name="screen_vault_list_vault_settings">Vault settings</string>
++	<string name="screen_vault_list_more_options">More options</string>
+ 
+ 	<!-- # screen: file browser -->
+ 	<string name="screen_file_browser_default_title">Vault</string>

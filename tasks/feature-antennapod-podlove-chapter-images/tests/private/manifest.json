@@ -1,0 +1,471 @@
+{
+ "baseline": "7b0096f8ebead834ab053937cf1c7eaa057142d3",
+ "files": [
+  {
+   "mode": "100644",
+   "oid": "e7fe079a67bb81373cd5499280f2b9dba0a4ad22",
+   "path": "app/src/androidTest/java/de/danoeh/antennapod/core/service/download/StubDownloader.java",
+   "sha256": "328c13448789de99bc16615fe72578524f7f68d85690bc79f4353aad59df6d42",
+   "size": 1220
+  },
+  {
+   "mode": "100644",
+   "oid": "6ae14a58e105113fcfe31717d56138bf26897d0f",
+   "path": "app/src/androidTest/java/de/test/antennapod/EspressoTestUtils.java",
+   "sha256": "f412d64a9b414daee6174a8f4a62b739f359b59f2e87f2f3463ac37bcf9665c6",
+   "size": 8035
+  },
+  {
+   "mode": "100644",
+   "oid": "41ab15b9b2b3343e94dacc6365f83eb75dd6a1c1",
+   "path": "app/src/androidTest/java/de/test/antennapod/IgnoreOnCi.java",
+   "sha256": "1f3bd4e9f51bc09af1057089e2d2da958123ea0f7e306f4f72c819ac6c729089",
+   "size": 451
+  },
+  {
+   "mode": "100644",
+   "oid": "85eabcc63a2fc1c104b830fd226253d3cf8d7252",
+   "path": "app/src/androidTest/java/de/test/antennapod/NthMatcher.java",
+   "sha256": "c26b34763abf67cb543fb3f14aced6ca68c615cc5ff79f258a7ed555e9bdcaec",
+   "size": 1035
+  },
+  {
+   "mode": "100644",
+   "oid": "b3c79367f41cbcaa512c673055a5c0bc7bcfdcb0",
+   "path": "app/src/androidTest/java/de/test/antennapod/entities/ExternalMediaTest.java",
+   "sha256": "0a1e2dfe104b4b10f0cb87a29a147fc7a1da0955630f6f38be8c683ed761d53f",
+   "size": 1899
+  },
+  {
+   "mode": "100644",
+   "oid": "4b81a4f2b5a47dee0d4279e1560bd4c7f5338d6e",
+   "path": "app/src/androidTest/java/de/test/antennapod/feed/FeedFilterTest.java",
+   "sha256": "d63b5493d10c39b9104f8abd6a2001cd5061dc38de1b11a916afe25548034bdc",
+   "size": 4644
+  },
+  {
+   "mode": "100644",
+   "oid": "0b9a67d0ac51cb65669dcec5fe40167550ebf47d",
+   "path": "app/src/androidTest/java/de/test/antennapod/feed/FeedItemTest.java",
+   "sha256": "557ca55c47b8b2e52261326c3e675cfdeef4efb68e1fbe175e086cc44a737631",
+   "size": 1448
+  },
+  {
+   "mode": "100644",
+   "oid": "161393b8a6d2391902fa536f67e5d1aa765ad18b",
+   "path": "app/src/androidTest/java/de/test/antennapod/gpodnet/GPodnetServiceTest.java",
+   "sha256": "9223080b5bfbd2101b73c1c019f55ac06ee5c6557ddaf3c9267dadd9ed0bb008",
+   "size": 3787
+  },
+  {
+   "mode": "100644",
+   "oid": "4f6bf0c1f5a403f36b03dcb12261df7db9218dff",
+   "path": "app/src/androidTest/java/de/test/antennapod/handler/FeedHandlerTest.java",
+   "sha256": "b3e9716fde9b207f0ba2aca435cceb8d5f202ed2d795f3a2f0aa1f9c3eb7ad4f",
+   "size": 7178
+  },
+  {
+   "mode": "100644",
+   "oid": "efd6070bb30d4e6ad6d4d60821f19e484cca19f3",
+   "path": "app/src/androidTest/java/de/test/antennapod/playback/PlaybackTest.java",
+   "sha256": "e8852f28f258816513f13e80a72ceeb4c56d2876e9bfb5e33b0508cc23f6948b",
+   "size": 12413
+  },
+  {
+   "mode": "100644",
+   "oid": "1ca4de1ad93d6bd3d62d3cab1455321f32053ffc",
+   "path": "app/src/androidTest/java/de/test/antennapod/service/download/DownloadServiceTest.java",
+   "sha256": "a281c8b157cefba3265355011ce139db12ba6fd65613b7fe30e0962160298ddc",
+   "size": 9602
+  },
+  {
+   "mode": "100644",
+   "oid": "7d9ec7c988a7e66591f31c3ed1404e4a390dd5d8",
+   "path": "app/src/androidTest/java/de/test/antennapod/service/download/HttpDownloaderTest.java",
+   "sha256": "9601ff1cb865d1a617298c59c7028c9fab0323454b0291dbd6e7351ca8489ce2",
+   "size": 6638
+  },
+  {
+   "mode": "100644",
+   "oid": "6bd5192288d8cd3cf27974ce7fc89e025cc9db32",
+   "path": "app/src/androidTest/java/de/test/antennapod/service/playback/CancelablePSMPCallback.java",
+   "sha256": "f3203dc9c06d57390fab257859e706a7dbeb1265dd520976ec3a85a7c93377ef",
+   "size": 3309
+  },
+  {
+   "mode": "100644",
+   "oid": "5a16ab9542b7b73d49e1e2a4b8e78626f67e75b6",
+   "path": "app/src/androidTest/java/de/test/antennapod/service/playback/DefaultPSMPCallback.java",
+   "sha256": "f3d4ed31cb93660a44ef95fdab8ed46c7c340fb46fb3ee086c8c2e3b96c98083",
+   "size": 1751
+  },
+  {
+   "mode": "100644",
+   "oid": "d4af79645eba8f0d4122d5138ad1e1555b89eb9a",
+   "path": "app/src/androidTest/java/de/test/antennapod/service/playback/PlaybackServiceMediaPlayerTest.java",
+   "sha256": "66c581d20c4520bdfafcf9e4b318878a059f66702d2a8f94ddec83cd6a9de7f5",
+   "size": 35396
+  },
+  {
+   "mode": "100644",
+   "oid": "dbc86a22880862126d2ae5c71abbb4fed8b49eaa",
+   "path": "app/src/androidTest/java/de/test/antennapod/service/playback/PlaybackServiceTaskManagerTest.java",
+   "sha256": "6b69ad5a54de79bb10bc052d5c12053417200f926c4773048b00c469ffa45202",
+   "size": 15272
+  },
+  {
+   "mode": "100644",
+   "oid": "b89f1b9bceb8835c0a5df9d4ec969a6650dfa2c1",
+   "path": "app/src/androidTest/java/de/test/antennapod/storage/AutoDownloadTest.java",
+   "sha256": "b1d9ca639cc42e52ce188543870ff348434cb6632fc5ece22668a60ef198215c",
+   "size": 6275
+  },
+  {
+   "mode": "100644",
+   "oid": "88d78fd1469748e9b99f091b8ac176a289a89a3a",
+   "path": "app/src/androidTest/java/de/test/antennapod/storage/DBCleanupTests.java",
+   "sha256": "bb5b811afd2bad41ea684f6f99b75db2f09c24f0a91bb45cdb9be4c940395cdf",
+   "size": 7514
+  },
+  {
+   "mode": "100644",
+   "oid": "24cc8006115bd5e132f38ccb541c6d298676388e",
+   "path": "app/src/androidTest/java/de/test/antennapod/storage/DBNullCleanupAlgorithmTest.java",
+   "sha256": "50c760a1b66dce413dddb3b15434a5ab557be74ea6d59b578f2f94c7725aaf90",
+   "size": 4008
+  },
+  {
+   "mode": "100644",
+   "oid": "de810c701f85555ba3f2cc37bcc92cbe963dee3a",
+   "path": "app/src/androidTest/java/de/test/antennapod/storage/DBQueueCleanupAlgorithmTest.java",
+   "sha256": "9cb7914a9a8cbb3e19d3b68a658010d857209a2777564713b28c6ef731e698c0",
+   "size": 1674
+  },
+  {
+   "mode": "100644",
+   "oid": "666cd845e05f12c849b27f26e8f79ea372497c3f",
+   "path": "app/src/androidTest/java/de/test/antennapod/storage/DBReaderTest.java",
+   "sha256": "ec9b1452a722e36dfd6d76f2e38688b606cf65993967d4c35a9363e6a99132f0",
+   "size": 15797
+  },
+  {
+   "mode": "100644",
+   "oid": "090cd221360b2a4a4a0d3d0fd1195e8c4406ca19",
+   "path": "app/src/androidTest/java/de/test/antennapod/storage/DBTasksTest.java",
+   "sha256": "4850dca290d85b672546b885612acb933892f7431583f886de104c99b3374fd6",
+   "size": 10132
+  },
+  {
+   "mode": "100644",
+   "oid": "ebf59fea7ab9ea61817c77b6764fa37546375d48",
+   "path": "app/src/androidTest/java/de/test/antennapod/storage/DBTestUtils.java",
+   "sha256": "2ae1886b36d903b758009856cf99203fb84975e7aa1630707e86e5454fbe5458",
+   "size": 2872
+  },
+  {
+   "mode": "100644",
+   "oid": "10ca281cb6051f6a0e51ecaae749b634abd214a0",
+   "path": "app/src/androidTest/java/de/test/antennapod/storage/DBWriterTest.java",
+   "sha256": "9a1595e89c5c92731283907e452074db1a4c3b96c0f984ee0bfd83188fa25cef",
+   "size": 31114
+  },
+  {
+   "mode": "100644",
+   "oid": "0784cb078523d5f8b599ab510bbe3d364bd56d68",
+   "path": "app/src/androidTest/java/de/test/antennapod/ui/MainActivityTest.java",
+   "sha256": "0abc9019fc2f93cff22863c858870876d7d65bc25e3e140f51e12361e0a62e25",
+   "size": 6458
+  },
+  {
+   "mode": "100644",
+   "oid": "aa438905718e94480c3a69e3958560cfdfb6d930",
+   "path": "app/src/androidTest/java/de/test/antennapod/ui/NavigationDrawerTest.java",
+   "sha256": "5ca63e59ebb8b5b5cbfee1bee73e3f538667b05a925270b32a9902e791cc3b01",
+   "size": 9106
+  },
+  {
+   "mode": "100644",
+   "oid": "7d3972378c24a683c2e5c9303e81005353a44bc6",
+   "path": "app/src/androidTest/java/de/test/antennapod/ui/PreferencesTest.java",
+   "sha256": "e3118714978eff9a61716f8ed3f72b5c9e8719094903a4e1a10dd3e418c87e56",
+   "size": 27117
+  },
+  {
+   "mode": "100644",
+   "oid": "37d76bb6da6a529f2f879f84165941a63eb4d753",
+   "path": "app/src/androidTest/java/de/test/antennapod/ui/QueueFragmentTest.java",
+   "sha256": "ae124595310104091fb273f9e2a55d5284cb27620ac0864f2c57215bcc54e28f",
+   "size": 2256
+  },
+  {
+   "mode": "100644",
+   "oid": "194d51a3c8af70c19836daf02dd1669d461562ba",
+   "path": "app/src/androidTest/java/de/test/antennapod/ui/SpeedChangeTest.java",
+   "sha256": "ffc5bad791ee9286be2c5f7f7ed688000cae53b87924b52b53c30be516283f04",
+   "size": 5123
+  },
+  {
+   "mode": "100644",
+   "oid": "8f1000d4357f4367fb3a4c102c2c2eabf8ce30f0",
+   "path": "app/src/androidTest/java/de/test/antennapod/ui/TextOnlyFeedsTest.java",
+   "sha256": "af0474db2b03db4727f0eae1c346887a50959c5769a0dfcef4356a035ccff931",
+   "size": 2703
+  },
+  {
+   "mode": "100644",
+   "oid": "4365fa0ae5aba7f7a870e98c22a23ae76e95f191",
+   "path": "app/src/androidTest/java/de/test/antennapod/ui/UITestUtils.java",
+   "sha256": "8d27a17c88edcf279017013546384e60fd498e2f8b885cb0942ba13949d634d1",
+   "size": 8195
+  },
+  {
+   "mode": "100644",
+   "oid": "a183b648e584561b36ccd061d8e9bede7ee8c40a",
+   "path": "app/src/androidTest/java/de/test/antennapod/ui/UITestUtilsTest.java",
+   "sha256": "407c83de63459435e0b8be468715d8fe8116546898ac5614304cfa783ffc87c8",
+   "size": 3146
+  },
+  {
+   "mode": "100644",
+   "oid": "ab16d76033989a38a402b1be7b260b436b8c6b8a",
+   "path": "app/src/androidTest/java/de/test/antennapod/ui/VideoplayerActivityTest.java",
+   "sha256": "32e6fc04e694f3f4559285655a6c3f7982c8234486613777b00d5dbf054a401d",
+   "size": 1078
+  },
+  {
+   "mode": "100644",
+   "oid": "d33eb55b80906dae650ba70c95020ba51ddac906",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/FilenameGeneratorTest.java",
+   "sha256": "d4e24e6501146922b257a328797cf49077c186c120381ea76175a38113704e98",
+   "size": 2628
+  },
+  {
+   "mode": "100644",
+   "oid": "4893d7d825723c117471127dba0d6d3b1bb90025",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/URLCheckerTest.java",
+   "sha256": "b3c3ec2cc54cae093d634fe4dce2b951dee8cef6721f777e7515330ecebbd8e8",
+   "size": 5933
+  },
+  {
+   "mode": "100644",
+   "oid": "601bba85358fcf17197a97d1c021a77c4cafebde",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/event/FeedItemEventListener.java",
+   "sha256": "af4e28acd57844a0eb61ca35fa32b286dacff6d7b17f80ee719fe1f01a19f188",
+   "size": 1361
+  },
+  {
+   "mode": "100644",
+   "oid": "59b9ceaca1abea2d8a802b7850cbef5cf2ff3b61",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/playback/TimelineTest.java",
+   "sha256": "4d294d32219d0f80b5e96112e768e164e2fcb73fd0c1bd845fa9fdb0fe4cf9e1",
+   "size": 10140
+  },
+  {
+   "mode": "100644",
+   "oid": "c588cdbc217fe4494cc46ff3c3755e23ae8a6b5d",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/service/download/HTTPBin.java",
+   "sha256": "36b431057922041a92e3e7ed2115856ea8dbb4e84d14bcfe902dc399eebf1011",
+   "size": 13214
+  },
+  {
+   "mode": "100644",
+   "oid": "2dda77524b4545d05d20b1daddab7a4c80b526f6",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/syndication/FeedDiscovererTest.java",
+   "sha256": "40c8d4c038639e1246e8631eb83e70cd01059753b557da71473a14b6ef47344a",
+   "size": 3986
+  },
+  {
+   "mode": "100644",
+   "oid": "8d2408b45ad93f3f64cff9563cd0b71acbb642a7",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/syndication/feedgenerator/AtomGenerator.java",
+   "sha256": "a47ccd02a0fa4902dbd6901b32eba7fb32633b42070d570f9c04eab0fea808c8",
+   "size": 4708
+  },
+  {
+   "mode": "100644",
+   "oid": "b63159384c97c94a2e3b9a700f4d078eb4e91718",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/syndication/feedgenerator/FeedGenerator.java",
+   "sha256": "4d65ada8eb99f7053883e491e536b46ae28a1b98c03661386b35d1c6ee8caef9",
+   "size": 1211
+  },
+  {
+   "mode": "100644",
+   "oid": "9aedbb49308392c601df917949122e8bd8515070",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/syndication/feedgenerator/GeneratorUtil.java",
+   "sha256": "3331d733785caa03b14c0eb81fd70049ba5acf5fddbcd3d3ad136acbcbf636e6",
+   "size": 643
+  },
+  {
+   "mode": "100644",
+   "oid": "5f8b4d18c160a1c3d0876d81b1ddf17c25d60ebb",
+   "path": "app/src/androidTest/java/de/test/antennapod/util/syndication/feedgenerator/RSS2Generator.java",
+   "sha256": "d1a94d09466fbe54a7009bd441227b1615a77f686d67cb42226561f9add98ea8",
+   "size": 4364
+  },
+  {
+   "mode": "100644",
+   "oid": "71212e6ec6f316489c6f5a0becca7241e97d6c7a",
+   "path": "core/src/androidTest/java/de/danoeh/antennapod/core/service/download/DownloadRequestTest.java",
+   "sha256": "85bc4b616d3f8d0bef4a0623676859d2c72386c2e366c236f9d7e783d27db398",
+   "size": 4240
+  },
+  {
+   "mode": "100644",
+   "oid": "1ab1941330e2c5e233de12bd4924d3aa30ce9fe0",
+   "path": "core/src/androidTest/java/de/danoeh/antennapod/core/syndication/namespace/atom/AtomTextTest.java",
+   "sha256": "6f9ee56b97b5b12d50f070790f437b0e40bc4cccf762a485913b049f9ad3ca3d",
+   "size": 1368
+  },
+  {
+   "mode": "100644",
+   "oid": "5d98f133c12930b824ff595a008607e9ec4ee8bd",
+   "path": "core/src/androidTest/java/de/danoeh/antennapod/core/util/DateUtilsTest.java",
+   "sha256": "bd6c05341afcf75ed0cf5dc2ff280a3f0b88979eb0c27e74d5d7000b461cc024",
+   "size": 7755
+  },
+  {
+   "mode": "100644",
+   "oid": "eda31c3b5afcc7e28e54efcb9d81a6cfbaaa7563",
+   "path": "core/src/test/java/android/text/TextUtils.java",
+   "sha256": "3cf49b3238cc603b76378f3dd12862735ecd213554837efe7d1c9e1577245452",
+   "size": 1433
+  },
+  {
+   "mode": "100644",
+   "oid": "881d102098e4be1f649e8851df0285acb729cc01",
+   "path": "core/src/test/java/android/util/Log.java",
+   "sha256": "935f4640bd3af28a3f1ac7ad3c9881227d722275448d0ba0d950b3cd4bb650df",
+   "size": 8688
+  },
+  {
+   "mode": "100644",
+   "oid": "b78cecc23502438985f606fe87939441677e3532",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/feed/FeedItemMother.java",
+   "sha256": "2d16b6ff3d6f2ac0459d7883b46905924bc44c60e95942b61d3d6b1d9b422118",
+   "size": 443
+  },
+  {
+   "mode": "100644",
+   "oid": "6bd753561477a508743be90ba1f6de9853b3c4b5",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/feed/FeedItemTest.java",
+   "sha256": "b99906d5e4d1c0932537515e826752651ddc19e55b0a3cb7f3bb349efd15dc7a",
+   "size": 3102
+  },
+  {
+   "mode": "100644",
+   "oid": "d95b8787c6d55fea11d703f94ebb1246cdcfdad3",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/feed/FeedMediaMother.java",
+   "sha256": "3025852c4423601c75e8bf59d69e1fc40aa3da187809ec13d70a0f481b5e970e",
+   "size": 354
+  },
+  {
+   "mode": "100644",
+   "oid": "f27a54f842d3ce7c1bbca3512da02e368e5821c5",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/feed/FeedMediaTest.java",
+   "sha256": "4db4eddca7899bb9308c369e2ff79ac95e4686d6c06b9edf40d1e27ad30d189f",
+   "size": 2092
+  },
+  {
+   "mode": "100644",
+   "oid": "991495a3fee628837279b1f7de6f52f0f879a6f2",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/feed/FeedMother.java",
+   "sha256": "473754faf2e649aec4b83671062d206b67bb5e2d314d308f0a81adb82f713f4f",
+   "size": 436
+  },
+  {
+   "mode": "100644",
+   "oid": "88b3428505fe144f6ed020ce193b293161cbd2c7",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/feed/FeedTest.java",
+   "sha256": "dd5d0d6ae2d2ac9db4809a03e53e80ce5ec0cae33251527c8159058c2fee8bda",
+   "size": 3194
+  },
+  {
+   "mode": "100644",
+   "oid": "45c86cb8381c2d1dffe9720f7cdd99f3af8d3d09",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/feed/VolumeAdaptionSettingTest.java",
+   "sha256": "03bdfedd9302800577e6ecb39790cb728e2e72cc6c98cf7136e8b6859afd35a5",
+   "size": 2195
+  },
+  {
+   "mode": "100644",
+   "oid": "22f67933fe0a875ffc9554cf9a4569a0528154cf",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/service/playback/PlaybackVolumeUpdaterTest.java",
+   "sha256": "968ac2bdcd733aabedd6669708a23c6a8aa22080c6fc48d61109e8397329be5a",
+   "size": 9210
+  },
+  {
+   "mode": "100644",
+   "oid": "946181d5240e9bddefc6849b7d4881dc9bbae51c",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/storage/APCleanupAlgorithmTest.java",
+   "sha256": "80db3ff897db0ebe2ef72bcfd02ea62156ad8b0cfe088abd82a9c4be09e6ee1a",
+   "size": 749
+  },
+  {
+   "mode": "100644",
+   "oid": "275b104eadf846b17481430e4d70dbd9393f0d4c",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/storage/ItemEnqueuePositionCalculatorTest.java",
+   "sha256": "c4cce4dcf9988d7f86a0529d71ae1f3e9ac892a08c2d948c69271288bd2b0ff1",
+   "size": 13041
+  },
+  {
+   "mode": "100644",
+   "oid": "e7c8619697f671dbf234ebf84d12c6ee8d2f6d00",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/syndication/parsers/DurationParserTest.java",
+   "sha256": "013f1a56f1d67e78cf7fada8d0bd2fee7b4a2f353d844b738d605a95787eaa3c",
+   "size": 1302
+  },
+  {
+   "mode": "100644",
+   "oid": "21f1ef5d4984c76fc316cb72644d2eeb07fe3252",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/util/CollectionTestUtil.java",
+   "sha256": "0392c3f70d3a8eef750ec9664c2c93a494f766c44a0caf25252d09a06ff42d97",
+   "size": 793
+  },
+  {
+   "mode": "100644",
+   "oid": "54e5462d0490e513f78e39d091a97a576ac8473a",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/util/ConverterTest.java",
+   "sha256": "963e77798fc08cd96aad5c4dac18e6c40d25410c76a89d157f33302ff1f89a36",
+   "size": 1103
+  },
+  {
+   "mode": "100644",
+   "oid": "ccaa77ae838d9f2e08070876a2585048b8398a4f",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/util/FeedItemPermutorsTest.java",
+   "sha256": "f302e967b9546e79c852202d10d25481b59c6ddc3b9b49dde30412157474a891",
+   "size": 7808
+  },
+  {
+   "mode": "100644",
+   "oid": "0b64cb10fb671a842a3001a0b69dabbdc43d2725",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/util/FeedItemUtilTest.java",
+   "sha256": "3cfd8c1d14d9ec2de9441192302d4dec27031c04e193d103b778295e6511d5f3",
+   "size": 2578
+  },
+  {
+   "mode": "100644",
+   "oid": "0ed77eb9feabd9db38f582a818cb467dfe57b4b2",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/util/LongLongMapTest.java",
+   "sha256": "1a40a26cb1c9d221b327d550e8fbedb2dfe1d450c9bb5cdd5e07a2aa55c0e477",
+   "size": 1975
+  },
+  {
+   "mode": "100644",
+   "oid": "dc64f6ae0b10db822d3429142b10dd68c4e83d45",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/util/RewindAfterPauseUtilTest.java",
+   "sha256": "2df5595881173f7f13586a082844d7a1a300ca01e3c637b2a22d5ef3d18370f7",
+   "size": 2221
+  },
+  {
+   "mode": "100644",
+   "oid": "3feb4d376ec978edc22adee01bc5e88104c368d2",
+   "path": "core/src/test/java/de/danoeh/antennapod/core/util/URIUtilTest.java",
+   "sha256": "709f1000d32f2277b71d0f0fb9a0ec2c3d55a9d24bc437a94d9db905918fe020",
+   "size": 714
+  }
+ ],
+ "public_test_file_count": 66,
+ "raw_commit": "tree de4d5c117dcde09dd6167a3791a48e8c8f452a27\nauthor Android Bench <android-bench@efflora.invalid> 946684800 +0000\ncommitter Android Bench <android-bench@efflora.invalid> 946684800 +0000\n\nstart\n",
+ "sanitized": "be6db02a85b90936730c979324f4b9482fbe7236",
+ "tree": "de4d5c117dcde09dd6167a3791a48e8c8f452a27"
+}

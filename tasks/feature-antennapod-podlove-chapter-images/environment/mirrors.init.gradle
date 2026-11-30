@@ -1,0 +1,46 @@
+// Repository mirrors for this image (lives in $GRADLE_USER_HOME/init.d, never in the repository).
+// The project declares google(), jcenter(), mavenCentral() and https://jitpack.io; only the mirrors below are
+// reachable while the image is built, and the Gradle cache is keyed by these URLs, so the same rewrite also has
+// to be active for every later offline build.
+def benchRewrite = { RepositoryHandler repos ->
+    repos.all { ArtifactRepository repo ->
+        if (!(repo instanceof MavenArtifactRepository)) {
+            return
+        }
+        String u = repo.url.toString()
+        if (u.contains('dl.google.com/dl/android/maven2')) {
+            repo.url = 'https://maven.aliyun.com/repository/google/'
+        } else if (u.contains('jcenter.bintray.com') || u.contains('repo.maven.apache.org')
+                || u.contains('repo1.maven.org')) {
+            repo.url = 'https://maven.aliyun.com/repository/public/'
+        } else if (u.contains('plugins.gradle.org')) {
+            repo.url = 'https://maven.aliyun.com/repository/gradle-plugin/'
+        } else if (u.contains('jitpack.io')) {
+            repo.url = 'file:///opt/bench/m2-local/'
+        }
+    }
+}
+
+settingsEvaluated { settings ->
+    settings.pluginManagement.repositories {
+        maven { url 'https://maven.aliyun.com/repository/gradle-plugin/' }
+        maven { url 'https://maven.aliyun.com/repository/public/' }
+        maven { url 'https://maven.aliyun.com/repository/google/' }
+    }
+}
+
+allprojects {
+    benchRewrite(buildscript.repositories)
+    benchRewrite(repositories)
+}
+
+// Robolectric downloads its android-all runtime by itself; the image keeps the SDK 28 jar in /opt/bench, so JVM
+// tests (also the ones written while solving) run offline.
+if (new File('/opt/bench/robolectric-deps/android-all-9-robolectric-4913185-2.jar').isFile()) {
+    allprojects {
+        tasks.withType(Test).configureEach {
+            systemProperty 'robolectric.offline', 'true'
+            systemProperty 'robolectric.dependency.dir', '/opt/bench/robolectric-deps'
+        }
+    }
+}

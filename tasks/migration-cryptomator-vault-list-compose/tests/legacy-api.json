@@ -1,0 +1,75 @@
+{
+  "patterns": [
+    {
+      "kind": "symbol",
+      "pattern": "\\b(FragmentVaultListBinding|ItemVaultBinding|ViewVaultCreationHintBinding|ViewSalePromoBannerBinding|DialogBottomSheetAddVaultBinding|DialogBottomSheetVaultSettingsBinding|DialogVaultDeleteConfirmationBinding|DialogRecoveryKeyBinding)\\b",
+      "paths": [
+        "presentation/src"
+      ],
+      "why": "the generated view bindings of the removed layouts are still named"
+    },
+    {
+      "kind": "symbol",
+      "pattern": "\\borg\\.cryptomator\\.presentation\\.ui\\.(adapter\\.(VaultsAdapter|VaultsMoveListener)|bottomsheet\\.(AddVaultBottomSheet|SettingsVaultBottomSheet)|dialog\\.(VaultRenameDialog|VaultDeleteConfirmationDialog|RecoveryKeyDialog))\\b",
+      "paths": [
+        "presentation/src"
+      ],
+      "why": "the removed view classes of the vault list are still imported or named by their old package (a new class or composable of the same simple name in another package is not the old class)"
+    },
+    {
+      "kind": "symbol",
+      "pattern": "\\b(VaultsAdapter|VaultsMoveListener|AddVaultBottomSheet|SettingsVaultBottomSheet|VaultRenameDialog|VaultDeleteConfirmationDialog|RecoveryKeyDialog)\\b",
+      "paths": [
+        "presentation/src/main/java/org/cryptomator/presentation/ui/adapter",
+        "presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet",
+        "presentation/src/main/java/org/cryptomator/presentation/ui/dialog",
+        "presentation/src/test/java/org/cryptomator/presentation/ui/adapter",
+        "presentation/src/test/java/org/cryptomator/presentation/ui/bottomsheet",
+        "presentation/src/test/java/org/cryptomator/presentation/ui/dialog",
+        "presentation/src/androidTest/java/org/cryptomator/presentation/ui/adapter",
+        "presentation/src/androidTest/java/org/cryptomator/presentation/ui/bottomsheet",
+        "presentation/src/androidTest/java/org/cryptomator/presentation/ui/dialog"
+      ],
+      "why": "the removed view classes of the vault list are still named in their old packages"
+    },
+    {
+      "kind": "symbol",
+      "pattern": "\\bR\\.(layout\\.(fragment_vault_list|item_vault|view_vault_creation_hint|view_sale_promo_banner|dialog_bottom_sheet_add_vault|dialog_bottom_sheet_vault_settings|dialog_vault_delete_confirmation|dialog_recovery_key)|menu\\.menu_vault_list)\\b",
+      "paths": [
+        "presentation/src"
+      ],
+      "why": "the removed layouts or the removed menu are still referenced"
+    },
+    {
+      "kind": "import",
+      "pattern": "^\\s*import\\s+androidx\\.recyclerview\\.widget\\.ItemTouchHelper\\b",
+      "paths": [
+        "presentation/src/main"
+      ],
+      "why": "the vault list still drags its rows with ItemTouchHelper (no other screen uses it)"
+    },
+    {
+      "kind": "file",
+      "pattern": [
+        "presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsAdapter.kt",
+        "presentation/src/main/java/org/cryptomator/presentation/ui/adapter/VaultsMoveListener.kt",
+        "presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/AddVaultBottomSheet.kt",
+        "presentation/src/main/java/org/cryptomator/presentation/ui/bottomsheet/SettingsVaultBottomSheet.kt",
+        "presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultRenameDialog.kt",
+        "presentation/src/main/java/org/cryptomator/presentation/ui/dialog/VaultDeleteConfirmationDialog.kt",
+        "presentation/src/main/java/org/cryptomator/presentation/ui/dialog/RecoveryKeyDialog.kt",
+        "presentation/src/main/res/layout/fragment_vault_list.xml",
+        "presentation/src/main/res/layout/item_vault.xml",
+        "presentation/src/main/res/layout/view_vault_creation_hint.xml",
+        "presentation/src/main/res/layout/view_sale_promo_banner.xml",
+        "presentation/src/main/res/layout/dialog_bottom_sheet_add_vault.xml",
+        "presentation/src/main/res/layout/dialog_bottom_sheet_vault_settings.xml",
+        "presentation/src/main/res/layout/dialog_vault_delete_confirmation.xml",
+        "presentation/src/main/res/layout/dialog_recovery_key.xml",
+        "presentation/src/main/res/menu/menu_vault_list.xml"
+      ],
+      "paths": [],
+      "why": "a file the statement says is deleted is still there"
+    }
+  ]
+}

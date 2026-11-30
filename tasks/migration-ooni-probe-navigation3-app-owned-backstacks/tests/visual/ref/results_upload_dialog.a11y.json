@@ -1,0 +1,7 @@
+{"version": 1, "screen": "results_upload_dialog", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "Upload failed", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [162, 852, 458, 915]},
+  {"text": "We have failed to upload 5/10 measurements. The failure log has been shared with OONI developers.", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [162, 936, 918, 1125]},
+  {"text": "OK", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [214, 1204, 262, 1257]},
+  {"text": "Retry", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [796, 1204, 886, 1257]}
+ ]}

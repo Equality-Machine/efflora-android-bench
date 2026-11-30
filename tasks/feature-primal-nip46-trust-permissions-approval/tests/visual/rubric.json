@@ -1,0 +1,90 @@
+{
+  "allowed": [
+    "The task allows: 「exact spacing and fonts may differ」. Small shifts in padding, line height, font weight rendering or text width are not failures.",
+    "The task adds a new \"Permissions\" entry to the connected app details screen (「Apart from the new \"Permissions\" entry」): an entry showing the word \"Permissions\" (a row, button, chip or link, with or without an icon or chevron) may appear anywhere on the details screen and may look any way; other elements may move down or up to make room for it, and content pushed off the bottom of the screen by it is not missing.",
+    "Rendering noise of the headless renderer: anti-aliasing, sub-pixel text positioning, slightly different shadow or ripple softness, 1-2 px offsets."
+  ],
+  "required": [
+    "「same content, order, wording, colors and theme」: every text of the reference is present in the actual screenshot with the same wording and capitalization, in the same top-to-bottom order; a text that is missing, empty, added (other than the allowed \"Permissions\" entry) or reworded is a failure. The reference screenshot is the truth: compare the actual screenshot with it, do not judge either against what the app \"should\" show.",
+    "「same content, order, wording, colors and theme」: same theme and colors as the reference: page background, card/container backgrounds, text colors, button fills and outlines, accent color. A changed color of any of them is a failure."
+  ],
+  "screens": {
+    "details_session_active": {
+      "steps": [
+        "Open Settings › Connected Apps with one connected app named \"Highlighter\" that has an ongoing session, \"Auto start session\" on and three recent sessions.",
+        "Tap \"Highlighter\": its connected app details screen opens."
+      ],
+      "allowed": [],
+      "required": [
+        "「the connected app details screen and both tabs of the Nostr Connect sheet look as today」: the top bar (back arrow, title) and the header card with, in the reference's order, the app avatar, the app name, the \"Last Session\" line, the full-width pill button, the two side-by-side buttons, the divider and the \"Auto start session\" row — each with the same text and colors as in the reference.",
+        "「same content, order, wording, colors and theme」: the full-width pill button shows exactly the same label as in the reference (same words; an empty or different label is a failure) with the same fill and text color.",
+        "「same content, order, wording, colors and theme」: the \"Auto start session\" switch is in the SAME state as in the reference: same track color (accent/pink vs. grey) and the thumb on the same side. A switch whose track color or thumb side differs from the reference is a failure, whichever of the two looks \"right\".",
+        "「same content, order, wording, colors and theme」: below the card, the uppercase section title and the rounded list of session rows (small avatar, date/time, chevron) with the same dates in the same order as the reference."
+      ]
+    },
+    "details_session_ended": {
+      "steps": [
+        "Render the same details screen as details_session_active.",
+        "Tap \"End Session\".",
+        "Tap the \"Auto start session\" row."
+      ],
+      "allowed": [],
+      "required": [
+        "「the connected app details screen and both tabs of the Nostr Connect sheet look as today」: the top bar and the header card look as in the reference: avatar, app name, \"Last Session\" line, the full-width pill button, the two side-by-side buttons, divider and \"Auto start session\" row.",
+        "「same content, order, wording, colors and theme」: the full-width pill button shows exactly the same label as in the reference, in the same text color on the same fill; a pill whose label is missing, invisible or different from the reference is a failure.",
+        "「same content, order, wording, colors and theme」: the \"Auto start session\" switch is in the SAME state as in the reference: same track color and the thumb on the same side. Any difference is a failure.",
+        "「same content, order, wording, colors and theme」: the uppercase section title and the session rows with the same dates in the same order as the reference."
+      ]
+    },
+    "connect_login_tab": {
+      "steps": [
+        "Open the Nostr Connect sheet for a nostrconnect link of an app named \"Highlighter\" (url https://highlighter.com) with one nsec account."
+      ],
+      "allowed": [],
+      "required": [
+        "「the connected app details screen and both tabs of the Nostr Connect sheet look as today」: the sheet header (drag handle, bold app name, grey url), the two uppercase tabs and the bottom \"Cancel\" / \"Connect\" buttons look as in the reference, with the same colors.",
+        "「same content, order, wording, colors and theme」: the tab marked as selected (accent indicator bar under it, bolder label) is the same tab as in the reference.",
+        "「same content, order, wording, colors and theme」: the account row has exactly the same selection marking as in the reference: if the reference draws a thin accent-colored rounded outline around the row, the actual must draw it too; if the reference shows no outline, the actual must show none. A difference in this outline is a failure."
+      ]
+    },
+    "connect_permissions_medium": {
+      "steps": [
+        "Open the Nostr Connect sheet as in connect_login_tab.",
+        "Tap the \"PERMISSIONS\" tab."
+      ],
+      "allowed": [],
+      "required": [
+        "「the connected app details screen and both tabs of the Nostr Connect sheet look as today」: the sheet header (drag handle, bold app name, grey url), the two uppercase tabs and the bottom \"Cancel\" / \"Connect\" buttons look as in the reference, with the same colors.",
+        "「same content, order, wording, colors and theme」: the three trust rows (icon, bold title, grey subtitle) in the reference's order, then the divider and the \"Daily budget\" row with the same value.",
+        "「same content, order, wording, colors and theme」: the selection marking of the trust rows is exactly as in the reference: the same row(s) carry the thin accent-colored rounded outline and the bright icon, the same rows have no outline and a dimmed icon. An outline on a different row, an extra outline, or a missing outline compared with the reference is a failure. Check the thin accent-colored rounded outline row by row (Full Trust, Medium Trust, Low Trust): for each row, the outline must be present in the actual exactly when it is present in the reference. The bright vs. dimmed icon alone does not decide which row is selected."
+      ]
+    },
+    "connect_permissions_low": {
+      "steps": [
+        "Open the Nostr Connect sheet as in connect_login_tab.",
+        "Tap the \"PERMISSIONS\" tab.",
+        "Tap \"Low Trust\"."
+      ],
+      "allowed": [],
+      "required": [
+        "「the connected app details screen and both tabs of the Nostr Connect sheet look as today」: the sheet header (drag handle, bold app name, grey url), the two uppercase tabs and the bottom \"Cancel\" / \"Connect\" buttons look as in the reference, with the same colors.",
+        "「same content, order, wording, colors and theme」: the three trust rows, the divider and the \"Daily budget\" row as in the reference.",
+        "「same content, order, wording, colors and theme」: the selection marking of the trust rows is exactly as in the reference: the same row(s) carry the thin accent-colored rounded outline and the bright icon, the same rows have no outline and a dimmed icon. An outline on a different row, an extra outline, or a missing outline compared with the reference is a failure. Check the thin accent-colored rounded outline row by row (Full Trust, Medium Trust, Low Trust): for each row, the outline must be present in the actual exactly when it is present in the reference. The bright vs. dimmed icon alone does not decide which row is selected."
+      ]
+    }
+  },
+  "pixel_checks": [
+    {
+      "name": "connect_sheet_accent",
+      "screens": [
+        "connect_login_tab",
+        "connect_permissions_medium",
+        "connect_permissions_low"
+      ],
+      "color": "#ca077c",
+      "tolerance": 20,
+      "min_share": 0.6
+    }
+  ],
+  "structure_ignore": []
+}

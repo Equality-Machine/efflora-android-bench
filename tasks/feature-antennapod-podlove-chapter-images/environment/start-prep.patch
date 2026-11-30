@@ -1,0 +1,173 @@
+diff --git a/app/build.gradle b/app/build.gradle
+index 771ef5b..09f5fd1 100644
+--- a/app/build.gradle
++++ b/app/build.gradle
+@@ -112,6 +112,7 @@ android {
+ 
+     testOptions {
+         animationsDisabled = true
++        unitTests.includeAndroidResources = true
+     }
+ 
+     flavorDimensions "market"
+@@ -167,6 +168,15 @@ dependencies {
+     implementation 'com.github.mfietz:fyydlin:v0.4.2'
+     implementation 'com.github.ByteHamster:SearchPreference:v2.0.0'
+ 
++    // JVM (Robolectric) unit tests of the app module; same stack as :core
++    testImplementation 'junit:junit:4.12'
++    testImplementation 'org.mockito:mockito-core:1.10.19'
++    testImplementation "org.awaitility:awaitility:$awaitilityVersion"
++    testImplementation "org.robolectric:robolectric:$robolectricVersion"
++    testImplementation "androidx.test:core:$androidxTestCoreVersion"
++    testImplementation "androidx.test.ext:junit:$androidxTestExtJunitVersion"
++    testImplementation "com.squareup.okhttp3:mockwebserver:$okhttpVersion"
++
+     androidTestImplementation "org.awaitility:awaitility:$awaitilityVersion"
+     androidTestImplementation 'com.nanohttpd:nanohttpd-webserver:2.1.1'
+     androidTestImplementation "com.jayway.android.robotium:robotium-solo:$robotiumSoloVersion"
+diff --git a/app/src/main/java/de/danoeh/antennapod/PodcastApp.java b/app/src/main/java/de/danoeh/antennapod/PodcastApp.java
+index 4e6b8fa..605be33 100644
+--- a/app/src/main/java/de/danoeh/antennapod/PodcastApp.java
++++ b/app/src/main/java/de/danoeh/antennapod/PodcastApp.java
+@@ -2,6 +2,7 @@ package de.danoeh.antennapod;
+ 
+ import android.app.Application;
+ import android.os.StrictMode;
++import android.util.Log;
+ 
+ import com.joanzapata.iconify.Iconify;
+ import com.joanzapata.iconify.fonts.FontAwesomeModule;
+@@ -11,9 +12,11 @@ import de.danoeh.antennapod.core.ApCoreEventBusIndex;
+ import de.danoeh.antennapod.core.ClientConfig;
+ import de.danoeh.antennapod.spa.SPAUtil;
+ import org.greenrobot.eventbus.EventBus;
++import org.greenrobot.eventbus.EventBusException;
+ 
+ /** Main application class. */
+ public class PodcastApp extends Application {
++    private static final String TAG = "PodcastApp";
+ 
+     // make sure that ClientConfigurator executes its static code
+     static {
+@@ -55,12 +58,18 @@ public class PodcastApp extends Application {
+         Iconify.with(new MaterialModule());
+ 
+         SPAUtil.sendSPAppsQueryFeedsIntent(this);
+-        EventBus.builder()
+-                .addIndex(new ApEventBusIndex())
+-                .addIndex(new ApCoreEventBusIndex())
+-                .logNoSubscriberMessages(false)
+-                .sendNoSubscriberEvent(false)
+-                .installDefaultEventBus();
++        try {
++            EventBus.builder()
++                    .addIndex(new ApEventBusIndex())
++                    .addIndex(new ApCoreEventBusIndex())
++                    .logNoSubscriberMessages(false)
++                    .sendNoSubscriberEvent(false)
++                    .installDefaultEventBus();
++        } catch (EventBusException e) {
++            // JVM (Robolectric) tests create a new application for every test case in the same process;
++            // the default bus installed for the first one is kept.
++            Log.d(TAG, "Default EventBus already installed");
++        }
+     }
+ 
+ }
+diff --git a/build.gradle b/build.gradle
+index 8827396..93d424c 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -47,6 +47,10 @@ project.ext {
+     workManagerVersion = "1.0.1"
+     espressoVersion = "3.2.0"
+     awaitilityVersion = "3.1.6"
++    // JVM (Robolectric) test stack of the unit tests
++    robolectricVersion = "4.3.1"
++    androidxTestCoreVersion = "1.2.0"
++    androidxTestExtJunitVersion = "1.1.1"
+     commonsioVersion = "2.5"
+     commonslangVersion = "3.6"
+     eventbusVersion = "3.1.1"
+diff --git a/core/build.gradle b/core/build.gradle
+index c311006..b2b9bee 100644
+--- a/core/build.gradle
++++ b/core/build.gradle
+@@ -53,6 +53,10 @@ android {
+         }
+     }
+ 
++    testOptions {
++        unitTests.includeAndroidResources = true
++    }
++
+ }
+ 
+ dependencies {
+@@ -92,6 +96,11 @@ dependencies {
+     testImplementation "org.awaitility:awaitility:$awaitilityVersion"
+     testImplementation 'junit:junit:4.12'
+     testImplementation 'org.mockito:mockito-core:1.10.19'
++    // JVM tests against the Android framework (SQLite, Context, views); Robolectric 4.3.1 runs SDK 28 on JDK 8
++    testImplementation "org.robolectric:robolectric:$robolectricVersion"
++    testImplementation "androidx.test:core:$androidxTestCoreVersion"
++    testImplementation "androidx.test.ext:junit:$androidxTestExtJunitVersion"
++    testImplementation "com.squareup.okhttp3:mockwebserver:$okhttpVersion"
+     androidTestImplementation "com.jayway.android.robotium:robotium-solo:$robotiumSoloVersion"
+     androidTestImplementation "androidx.test.espresso:espresso-core:$espressoVersion"
+     androidTestImplementation 'androidx.test:runner:1.2.0'
+diff --git a/core/src/main/java/de/danoeh/antennapod/core/storage/PodDBAdapter.java b/core/src/main/java/de/danoeh/antennapod/core/storage/PodDBAdapter.java
+index 4e2588f..a5d561e 100644
+--- a/core/src/main/java/de/danoeh/antennapod/core/storage/PodDBAdapter.java
++++ b/core/src/main/java/de/danoeh/antennapod/core/storage/PodDBAdapter.java
+@@ -308,12 +308,34 @@ public class PodDBAdapter {
+         PodDBAdapter.context = context.getApplicationContext();
+     }
+ 
++    private static PodDBHelper dbHelper;
++
+     // Bill Pugh Singleton Implementation
+     private static class SingletonHolder {
+-        private static final PodDBHelper dbHelper = new PodDBHelper(PodDBAdapter.context, DATABASE_NAME, null);
+         private static final PodDBAdapter dbAdapter = new PodDBAdapter();
+     }
+ 
++    private static synchronized PodDBHelper getDbHelper() {
++        if (dbHelper == null) {
++            dbHelper = new PodDBHelper(PodDBAdapter.context, DATABASE_NAME, null);
++        }
++        return dbHelper;
++    }
++
++    /**
++     * Closes the database and forgets the open connection, so that the next {@link #open()} opens the
++     * database file of the context last passed to {@link #init(Context)} again.
++     * Only for JVM (Robolectric) tests: every test case runs with a new application context and new
++     * SQLite connections, which a connection cached by an earlier test case does not survive.
++     */
++    public static synchronized void tearDownTests() {
++        if (dbHelper != null) {
++            dbHelper.close();
++        }
++        dbHelper = null;
++        db = null;
++    }
++
+     public static PodDBAdapter getInstance() {
+         return SingletonHolder.dbAdapter;
+     }
+@@ -332,11 +354,11 @@ public class PodDBAdapter {
+     private SQLiteDatabase openDb() {
+         SQLiteDatabase newDb;
+         try {
+-            newDb = SingletonHolder.dbHelper.getWritableDatabase();
++            newDb = getDbHelper().getWritableDatabase();
+             newDb.disableWriteAheadLogging();
+         } catch (SQLException ex) {
+             Log.e(TAG, Log.getStackTraceString(ex));
+-            newDb = SingletonHolder.dbHelper.getReadableDatabase();
++            newDb = getDbHelper().getReadableDatabase();
+         }
+         return newDb;
+     }

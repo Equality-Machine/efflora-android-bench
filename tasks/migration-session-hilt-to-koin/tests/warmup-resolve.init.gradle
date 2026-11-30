@@ -1,0 +1,24 @@
+// Used only while the image is built (passed with -I): benchResolveAll downloads the files of every debug classpath of
+// the app (main, unit test, instrumented test; play, fdroid and website), so that a build in another dependency state
+// than the start's (here: Koin added, Hilt removed) finds them in the offline cache.
+allprojects {
+    tasks.register('benchResolveAll') {
+        doLast {
+            def wanted = project.configurations.names.findAll {
+                it ==~ /(play|fdroid|website)Debug(UnitTest|AndroidTest)?(Compile|Runtime)Classpath/ ||
+                    it ==~ /ksp(Play|Fdroid|Website)Debug(UnitTest|AndroidTest)?KotlinProcessorClasspath/
+            }
+            wanted.sort().each { name ->
+                def cfg = project.configurations.getByName(name)
+                ['android-classes-jar', 'jar', 'aar', null].each { type ->
+                    def view = cfg.incoming.artifactView {
+                        lenient(true)
+                        if (type != null) attributes { it.attribute(Attribute.of('artifactType', String), type) }
+                    }
+                    def files = view.files.files
+                    println "bench: ${project.path} ${name} [${type ?: 'default'}] ${files.size()} files"
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,57 @@
+{
+  "allowed": [
+    "「Exact spacing and fonts may differ.」",
+    "「Apart from the new \"Dose plan\" entry, its editor and the dose plan text on reminder cards」 the screens look as today: a reminder card may carry an additional text that says it follows a dose plan; other texts may move for it.",
+    "Small anti-aliasing and rendering noise of the emulator's software renderer."
+  ],
+  "required": [
+    "「same content, order, wording, colors and theme」: every text of the reference is on the screen with the same wording, in the same order from top to bottom; a missing or reworded text is a failure.",
+    "「same content, order, wording, colors and theme」: the same light theme and the same colors: the app's light background, the dark blue filled buttons and highlights of the reference, the grey card containers; a different color of any of these is a failure.",
+    "「same content, order, wording, colors and theme」: the same icons next to the same entries and fields as in the reference; a missing or additional icon is a failure."
+  ],
+  "screens": {
+    "medicine_page": {
+      "steps": [
+        "Open the app (debug build, fixed date Monday 2027-03-01 07:00) with one medicine written to its database",
+        "Tap the \"Medicine\" tab",
+        "Tap \"Prednisolone\""
+      ],
+      "allowed": [],
+      "required": [
+        "「the medicine page … look as they do today」: the medicine card at the top with the icon, the \"Medicine name\" field and the row of round dark blue icon buttons (settings, notes, tags, stock, calendar).",
+        "「the medicine page … look as they do today」: under \"Reminders\" one reminder card in a grey rounded container with the calendar icon, the \"Time\" field 8:00 AM and the \"Dosage\" field 2 tablets (outlined, with pencil icons), a full width dark blue \"Advanced settings\" button with a gear icon and \"Every day\" under it; a missing field, button or summary line is a failure.",
+        "「the medicine page … look as they do today」: the \"Add reminder\" floating button at the bottom right and the bottom navigation with Overview, Medicine (selected) and Analysis."
+      ]
+    },
+    "overview_future_day": {
+      "steps": [
+        "Open the app (debug build, fixed date Monday 2027-03-01 07:00) with one medicine written to its database (Overview shown)",
+        "Tap Wednesday 3 in the week strip (a future day)"
+      ],
+      "allowed": [
+        "Doses of a reminder with a dose plan show the step's dosage in place of the reminder's own dosage."
+      ],
+      "required": [
+        "「the overview … look as they do today」: the title \"Overview - March 2027\", the week strip with the weekday names and day numbers and the selected day 3 in a filled dark blue circle, the arrows on both sides.",
+        "「the overview … look as they do today」: the \"Filter\" box with its four round icons.",
+        "「the overview … look as they do today」: the event row (8:00 AM Prednisolone) in a grey rounded card with a round state button on the left, the time with its icon, the stock line with the bottle icon and \"26 tablets → 24 tablets\" with an arrow, and the bold medicine name followed by the dosage in brackets; a missing stock line, arrow or state button is a failure.",
+        "「the overview … look as they do today」: the \"Log additional dose\" floating button and the bottom navigation with Overview selected."
+      ]
+    },
+    "stock_settings": {
+      "steps": [
+        "Open the app with the seeded medicine",
+        "Tap the \"Medicine\" tab",
+        "Tap \"Prednisolone\"",
+        "Tap the stock icon button on the medicine card"
+      ],
+      "allowed": [
+        "The date under \"Estimated run out date\" may differ for a reminder with a dose plan."
+      ],
+      "required": [
+        "「the stock settings look as they do today」: the top bar \"Medicine stock settings\", the entries \"Remaining stock\" with \"30 tablets\", \"Estimated run out date\" with a date, \"Add estimated run-out date to calendar\" and \"Create out of stock reminder\" with their icons, the section \"Stock refill\" with \"Refill amount\" and \"Refill now\", and the section \"Expiration settings\"; a missing entry or section is a failure."
+      ]
+    }
+  },
+  "pixel_checks": []
+}

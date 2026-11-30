@@ -1,0 +1,12 @@
+{"version": 1, "screen": "accounts_list_mixed", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "", "desc": "", "res": "", "cls": "android.view.View", "checked": false, "selected": false, "enabled": true, "bounds": [12, 22, 138, 148]},
+  {"text": "Davx5Test", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [148, 47, 413, 121]},
+  {"text": "", "desc": "Navigation menu", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [43, 53, 106, 116]},
+  {"text": "<masked>", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [147, 200, 1038, 326]},
+  {"text": "<masked>", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [105, 384, 445, 437]},
+  {"text": "Anna Work", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [21, 706, 1059, 780]},
+  {"text": "Ben Home", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [21, 1013, 1059, 1087]},
+  {"text": "", "desc": "Add account", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [933, 1789, 996, 1852]},
+  {"text": "", "desc": "Sync all accounts", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [933, 1999, 996, 2062]}
+ ]}

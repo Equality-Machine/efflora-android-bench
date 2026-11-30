@@ -1,0 +1,70 @@
+{
+  "formatVersion" : "1.1",
+  "createdBy" : {
+    "gradle" : {
+      "version" : "7.6.1"
+    }
+  },
+  "component" : {
+    "group" : "com.github.cryptomator",
+    "module" : "subsampling-scale-image-view",
+    "version" : "3.10.1-dev.0002",
+    "attributes" : {
+      "org.gradle.status" : "release"
+    }
+  },
+  "variants" : [ {
+    "name" : "releaseVariantReleaseApiPublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-api"
+    },
+    "files" : [ {
+      "name" : "subsampling-scale-image-view-3.10.1-dev.0002.aar",
+      "url" : "subsampling-scale-image-view-3.10.1-dev.0002.aar",
+      "size" : 77964,
+      "sha512" : "c6d36d9a45b7386b66238ac6f8542226416bfefdbb6834e41d42bbc6c13688e08c311d4aa0bb95d8c42af8b33387a4651e491b3cbec50f1ef6f707f817152c1d",
+      "sha256" : "8d1b24d59482de8fdb6b5ada19f1a7eaa949c1cb81733af7290a3837d45fdf03",
+      "sha1" : "8f02f7468afcc2522908bdcf10d07c0e10df96f9",
+      "md5" : "7f4127028c4f3001bb10299576f39b2b"
+    } ]
+  }, {
+    "name" : "releaseVariantReleaseRuntimePublication",
+    "attributes" : {
+      "org.gradle.category" : "library",
+      "org.gradle.dependency.bundling" : "external",
+      "org.gradle.libraryelements" : "aar",
+      "org.gradle.usage" : "java-runtime"
+    },
+    "dependencies" : [ {
+      "group" : "androidx.appcompat",
+      "module" : "appcompat",
+      "version" : {
+        "requires" : "1.4.1"
+      }
+    }, {
+      "group" : "androidx.annotation",
+      "module" : "annotation",
+      "version" : {
+        "requires" : "1.4.0"
+      }
+    }, {
+      "group" : "androidx.exifinterface",
+      "module" : "exifinterface",
+      "version" : {
+        "requires" : "1.3.3"
+      }
+    } ],
+    "files" : [ {
+      "name" : "subsampling-scale-image-view-3.10.1-dev.0002.aar",
+      "url" : "subsampling-scale-image-view-3.10.1-dev.0002.aar",
+      "size" : 77964,
+      "sha512" : "c6d36d9a45b7386b66238ac6f8542226416bfefdbb6834e41d42bbc6c13688e08c311d4aa0bb95d8c42af8b33387a4651e491b3cbec50f1ef6f707f817152c1d",
+      "sha256" : "8d1b24d59482de8fdb6b5ada19f1a7eaa949c1cb81733af7290a3837d45fdf03",
+      "sha1" : "8f02f7468afcc2522908bdcf10d07c0e10df96f9",
+      "md5" : "7f4127028c4f3001bb10299576f39b2b"
+    } ]
+  } ]
+}

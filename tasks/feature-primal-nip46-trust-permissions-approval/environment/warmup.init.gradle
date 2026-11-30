@@ -1,0 +1,12 @@
+// Image build only: the start's own Robolectric tests fetch their android-all runtime from a mirror the build
+// machines reach (Maven Central is not); later runs find it in ~/.m2 and stay offline.
+allprojects {
+  tasks.withType(Test).configureEach {
+    maxHeapSize = '3g'
+    maxParallelForks = 1
+    ignoreFailures = true
+    testLogging { events 'failed'; exceptionFormat 'full' }
+    systemProperty 'robolectric.dependency.repo.url', 'https://maven.aliyun.com/repository/public'
+    systemProperty 'robolectric.dependency.repo.id', 'aliyun'
+  }
+}

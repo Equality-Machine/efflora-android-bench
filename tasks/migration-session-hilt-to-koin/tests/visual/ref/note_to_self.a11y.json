@@ -1,0 +1,13 @@
+{"version": 1, "screen": "note_to_self", "width": 1080, "height": 2209,
+ "nodes": [
+  {"text": "", "desc": "Back", "res": "Navigate back", "cls": "android.widget.Button", "checked": null, "selected": false, "enabled": true, "bounds": [12, 22, 138, 148]},
+  {"text": "Note to Self", "desc": "", "res": "pro-badge-text", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [381, 48, 699, 119]},
+  {"text": "<masked>", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [961, 56, 1018, 113]},
+  {"text": "<masked>", "desc": "", "res": "network.loki.messenger.debug:id/dateBreakTextView", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [0, 168, 1080, 231]},
+  {"text": "Hello from Bench", "desc": "Message body", "res": "network.loki.messenger.debug:id/bodyTextView", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [673, 231, 1059, 330]},
+  {"text": "<masked>", "desc": "Message sent status:Sending", "res": "network.loki.messenger.debug:id/messageStatusTextView", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [906, 338, 1022, 376]},
+  {"text": "", "desc": "Attachments button", "res": "network.loki.messenger.debug:id/attachmentsButtonContainer", "cls": "android.widget.RelativeLayout", "checked": null, "selected": false, "enabled": true, "bounds": [42, 2062, 168, 2188]},
+  {"text": "", "desc": "Attachments button", "res": "", "cls": "android.widget.RelativeLayout", "checked": null, "selected": false, "enabled": true, "bounds": [42, 2062, 168, 2188]},
+  {"text": "", "desc": "New voice message", "res": "", "cls": "android.widget.RelativeLayout", "checked": null, "selected": false, "enabled": true, "bounds": [912, 2062, 1038, 2188]},
+  {"text": "Message", "desc": "Message input box", "res": "network.loki.messenger.debug:id/inputBarEditText", "cls": "android.widget.EditText", "checked": null, "selected": false, "enabled": true, "bounds": [210, 2096, 870, 2153]}
+ ]}

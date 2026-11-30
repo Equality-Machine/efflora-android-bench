@@ -1,0 +1,56 @@
+// Verifier image only (never in the solver's image): test dependencies for the hidden tests of the :app module,
+// injected without touching the start's build files. Versions follow what the start already resolves
+// (Compose BOM 2026.08.00, androidx.test 1.7 / espresso 3.7 (the first that inject input on SDK 37), OkHttp 5.0.0-alpha.14, coroutines 1.9.0,
+// fragment 1.6.2); Mockito 5.12.0 and mockito-kotlin 5.4.0 already come from the start.
+def benchTestDeps = { project ->
+    def android = project.extensions.getByName('android')
+    android.testOptions.unitTests.includeAndroidResources = true
+    def deps = project.dependencies
+    def bom = deps.platform('androidx.compose:compose-bom:2026.08.00')
+    deps.add('testImplementation', bom)
+    deps.add('androidTestImplementation', bom)
+    deps.add('debugImplementation', bom)
+    [
+        'org.robolectric:robolectric:4.17',
+        'androidx.test:core:1.7.0',
+        'androidx.test:core-ktx:1.7.0',
+        'androidx.test:runner:1.7.0',
+        'androidx.test:rules:1.7.0',
+        'androidx.test.ext:junit:1.3.0',
+        'androidx.test.ext:junit-ktx:1.3.0',
+        'androidx.test.espresso:espresso-core:3.7.0',
+        'androidx.compose.ui:ui-test-junit4',
+        'androidx.fragment:fragment-testing:1.6.2',
+        'com.squareup.okhttp3:mockwebserver:5.0.0-alpha.14',
+        'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0',
+    ].each { deps.add('testImplementation', it) }
+    [
+        'androidx.test:core:1.7.0',
+        'androidx.test:core-ktx:1.7.0',
+        'androidx.test:runner:1.7.0',
+        'androidx.test:rules:1.7.0',
+        'androidx.test.ext:junit:1.3.0',
+        'androidx.test.ext:junit-ktx:1.3.0',
+        'androidx.test.espresso:espresso-core:3.7.0',
+        'androidx.test.uiautomator:uiautomator:2.3.0',
+        'androidx.compose.ui:ui-test-junit4',
+        'org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0',
+    ].each { deps.add('androidTestImplementation', it) }
+    // ComponentActivity / EmptyFragmentActivity entries the Compose and fragment test rules launch.
+    deps.add('debugImplementation', 'androidx.compose.ui:ui-test-manifest')
+    deps.add('debugImplementation', 'androidx.fragment:fragment-testing-manifest:1.6.2')
+}
+allprojects {
+    plugins.withId('com.android.application') { benchTestDeps(project) }
+    plugins.withId('com.android.library') { benchTestDeps(project) }
+    tasks.withType(Test).configureEach {
+        maxHeapSize = '4g'
+        // Robolectric on SDK 36+ under JDK 21 reaches into FileDescriptor internals.
+        jvmArgs '--add-exports=java.base/jdk.internal.access=ALL-UNNAMED',
+                '--add-opens=java.base/jdk.internal.access=ALL-UNNAMED',
+                '--add-opens=java.base/java.io=ALL-UNNAMED'
+        systemProperty 'robolectric.offline', 'true'
+        systemProperty 'robolectric.dependency.dir', '/opt/bench/robolectric-deps'
+        systemProperty 'robolectric.logging.enabled', 'true'
+    }
+}

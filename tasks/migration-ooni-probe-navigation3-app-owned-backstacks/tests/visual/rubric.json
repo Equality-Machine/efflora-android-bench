@@ -1,0 +1,63 @@
+{
+  "allowed": [
+    "「Small differences in spacing, fonts or page transition animations are fine.」",
+    "Anti-aliasing and sub-pixel rendering differences of text, icons and shadows.",
+    "A blinking text cursor that is shown in one picture and not in the other.",
+    "The status bar and the navigation bar are cut off in both pictures; nothing above or below the app area is compared.",
+    "Content pushed slightly up or down by an allowed spacing difference; what is pushed off the bottom of the screen is not missing."
+  ],
+  "required": [
+    "「same content, layout, wording, colors and theme」: every text of the reference is there with the same wording, in the same order from top to bottom; the light theme with the same background and accent colors as the reference. One missing or changed text, or another theme, is a failure.",
+    "「the four tab pages with the bottom bar and its selected tab」: where the reference shows the bottom bar, the submission shows it at the bottom with the four items Dashboard, Tests, Results, Settings (icon above label, in this order), and the same item marked selected as in the reference: a filled rounded indicator behind its icon in the reference's indicator color. A missing bar, a fifth or a missing item, another item selected, or a selected item without the indicator is a failure.",
+    "「The bottom bar shows on the first page of each of the four tabs, and only there」: where the reference shows no bottom bar, the submission shows none either; a bottom bar on such a screen is a failure."
+  ],
+  "screens": {
+    "tests_search": {
+      "steps": [
+        "Normal start (onboarding done) on Dashboard.",
+        "Tap \"Tests\" in the bottom bar.",
+        "Tap \"Search\" in the top bar and type \"web\"."
+      ],
+      "allowed": [],
+      "required": [
+        "「the four tab pages with the bottom bar and its selected tab」 with the Tests search open: the top bar replaced by the search row (a back arrow, the field holding \"web\", the clear \"X\"), the filtered list showing only the Websites card (its icon, title and description), and the bottom bar with Tests selected. A top bar with the \"Tests\" title instead of the search row, a list that is not filtered, or another tab selected is a failure.",
+        "「same content, layout, wording, colors and theme」: the \"Create Web Test\" button is not shown while searching, as in the reference; showing it is a failure."
+      ]
+    },
+    "results_upload_dialog": {
+      "steps": [
+        "Ten finished, never uploaded Websites measurements of one result are written through the app's database first.",
+        "Normal start on Dashboard; tap \"Results\" in the bottom bar.",
+        "Tap \"Upload All\"; the upload dialog opens and runs; wait until it stops (its \"OK\" button shows)."
+      ],
+      "allowed": [],
+      "required": [
+        "「the upload dialog」 over Results as in the reference: a dialog card in the middle with the same texts (title and paragraph) and its two buttons at the bottom (OK on the left, Retry on the right). A missing text or button, or buttons in another place, is a failure.",
+        "「the dialogs shown over a page」: the Results page stays visible underneath, dimmed behind the dialog, with its top bar (title \"Results\" and its three icons), the summary (Results 1, Networks 1, Data Usage), the \"Some not uploaded\" bar with \"Upload All\", the date header and the result row; as in the reference there is no bottom bar while the dialog is open. A dialog shown as a full page (nothing of Results visible around it) is a failure."
+      ]
+    },
+    "create_discard_question": {
+      "steps": [
+        "Normal start on Dashboard; tap \"Tests\" in the bottom bar.",
+        "Tap the \"Create Web Test\" button; the login step shows \"Email address\".",
+        "Type bench@example.org into \"Email address\", then press the system back."
+      ],
+      "allowed": [],
+      "required": [
+        "「the \"Discard changes?\" question」 over \"Create Web Test\" as in the reference: an alert dialog with the title \"Discard changes?\", the message, and the buttons \"Cancel\" and \"OK\" at its bottom right. A missing text or button is a failure.",
+        "「the dialogs shown over a page」: the \"Create Web Test\" page stays visible underneath, dimmed, with the typed address in \"Email address\" and no bottom bar; Tests or another page underneath is a failure."
+      ]
+    },
+    "choose_websites_shared": {
+      "steps": [
+        "Normal start on Dashboard; tap \"Results\" in the bottom bar.",
+        "Another app shares the text https://example.org/page to the app (ACTION_SEND, text/plain)."
+      ],
+      "allowed": [],
+      "required": [
+        "「the pages opened from links and shared text」: \"Choose websites to test\" as in the reference, with its top bar (back arrow and title), the first website row holding https://example.org/page, the control to add a website and the \"Test 1 URL\" button; no bottom bar. A missing row, button or title, or a bottom bar, is a failure."
+      ]
+    }
+  },
+  "pixel_checks": []
+}

@@ -1,0 +1,20 @@
+// Maven repositories the platform's image builders cannot reach, served from the copies in /opt/bench-local
+// (environment/vendor: the HMS ML Kit closure from developer.huawei.com/repo and MidiDroid from jitpack.io, checked
+// against SHA256SUMS). Named aa- so it runs before the build kit's zz-bench-mirrors.gradle, which rewrites the rest.
+def benchLocal = [
+    'developer.huawei.com/repo': 'file:///opt/bench-local/huawei-m2/',
+    'jitpack.io': 'file:///opt/bench-local/jitpack-m2/',
+]
+def benchLocalFix = { repo ->
+    if (!(repo instanceof MavenArtifactRepository)) return
+    def rest = repo.url.toString().replaceFirst('^https?://(www\\.)?', '').replaceFirst('/+$', '')
+    def hit = benchLocal.find { prefix, local -> rest == prefix || rest.startsWith(prefix + '/') }
+    if (hit != null) repo.url = hit.value
+}
+gradle.settingsEvaluated { settings ->
+    settings.pluginManagement.repositories.all(benchLocalFix)
+}
+allprojects {
+    buildscript.repositories.all(benchLocalFix)
+    repositories.all(benchLocalFix)
+}

@@ -1,0 +1,8 @@
+{"version": 1, "screen": "object_list_row_menu", "width": 1080, "height": 2209,
+ "nodes": [
+  {"text": "Pack", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [754, 707, 1038, 764]},
+  {"text": "Copy", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [754, 833, 1038, 890]},
+  {"text": "Delete", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [754, 959, 1038, 1016]},
+  {"text": "Rename", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [754, 1085, 1038, 1142]},
+  {"text": "Add from local", "desc": "", "res": "android:id/title", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [754, 1211, 1038, 1268]}
+ ]}

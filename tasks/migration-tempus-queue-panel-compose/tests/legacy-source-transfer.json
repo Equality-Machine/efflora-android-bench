@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "kind": "audited-relative-symlink",
+  "path": "app/src/main/res/values-zh-rCN",
+  "target": "values-zh",
+  "target_directory": "app/src/main/res/values-zh",
+  "git_blob_sha1": "d83d3e6ef519f96143edc0d23dae644faec8b09a",
+  "required_target_files": {
+    "app/src/main/res/values-zh/arrays.xml": "7ed441ccbc73e78efa36378ef988f173ceb44351c50340192547490e4503df41",
+    "app/src/main/res/values-zh/strings.xml": "d3c1269681d3b9ac7b5fbbd5454654196372903839e60c9b2c482f871fa01699"
+  },
+  "evidence": {
+    "upstream_commit": "ba82d0eafba66513f0aee70e9060b944d8d56988",
+    "before_commit": "6c7a5f31c435b4916e3987ec76e81d5eb35de4af",
+    "frozen_git_mode": "120000",
+    "frozen_git_blob_sha1": "d83d3e6ef519f96143edc0d23dae644faec8b09a",
+    "original_legacy_capture_exclusion": "app/src/main/res/values-zh-rCN",
+    "normalization": "explicit legacy topology reconstruction only; exact preserved target bytes required; no baseline production files copied; never applied to a canonical bundle"
+  }
+}

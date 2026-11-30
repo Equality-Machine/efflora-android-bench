@@ -1,0 +1,25 @@
+diff --git a/owncloud-android-library/owncloudComLibrary/build.gradle b/owncloud-android-library/owncloudComLibrary/build.gradle
+index 4f3d618..b763fee 100644
+--- a/owncloud-android-library/owncloudComLibrary/build.gradle
++++ b/owncloud-android-library/owncloudComLibrary/build.gradle
+@@ -6,7 +6,8 @@ dependencies {
+     api 'com.squareup.okhttp3:okhttp:4.6.0'
+     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:$kotlinVersion"
+     api 'com.gitlab.ownclouders:dav4android:oc_support_2.1.5'
+-    api 'com.github.AppDevNext.Logcat:LogcatCore:2.2.2'
++    // 2.2.2 is no longer published on JitPack; 2.8.0 is the closest build still served, same logging API
++    api 'com.github.AppDevNext.Logcat:LogcatCore:2.8.0'
+ 
+     // Moshi
+     implementation("com.squareup.moshi:moshi-kotlin:$moshiVersion") {
+diff --git a/owncloudApp/build.gradle b/owncloudApp/build.gradle
+index 209ca20..a2c4f17 100644
+--- a/owncloudApp/build.gradle
++++ b/owncloudApp/build.gradle
+@@ -229,5 +229,6 @@ static def getGitOriginRemote() {
+     def values = process.text.toString().trim().split("\\r\\n|\\n|\\r")
+ 
+     def found = values.find { it.startsWith("origin") && it.endsWith("(push)") }
++    if (found == null) return ""
+     return found.replace("origin", "").replace("(push)", "").replace(".git", "").trim()
+ }

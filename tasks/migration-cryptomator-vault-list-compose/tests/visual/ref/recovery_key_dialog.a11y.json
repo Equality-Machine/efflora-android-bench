@@ -1,0 +1,9 @@
+{"version": 1, "screen": "recovery_key_dialog", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "Recovery key", "desc": "", "res": "org.cryptomator.lite:id/alertTitle", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [133, 680, 947, 753]},
+  {"text": "The recovery key is your only means to restore access to \"Alpha\" if you lose your password:", "desc": "", "res": "org.cryptomator.lite:id/tv_description", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [112, 795, 968, 897]},
+  {"text": "able baker charlie delta echo foxtrot golf hotel india juliet kilo lima mike november oscar papa", "desc": "", "res": "org.cryptomator.lite:id/tv_recovery_key", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [112, 939, 968, 1178]},
+  {"text": "Keep it somewhere very secure, e.g. in a password manager or printed on paper.", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [112, 1220, 968, 1322]},
+  {"text": "Copy", "desc": "", "res": "android:id/button3", "cls": "android.widget.Button", "checked": null, "selected": false, "enabled": true, "bounds": [102, 1375, 270, 1501]},
+  {"text": "OK", "desc": "", "res": "android:id/button1", "cls": "android.widget.Button", "checked": null, "selected": false, "enabled": true, "bounds": [810, 1375, 978, 1501]}
+ ]}

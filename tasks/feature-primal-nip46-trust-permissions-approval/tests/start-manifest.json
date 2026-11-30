@@ -1,0 +1,41 @@
+{
+ "entries": {
+  "activity:androidx.activity.ComponentActivity": "true",
+  "activity:androidx.compose.ui.tooling.PreviewActivity": "true",
+  "activity:net.primal.android.MainActivity": "true",
+  "application:net.primal.android.PrimalApp": null,
+  "authority:net.primal.android.androidx-startup": null,
+  "authority:net.primal.android.jlatexmathinitprovider": null,
+  "authority:net.primal.android.provider": null,
+  "permission:net.primal.android.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": null,
+  "provider:androidx.core.content.FileProvider": "false",
+  "provider:androidx.startup.InitializationProvider": "false",
+  "provider:ru.noties.jlatexmath.JLatexMathInitProvider": "false",
+  "receiver:androidx.profileinstaller.ProfileInstallReceiver": "true",
+  "service:androidx.camera.core.impl.MetadataHolderService": "false",
+  "service:androidx.room.MultiInstanceInvalidationService": "false",
+  "service:net.primal.android.core.service.PrimalMediaSessionService": "false",
+  "service:net.primal.android.core.service.PrimalRemoteSignerService": "false",
+  "uses-permission:android.permission.ACCESS_NETWORK_STATE": null,
+  "uses-permission:android.permission.CAMERA": null,
+  "uses-permission:android.permission.FOREGROUND_SERVICE": null,
+  "uses-permission:android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK": null,
+  "uses-permission:android.permission.FOREGROUND_SERVICE_SPECIAL_USE": null,
+  "uses-permission:android.permission.INTERNET": null,
+  "uses-permission:android.permission.POST_NOTIFICATIONS": null,
+  "uses-permission:android.permission.READ_CLIPBOARD": null,
+  "uses-permission:android.permission.USE_BIOMETRIC": null,
+  "uses-permission:android.permission.USE_FINGERPRINT": null,
+  "uses-permission:android.permission.WRITE_EXTERNAL_STORAGE": null,
+  "uses-permission:net.primal.android.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION": null
+ },
+ "format": "intentgen.start-manifest",
+ "format_version": 1,
+ "plan": {
+  "configuration": "aospDebugRuntimeClasspath",
+  "manifest_task": "processAospDebugMainManifest",
+  "module": ":app",
+  "variant": "aospDebug"
+ },
+ "reference_removed": []
+}

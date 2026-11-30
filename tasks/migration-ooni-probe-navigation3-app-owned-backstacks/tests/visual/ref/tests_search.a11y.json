@@ -1,0 +1,12 @@
+{"version": 1, "screen": "tests_search", "width": 1080, "height": 2146,
+ "nodes": [
+  {"text": "web", "desc": "", "res": "", "cls": "android.widget.EditText", "checked": null, "selected": false, "enabled": true, "bounds": [126, 11, 1080, 158]},
+  {"text": "", "desc": "Back", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [32, 53, 95, 116]},
+  {"text": "", "desc": "Clear", "res": "", "cls": "android.view.View", "checked": null, "selected": false, "enabled": true, "bounds": [986, 54, 1049, 117]},
+  {"text": "Websites", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [158, 221, 358, 284]},
+  {"text": "Test the blocking of websites", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [74, 295, 665, 358]},
+  {"text": "Dashboard", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [45, 2062, 209, 2104]},
+  {"text": "Tests", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [365, 2062, 441, 2104]},
+  {"text": "Results", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [622, 2062, 733, 2104]},
+  {"text": "Settings", "desc": "", "res": "", "cls": "android.widget.TextView", "checked": null, "selected": false, "enabled": true, "bounds": [891, 2062, 1015, 2104]}
+ ]}
